@@ -1,15 +1,13 @@
-# Dependabot proposes new versions once a week: one pull request per ecosystem for the minor and patch versions,
-# and one for each new major version, which needs reading before it is taken
 version: 2
 updates:
-  # The central versions of Directory.Packages.props and the tools of .config/dotnet-tools.json. The demos have a
-  # solution of their own, and with it the packages only they reference
+  # NuGet dependencies
   - package-ecosystem: nuget
     directories:
       - /
       - /demos
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
       nuget:
         patterns: ['*']
@@ -21,21 +19,23 @@ updates:
       - dependency-name: FluentAssertions
         update-types: ['version-update:semver-major']
 
-  # The docs site's toolchain
+  # NPM dependencies
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
       npm:
         patterns: ['*']
         update-types: [minor, patch]
 
-  # The workflows name each action by its commit, with the version in a comment. Both move together
+  # GitHub Actions
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
       actions:
         patterns: ['*']
