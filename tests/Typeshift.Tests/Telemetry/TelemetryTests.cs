@@ -773,6 +773,33 @@ public sealed class TelemetryTests : AgentTestBase
     }
 
     [Fact]
+    public async Task Given_A_Resolved_Document_Without_A_Name_Its_Response_Entries_Name_Its_Kind()
+    {
+        // Arrange
+        var document = ResolvedProviders.DocumentOf(Data.Agent.Model);
+        var provided = new ResolvedProviders { Document = document };
+
+        var services = new ServiceCollection();
+        services.AddTypeshift().WithStore<InMemoryTypeshiftStore<Guid>>();
+        services.AddSingleton(ChatClient);
+        services.AddResolver<DocumentResolver>(provided, new());
+
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        var host = scope.ServiceProvider.GetRequiredService<AgentHost<SchemaAgent>>()
+            .WithConversationId(Data.Agent.ConversationId);
+
+        // Act
+        await host.RunAsync(Data.Tool.Question, cancellationToken: Ct);
+        var entries = await host.LoadConversationAsync(cancellationToken: Ct);
+
+        // Assert
+        entries.Select(entry => entry.Provider).OfType<string>().Distinct().Should().Equal(document.Kind);
+    }
+
+    [Fact]
     public async Task Given_A_Run_On_The_Default_Client_Its_Span_Carries_No_Provider()
     {
         // Arrange
