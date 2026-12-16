@@ -123,15 +123,19 @@ public class SubAgentTests : MultiAgentTestBase
         // Arrange
         _register = services => services.AddResolver<DocumentResolver>(Provided, Connections);
         Provided.Document = ResolvedProviders.DocumentOf(Data.Agent.Provider);
+        var gate = new TaskCompletionSource();
 
         ChatClient
             .Reply(Call(Data.Tool.CallId, "tenant_helper_agent", ("input", Data.Agent.FollowUp)))
-            .Reply(Text(Data.Agent.Steering))
+            .Reply(gate, Text(Data.Agent.Steering))
             .Reply(Text(Data.Agent.Reason))
             .Reply(Text(Data.Tool.Answer));
 
         // Act
-        await Host<TenantBackgroundLeadAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+        var running = Host<TenantBackgroundLeadAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+        await ChatClient.RequestedAsync(3);
+        gate.SetResult();
+        await running.WaitAsync(Ct);
 
         // Assert
         Provided.Asks.Should().Be(1);
