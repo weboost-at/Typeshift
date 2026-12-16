@@ -11,4 +11,5 @@ namespace Typeshift.Tools.Performance.Measuring;
     RespectNullableAnnotations = true,
     RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(LedgerDocument))]
+[JsonSerializable(typeof(MeasureReport))]
 internal sealed partial class ResultJsonContext : JsonSerializerContext;

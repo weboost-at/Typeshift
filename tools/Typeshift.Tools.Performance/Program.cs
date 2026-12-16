@@ -3,6 +3,7 @@ using Typeshift;
 using Typeshift.Tools.Performance.Budget;
 using Typeshift.Tools.Performance.Checks;
 using Typeshift.Tools.Performance.Configuration;
+using Typeshift.Tools.Performance.Measuring;
 
 // The tool's one clock: it paces the loopback, bounds a live invocation and dates the ledger, which a fake clock
 // cannot do, and every type takes it from here
@@ -13,6 +14,9 @@ var time = TimeProvider.System;
 return args switch
 {
     ["check"] => await new SelfCheck(time).RunAsync(),
+    ["measure"] => await new MeasureCommand(time).RunAsync(Effort.Full),
+    ["measure", "--quick"] => await new MeasureCommand(time).RunAsync(Effort.Quick),
+    ["measure", ['M', ..] id] => await new MeasureCommand(time).RunAsync(Effort.Full, id),
     ["dry-run", "smoke"] => DryRun(Plan.Smoke),
     ["dry-run", "measure", "live"] => DryRun(Plan.MeasureLive),
     _ => Usage()
@@ -65,6 +69,10 @@ static int Usage()
 
           check
               The tool's own guards, budget, ledger and loopback provider, offline
+          measure [--quick | <id>]
+              M0 to M11 against the loopback provider: the table on the console and the JSON under
+              artifacts/performance. --quick takes fewer runs and fails only on an error; an id such as M1 runs that
+              scenario alone and writes no file
           dry-run smoke|measure live
               The plan of a live command from TYPESHIFT_LIVE_*: its requests, worst-case tokens and EUR, the caps and
               the ledger's balance; spends nothing and prints neither the endpoint nor the key

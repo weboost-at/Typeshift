@@ -26,12 +26,13 @@ internal sealed class LoopbackProvider : IAsyncDisposable
     private int _inFlight;
     private int _mostInFlight;
     private int _lastOutputCap;
+    private byte[] _lastBody = [];
 
     public LoopbackProvider(TimeProvider time) => _time = time;
 
     public Uri Endpoint { get; private set; } = null!;
 
-    public int ToolRounds { get; init; } = 1;
+    public int ToolRounds { get; set; } = 1;
 
     public string DefaultToolArguments { get; init; } = "{}";
 
@@ -57,6 +58,11 @@ internal sealed class LoopbackProvider : IAsyncDisposable
 
     // The max_completion_tokens of the last request, 0 when it named none
     public int LastOutputCap => Volatile.Read(ref _lastOutputCap);
+
+    // Keeps the body of the last request while set, for the check that two variants send the same request
+    public bool CaptureBodies { get; set; }
+
+    public byte[] LastBody => Volatile.Read(ref _lastBody);
 
     public void Enqueue(LoopbackReply reply) => _enqueued.Enqueue(reply);
 
@@ -116,6 +122,7 @@ internal sealed class LoopbackProvider : IAsyncDisposable
 
         var request = LoopbackRequest.Read(body.GetBuffer().AsMemory(0, (int)body.Length));
         Volatile.Write(ref _lastOutputCap, request.OutputCap);
+        if (CaptureBodies) Volatile.Write(ref _lastBody, body.ToArray());
 
         if (Hold is { } hold) await hold.WaitAsync(ct);
         if (Delay > TimeSpan.Zero) await Task.Delay(Delay, _time, ct);

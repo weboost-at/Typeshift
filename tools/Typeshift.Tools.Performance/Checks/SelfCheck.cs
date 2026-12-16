@@ -12,7 +12,7 @@ namespace Typeshift.Tools.Performance.Checks;
 
 // The `check` command: the tool's own guards, budget and loopback, offline, each check named for the rule it holds,
 // so that a failure reads as the rule that broke. Nothing here reads TYPESHIFT_LIVE_* or leaves 127.0.0.1
-internal sealed class SelfCheck(TimeProvider time)
+internal sealed partial class SelfCheck(TimeProvider time)
 {
     private const string Question = "Where is my refund?";
     private const string PlantedKey = "plantedKey0123456789";
@@ -59,7 +59,8 @@ internal sealed class SelfCheck(TimeProvider time)
             (nameof(Given_An_Api_Other_Than_OpenAi_The_Configuration_Is_Refused),
                 Given_An_Api_Other_Than_OpenAi_The_Configuration_Is_Refused),
             (nameof(Given_The_Loopback_Each_Reply_Shape_Parses_In_The_OpenAI_Client),
-                Given_The_Loopback_Each_Reply_Shape_Parses_In_The_OpenAI_Client)
+                Given_The_Loopback_Each_Reply_Shape_Parses_In_The_OpenAI_Client),
+            .. MeasureChecks()
         ];
 
         var failed = 0;
