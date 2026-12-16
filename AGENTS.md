@@ -186,7 +186,7 @@ style; the essentials:
 | Native AOT and trimmed apps: the project, JSON metadata for tool and run types, trackers of value-type ids | `guide/native-aot.md` | `diagnostics.md#tsh027`, `toolsets.md#results` (link), `conversations.md#live-runs` (the tracker tip) |
 | Docs for coding assistants: `llms.txt`, `llms-full.txt`, a page as Markdown | `guide/getting-started.md#docs-for-coding-assistants` | |
 | Diagnostics | `guide/diagnostics.md` | every page, linked by ID |
-| Errors at run time: each exception a user can meet, the words its message always holds, its cause and fix, as an index of the sections that explain them | `guide/diagnostics.md#errors-at-run-time` | the feature page each row links, `models.md#when-a-provider-fails` (the words of the provider errors) |
+| Errors at run time: each exception a user can meet, the words its message always holds, its cause and fix, as an index of the sections that explain them | `guide/diagnostics.md#errors-at-run-time` | the feature page each row links |
 | Terms | `guide/glossary.md` | |
 | Why the code is shaped this way | `contributing/decisions.md` | |
 | What is built, what is open | `contributing/status.md` | |

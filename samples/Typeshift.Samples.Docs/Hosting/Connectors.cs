@@ -32,10 +32,12 @@ internal sealed class Connectors : IChatProviderConnector
 }
 // end-snippet
 
-// The scenarios' connector, which serves every document from the canned client the guide's runs answer on; the canned
-// client's Dispose does nothing, so Typeshift owning the clients a connector returns costs it nothing
-internal sealed class CannedConnector(IChatClient canned) : IChatProviderConnector
+// The scenarios' connector, which serves each document a client with an answer of its own, so that a run which
+// answers it shows the document took the run
+internal sealed class CannedConnector : IChatProviderConnector
 {
+    public const string Answer = "Answered on the account of the provider document.";
+
     public ValueTask<IChatClient> ConnectAsync(ChatProvider provider, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(canned);
+        ValueTask.FromResult<IChatClient>(new ScriptedChatClient(new ChatMessage(ChatRole.Assistant, Answer)));
 }

@@ -79,7 +79,8 @@ When none of them names a model, the run throws an `InvalidOperationException`.
 - A layer that sets only `Model` keeps the provider of the layer below, so a layer that switches providers sets both.
 - A provider the call site names serves the whole run: sub-agents, the agents a handoff reaches and the summary. The
   call site's model is the host's agent's alone. Without a provider at the call site, each agent the run reaches
-  resolves its own, from its settings under the run's settings id, its code, then the run's default provider.
+  resolves its own, from its settings under the run's settings id, its code, then the run's default provider. A
+  document handed in at the call site wins over your default provider resolver, which the run then does not ask.
 - The run takes its clients before it stores its input and before its `invoke_agent` span starts: its own, each one
   its model policy falls back to, and the summary provider's when it can compact because it has a `MaxInputTokens`.
   It also checks that a client is registered under each key the agents it may call or hand off to name, so a
@@ -112,7 +113,7 @@ services.AddKeyedChatClient("anthropic", anthropic);
 
 | Call | Registers | Serves |
 |---|---|---|
-| `services.AddChatClient(client)` | The default client | The runs that resolve no provider, unless a default provider names another |
+| `services.AddChatClient(client)` | The default client | The runs that resolve no provider, unless the resolver's document or the default provider's key takes the run |
 | `services.AddKeyedChatClient(key, client)` | A client under a key of any type ([The provider id type](#the-provider-id-type)) | The runs whose provider is that key |
 | `TypeshiftRuntime.Create(client)` | The default client of a runtime without a container ([The runtime](./registration.md#the-runtime)) | As `AddChatClient` |
 
@@ -342,12 +343,12 @@ services.AddTypeshift()
 - `WithDefaultProviderResolver<T>()` registers it scoped, as the connector is, and your app has one. The same class
   again changes nothing, and another throws an `InvalidOperationException` that names both
   ([The chain](./registration.md#the-chain)).
-- Typeshift asks the resolver only for a run in which no layer names a provider: no call site, no stored setting and
-  no `WithProvider` in an agent's code. It asks at most once for a run, when an agent first takes the default, and
-  keeps the answer.
+- Typeshift asks the resolver only when an agent of the run takes the default
+  ([How a run finds its client and model](#how-a-run-finds-its-client-and-model)), at most once for a run, and keeps
+  the answer.
 - The document serves every agent of the run that names no provider, sub-agents and the agents a handoff reaches
   included, and the summary unless the settings name a summary provider. It is a default: a provider a layer names
-  wins, and so does a document handed in at the call site, which leaves the resolver unasked.
+  wins.
 - Null leaves the run to the default provider above. With none registered, the run fails with an
   `InvalidOperationException` that names the resolver, so an app that registers a default provider too serves some
   runs on its own account on purpose.
@@ -505,8 +506,7 @@ var premium = await support
   `Configurable(o => o.ModelId)`: the allow list guards what stored data may change, and the call site is your app's
   code.
 - The provider serves the whole run, and the model the host's agent alone
-  ([How a run finds its client and model](#how-a-run-finds-its-client-and-model)). A document handed here wins over
-  your resolver, which the run then does not ask.
+  ([How a run finds its client and model](#how-a-run-finds-its-client-and-model)).
 - A copy leaves the host it came from as it was, and a later copy keeps what an earlier one named, so
   `support.WithSettingsId(42).WithProvider("anthropic")` carries both. A copy whose result your code drops changes
   nothing, which the analyzer reports ([TSH041](./diagnostics.md#tsh041)).
@@ -827,24 +827,25 @@ records values ([How Typeshift reads your code](./how-typeshift-reads-your-code.
 
 ## When a provider fails
 
-What your code sees depends on whether the run fails before or after it stores its input in the conversation. The
-words in the third column are in every such message, so you can search your logs for them:
+What your code sees depends on whether the run fails before or after it stores its input in the conversation.
+[Errors at run time](./diagnostics.md#errors-at-run-time) lists the words each message holds, to search your logs
+for, and how to fix its cause:
 
-| What fails | Exception | Message holds | The run's conversation |
-|---|---|---|---|
-| No provider and no default provider | `InvalidOperationException` | `which names no provider, and no default provider is registered` | Unchanged |
-| A key nothing serves: the run's, its summary's when it can compact, a fallback's, or that of an agent it may reach | `InvalidOperationException` | `No chat client serves {run} on`, `Name a provider that has a client` | Unchanged |
-| No model | `InvalidOperationException` | `No model is named for {run}` | Unchanged |
-| Your resolver returns null, and no default provider takes the run | `InvalidOperationException` | `named none for the run`, `return a provider document from the resolver` | Unchanged |
-| Your resolver returns a document without a `Kind` | `InvalidOperationException` | `named a provider document without a Kind` | Unchanged |
-| Your resolver throws | Your resolver's exception | | Unchanged |
-| A document and no connector | `InvalidOperationException` | `a document the run was handed, since no IChatProviderConnector is registered` | Unchanged |
-| The connector returns null | `InvalidOperationException` | `The IChatProviderConnector returned no client for the provider` | Unchanged |
-| The connector throws, such as for a kind it does not know | Your connector's exception | | Unchanged |
-| The client runs a tool loop of its own | `InvalidOperationException` | `runs a tool loop of its own` | Unchanged |
-| The summary call fails | None: the run goes on ([The summary model](#the-summary-model)) | | Goes on, with a summary by the run's own model or without one |
-| A model call fails, such as on a wrong key, an unknown model or a rate limit that outlasts the retries, and no rule of the [model policy](#the-model-policy) handles it | The client library's exception, or `TimeoutException` for the policy's timeout | `sent no answer within` (the timeout) | Ends with an entry that holds an `ErrorContent` |
-| A model call fails and a rule of the policy handles it | None: the call is tried again, or goes to another model or provider | | Holds nothing of the failed attempt |
+| What fails | Exception | The run's conversation |
+|---|---|---|
+| No provider and no default provider | `InvalidOperationException` | Unchanged |
+| A key nothing serves: the run's, its summary's when it can compact, a fallback's, or that of an agent it may reach | `InvalidOperationException` | Unchanged |
+| No model | `InvalidOperationException` | Unchanged |
+| Your resolver returns null, and no default provider takes the run | `InvalidOperationException` | Unchanged |
+| Your resolver returns a document without a `Kind` | `InvalidOperationException` | Unchanged |
+| Your resolver throws | Your resolver's exception | Unchanged |
+| A document and no connector | `InvalidOperationException` | Unchanged |
+| The connector returns null | `InvalidOperationException` | Unchanged |
+| The connector throws, such as for a kind it does not know | Your connector's exception | Unchanged |
+| The client runs a tool loop of its own | `InvalidOperationException` | Unchanged |
+| The summary call fails | None: the run goes on ([The summary model](#the-summary-model)) | Goes on, with a summary by the run's own model or without one |
+| A model call fails, such as on a wrong key, an unknown model or a rate limit that outlasts the retries, and no rule of the [model policy](#the-model-policy) handles it | The client library's exception, or `TimeoutException` for the policy's timeout | Ends with an entry that holds an `ErrorContent` |
+| A model call fails and a rule of the policy handles it | None: the call is tried again, or goes to another model or provider | Holds nothing of the failed attempt |
 
 - Typeshift finds the run's clients before the run stores its input, so every row marked "Unchanged" leaves the
   conversation's entries as they were, and fails before the run's `invoke_agent` span starts. The run has loaded the
@@ -861,7 +862,6 @@ words in the third column are in every such message, so you can search your logs
   ([What a save refuses](./settings-and-stores.md#what-a-save-refuses)). It never checks that the model exists: the
   provider rejects an unknown one when a run calls it, so a typo saved on a settings page fails a later run. Check
   the pick against the models the provider offers when your settings page saves it.
-- [Errors at run time](./diagnostics.md#errors-at-run-time) lists each message with its fix.
 
 ### The model policy
 

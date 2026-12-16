@@ -93,7 +93,7 @@ internal static class RunningAgents
             .RunAsync("Where is my refund?", ct);
         // end-snippet
 
-        Expect(reply.Text == answer.Text, "a run handed a provider document answers");
+        Expect(reply.Text == CannedConnector.Answer, "a run handed a provider document to answer on its client");
 
         // begin-snippet: run-settings
         var run = new SupportAgent.Settings
