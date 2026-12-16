@@ -11,3 +11,6 @@ node_modules/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
 .typeshift/
+
+# The ledger of a delegated build: commit messages and scratch of its workers
+plans/tmp/
