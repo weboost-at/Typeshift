@@ -60,3 +60,25 @@ Answers and rulings, newest section last.
 15. **Accepted (low): four pages keep the old link text "Providers your customers bring".** MP2's scope (§5.2);
     the reviewer of MP2 checks it. If MP2 missed it, it rides in front of LP1.
 16. **Accepted as a deviation (low): models.md is 1006 lines against about 900.** Snippets and tables; not trimmed.
+
+## Review of MP2 (ruled 2026-12-16, phase 3 session)
+
+Reviewer (sonnet) on `8b2cf592~1..3c9675fb`: 0 high/medium, 6 low. Anchors, ruling 15, XML docs links, quoted words
+of diagnostics.md and the README checked clean. All six ride in front of LP2.
+
+17. **Accepted (low): `ChatClientResolutionTests` pending check cannot prove the waiting run joined the first
+    connection** (`waiting.IsCompleted` is also false before it reaches `ProviderClients.GetAsync`). Before the
+    cancel, assert the connector's count is still 1 and prove the join with a gate the test owns (for example a
+    connector or `ProviderClients` seam already internal); add no public API. Proof: remove the retry catch, the test
+    fails; make the waiting run start after the cancel, the test fails.
+18. **Accepted (low): `Support/Connectors.cs` `Enter()` reads `Count - 1` of a list `Add` writes without a lock.**
+    Take the index from the `Add` under one lock. Latent today.
+19. **Accepted (low): `what-is-typeshift.md` before-you-ship line reads as "register none, or register a resolver".**
+    Reword: register no default provider of your own that serves a run your code forgot to hand a document, unless
+    it is a resolver that loads the document from the request's scope.
+20. **Accepted in part (low): `chat-endpoint.md:59-62` "leaves it to the default provider per run" is vague.** No
+    restatement of the order (ruling 14 keeps it in models.md's rules list): link that rule from the clause.
+21. **Accepted (low): `builders.md` `WithProvider` Default cell still names "the client registered for every agent".**
+    The cell becomes the default provider, linked; the sentence in "Sets" drops the repeat.
+22. **Accepted (low): glossary "Provider document" repeats the Connector row and the resolver clause.** Drop the
+    connector clause there; keep one link to models.md#provider-documents.
