@@ -102,7 +102,7 @@ public partial class SourceConventionTests
             .SelectMany(tree => tree.GetRoot()
                 .DescendantNodes()
                 .OfType<BaseNamespaceDeclarationSyntax>()
-                .Where(declaration => declaration.Name.ToString() != NamespaceOf(tree.FilePath))
+                .Where(declaration => declaration.Name.ToString().Trim() != NamespaceOf(tree.FilePath))
                 .Select(declaration => At(tree, declaration.SpanStart, $"declare {NamespaceOf(tree.FilePath)}")))
             .ToList();
 
