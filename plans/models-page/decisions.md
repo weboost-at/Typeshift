@@ -31,3 +31,14 @@ Answers and rulings, newest section last.
    document; the summaries in `ChatProvider.cs`, `IChatProviderConnector.cs` and `AgentHost.cs` `WithProvider`) were
    written before DP1 and DP4 added the resolver to the same lines: MP2 merges them and keeps every clause about the
    resolver.
+
+## Review of MP0 (ruled 2026-12-16, phase 2 session; reviewer sonnet, range `b82b044..3f44f80`)
+
+8. **Accepted (low): the cancellation test may skip the retry branch it guards (fact 14).** Not an owner call: the
+   safe default is a deterministic test. MP2's first step pins the shared-entry interleaving: `Connections` signals
+   each connection entered (by index, finding 3), and the test asserts the waiting run is still pending, holding
+   the first connection's entry, before it cancels. Proof: the test fails with the retry branch of
+   `ProviderClients.GetAsync` removed (the builder checks this once locally and restores it).
+9. **Accepted (low): the cancelled run's outcome is unasserted.** Same test: assert the recorded exception is an
+   `OperationCanceledException`.
+10. **Accepted (low): `Entered` marks only the first connection.** Folded into 8.
