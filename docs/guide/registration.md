@@ -111,7 +111,8 @@ references. Your app's own toolsets and agents need a call to `AddTypeshift()` i
   `Action<FileStoreOptions>`, and the container builds the store with your app's `TimeProvider`. By default,
   `Folder` is `typeshift` under `AppContext.BaseDirectory`, and the settings files lie in its `settings` folder.
 - A run takes the `IChatClient` registered under the key of its provider, the client your connector built for a
-  document it was handed, or the document your default provider resolver names, or the default provider's ([Registering clients](./models.md#registering-clients)).
+  document it was handed or for the document your default provider resolver names, or else the default provider's
+  ([How a run finds its client and model](./models.md#how-a-run-finds-its-client-and-model)).
 - Each `WithOptions` call changes the same `TypeshiftOptions` further. `PersistAllConversations` keeps the runs
   without a conversation id ([Keeping every conversation](./conversations.md#keeping-every-conversation)), and
   `StoreFailure` says what a run does when its conversation could not be saved

@@ -51,8 +51,9 @@ caller's mode and shares the caller's [standing approvals](./tool-approval.md#ap
 its read-only tools and answers the caller, which presents the plan.
 
 Each agent runs on the client of the provider it names itself. Here `ReportAgent` takes the client registered
-under `anthropic`, and `ResearchAgent`, which names no provider, the default provider's, or the document your resolver named for the run,
-the same its caller took ([Registering clients](./models.md#registering-clients)). A provider the call site names with
+under `anthropic`. `ResearchAgent` names no provider, so it takes the run's default: the document your resolver named
+for the run, which every agent of the run that names no provider shares, or else the default provider's client
+([A default provider per run](./models.md#a-default-provider-per-run)). A provider the call site names with
 `reports.WithProvider(...)` serves both, and each keeps its own model
 ([Choosing at the call site](./models.md#choosing-at-the-call-site)).
 
@@ -65,9 +66,10 @@ Its tool calls and tokens stay out of the caller's history, which keeps a long r
 read twenty files and answer in one paragraph, and only the paragraph reaches the caller. What it spent counts all
 the same: the `Usage` of the caller's response adds the tokens of the sub-agent's model calls to the caller's own,
 those of the sub-agent's own sub-agents too, and the caller's stored entries hold them
-([What is stored](./conversations.md#what-is-stored)). A background sub-agent's tokens count once it answered. When the calling agent's run
-options set `WithConcurrentToolCalls(true)`, the sub-agents the model calls in one response work at the same time, in
-the caller's scope ([Tool calls at the same time](./defining-agents.md#tool-calls-at-the-same-time)).
+([What is stored](./conversations.md#what-is-stored)). A background sub-agent's tokens count once it answered. When
+the calling agent's run options set `WithConcurrentToolCalls(true)`, the sub-agents the model calls in one response work
+at the same time, in the caller's scope
+([Tool calls at the same time](./defining-agents.md#tool-calls-at-the-same-time)).
 
 Run the calling agent like any other:
 

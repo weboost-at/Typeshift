@@ -90,12 +90,12 @@ fails on an import across.
    factories into a class `Tools` of its `TypeshiftGenerated` through `ToolsetEmitter.WriteFactories`. An agent's
    output stays cached while what it offers stays the same.
 6. **Registration.** `Emitting/ModuleEmitter.cs` writes one module, stamped with `[GeneratedModule]`, per assembly
-   that declares toolsets or agents or holds a JSON context or a `[SchemaAnnotations]` class. The package adds that class to each
-   project with XML docs on, so by default every project gets a module (D55). The module registers each agent with
-   its kind and each toolset with its tools, which the runtime's catalog lists (D83). `Emitting/InterceptorEmitter.cs`
-   intercepts every `AddTypeshift()` call and registers the core services, the project's module and its references'
-   modules (D1). It intercepts every `TypeshiftRuntime.Create` call too, which builds a container of the same
-   registration (D75).
+   that declares toolsets or agents or holds a JSON context or a `[SchemaAnnotations]` class. The package adds that
+   class to each project with XML docs on, so by default every project gets a module (D55). The module registers each
+   agent with its kind and each toolset with its tools, which the runtime's catalog lists (D83).
+   `Emitting/InterceptorEmitter.cs` intercepts every `AddTypeshift()` call and registers the core services, the
+   project's module and its references' modules (D1). It intercepts every `TypeshiftRuntime.Create` call too, which
+   builds a container of the same registration (D75).
 
 The analyzer checks what spans declarations in a compilation-end action: unique tool names, the references' stamps
 included, and references without a module. It also compares what it parsed with what the generator wrote, by the
@@ -130,11 +130,11 @@ names, wherever that method lives.
 `ToolJson` holds the container's JSON options and builds the schema of each function type once, through
 `ToolSchemas`, and caches it. That is one `AIJsonUtilities.CreateJsonSchema` per parameter, with its description and
 default, nullable references widened to `[type, "null"]`, the `$ref`s of a recursive type rebased under its
-parameter, and properties described by the XML docs the modules registered (D55). For JSON metadata, `ToolJson` asks the modules' JSON contexts first, then
-Microsoft.Extensions.AI's defaults, which reflect outside Native AOT (D45). Every schema it builds names a union's
-type on each case, and its options pick a union's case by the JSON token, then by an object's properties
-(D62). `RunAsync<T>` asks it for the answer's response format, which `ResultFormats` builds as a parameter's schema
-is built and holds under `data` unless it is an object of properties.
+parameter, and properties described by the XML docs the modules registered (D55). For JSON metadata, `ToolJson` asks
+the modules' JSON contexts first, then Microsoft.Extensions.AI's defaults, which reflect outside Native AOT (D45).
+Every schema it builds names a union's type on each case, and its options pick a union's case by the JSON token, then by
+an object's properties (D62). `RunAsync<T>` asks it for the answer's response format, which `ResultFormats` builds as a
+parameter's schema is built and holds under `data` unless it is an object of properties.
 
 ## A run
 
@@ -150,7 +150,8 @@ is built and holds under `data` unless it is an object of properties.
    applies each settings layer through the generated declaration: the agent's own stored settings, those under the
    settings id, then the run's. Each layer
    reaches the configurable options and the run options. Over them go the provider, the model and the model policy
-   the call site handed the host (D87, D89), and a run that names no provider takes the run's default: the document the app's resolver names, once for the run, else the default provider (D63, D92).
+   the call site handed the host (D87, D89), and a run that names no provider takes the run's default: the document
+   the app's resolver names, once for the run, else the default provider (D63, D92).
    Then come the offered tools, created with their layered settings (D27), the sub-agents (D33) and the MCP servers'
    tools (D35).
 4. It takes the clients of every provider the run may use (`RunClients`): its own (D86), those its model policy
@@ -187,7 +188,8 @@ from `WithSettingsId` and `WithConversationId`, and the id reaches the store of 
 (D72). The raw path's `ChatOptions.ConversationId` becomes a `StoreId<string>`. A conversation that
 `PersistAllConversations` starts is a `StoreId<Guid>` unless `NewConversationIds` gives another, and on the raw path a
 `StoreId<string>`, so its response's id names it again (D73).
-`StoreAccess` serializes and reads the documents, so a store handles strings and numbers only. `VerifyAsync` runs the rules a store must keep against it, from the store's own tests (D58).
+`StoreAccess` serializes and reads the documents, so a store handles strings and numbers only. `VerifyAsync` runs the
+rules a store must keep against it, from the store's own tests (D58).
 `WithFileStore` registers the internal `FileAgentSettingsStore`, which keeps agents' own settings in the `settings`
 folder of the file store's folder, a file per kind (D67). When the service collection, which `StoreAccess` reads at its
 first store call, holds no store, `StoreAccess` keeps everything in an `InMemoryTypeshiftStore` of its own per id type
