@@ -10,7 +10,8 @@ namespace Typeshift;
 /// it hands off to and its summary take the same answer where they name no provider. Your
 /// <see cref="IChatProviderConnector"/> turns the document into a client, kept for every equal document.
 /// More in the guide:
-/// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-default-provider">The default provider</see>.
+/// <see href="https://weboost-at.github.io/Typeshift/guide/models#a-default-provider-per-run">A default provider per
+/// run</see>.
 /// </summary>
 public interface IDefaultProviderResolver
 {

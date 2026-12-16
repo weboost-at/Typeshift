@@ -237,8 +237,9 @@ public sealed class TypeshiftBuilder
     /// Registers the class that names the provider document of each run that names no provider, scoped: Typeshift
     /// resolves it from the services of the run, at most once for a run, and runs that it names none for go to the
     /// default provider. An app has one resolver: the same class again changes nothing, and another throws.
-    /// More in the guide: <see href="https://weboost-at.github.io/Typeshift/guide/models#the-default-provider">The
-    /// default provider</see>.
+    /// More in the guide:
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#a-default-provider-per-run">A default provider
+    /// per run</see>.
     /// </summary>
     /// <typeparam name="TResolver">The resolver.</typeparam>
     /// <returns>The same chain.</returns>
