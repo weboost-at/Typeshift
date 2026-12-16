@@ -55,6 +55,8 @@ asks for comes from the same places, and then from the client:
 | No provider | No default provider | An exception that names the ways to register one or to name a provider |
 | A provider's key | A client under that key | That client. It receives the model the run names, and answers with its own when the run names none. |
 | A provider's key | Nothing under that key | An exception that lists the keys your app registered clients under |
+| No provider | A [default provider resolver](#a-default-provider-per-run) that returns a document | The client your connector built for an equal document |
+| No provider | A default provider resolver that returns null | As without a resolver: the default provider's client, or the exception |
 | A provider document | A connector | The client your connector built for an equal document, made once and kept ([Providers your customers bring](#providers-your-customers-bring)) |
 | No model | A client built with a model of its own, as `GetChatClient("gpt-5-mini")` builds one | That model: the client reports it as its `ChatClientMetadata.DefaultModelId` |
 | No model | A client without a model of its own | An exception that names the ways to name a model |
@@ -88,8 +90,80 @@ services.AddTypeshift()
   says that the key is the default provider's and lists the keys that are registered.
 - Your app has one default provider. The same key again changes nothing, and a second call with another key throws
   an `InvalidOperationException` that names both, rather than leave the order of two calls to decide.
-- An app whose customers each bring their own provider registers no default provider, so a run that forgets to name
-  one fails rather than spend your app's own account.
+- An app that must never fall back to its own account registers no default provider, so a run that names no provider
+  and has no resolver (below) fails rather than spend your app's own account.
+
+### A default provider per run
+
+When the default is a customer's account, a key fixed at registration cannot name it. Your app registers a default
+provider resolver instead: a class that implements `IDefaultProviderResolver` and returns the provider document of the
+run, as `ChatProvider?`. Typeshift resolves it from the run's scope, so it reads the customer the request belongs to
+from the services your app filled there:
+
+<!-- snippet: default-provider-resolver -->
+<a id='snippet-default-provider-resolver'></a>
+```cs
+// The customer comes from the request's scope, which the app filled, and never from what the request sent
+internal sealed class StoredProviderResolver(ICurrentCustomer customer, ICustomerProviders providers)
+    : IDefaultProviderResolver
+{
+    public async ValueTask<ChatProvider?> ResolveAsync(
+        DefaultProviderRequest request,
+        CancellationToken cancellationToken) =>
+        customer.Plan == "Business"
+            ? await providers.LoadAsync(customer.Id, cancellationToken)
+            : null;
+}
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/StoredProviderResolver.cs#L3-L15' title='Snippet source file'>snippet source</a> | <a href='#snippet-default-provider-resolver' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: default-provider-resolver-registration -->
+<a id='snippet-default-provider-resolver-registration'></a>
+```cs
+services.AddTypeshift()
+    .WithProviderConnector<Connectors>()
+    .WithDefaultProviderResolver<StoredProviderResolver>();
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/DefaultProviders.cs#L14-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-default-provider-resolver-registration' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+- Typeshift asks the resolver only for a run in which no layer names a provider: no call site, no stored setting and
+  no `WithProvider` in an agent's code. It asks at most once for a run, when an agent first takes the default, and
+  keeps the answer.
+- The document serves every agent of the run that names no provider, sub-agents and the agents a handoff reaches
+  included, and the summary unless the settings name a summary provider. It is a default: a provider a layer names
+  wins, and so does a document handed in at the call site, which leaves the resolver unasked.
+- Returning null leaves the run to the default provider above, or, with none registered, fails it with an exception
+  that names the resolver. An app that registers a default provider too serves some runs on its own account on
+  purpose.
+- The document's `Model` answers a run that names none. An agent's `WithModel` wins over it, so agents that run on
+  customers' accounts leave the model to the document or make it configurable.
+- Your connector builds one client for each equal document and Typeshift keeps it. Return documents equal by value for
+  one account: a record loaded again for each run is equal, but a member of a reference type without value equality,
+  such as an array, makes every document different and connects for every run.
+- The request holds the agent and the run's settings id. A resolver that keys on the id reads it with
+  `TryGetSettingsId`, and returns null for a run without one:
+
+<!-- snippet: default-provider-by-settings-id -->
+<a id='snippet-default-provider-by-settings-id'></a>
+```cs
+internal sealed class SettingsProviderResolver(ICustomerProviders providers) : IDefaultProviderResolver
+{
+    public async ValueTask<ChatProvider?> ResolveAsync(
+        DefaultProviderRequest request,
+        CancellationToken cancellationToken) =>
+        request.TryGetSettingsId<int>(out var customer)
+            ? await providers.LoadAsync(customer, cancellationToken)
+            : null;
+}
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/StoredProviderResolver.cs#L17-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-default-provider-by-settings-id' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+- A resolver that throws, a document without a `Kind` and a document your app registered no connector for each fail the
+  run before it stores anything ([When a provider fails](#when-a-provider-fails)). `TypeshiftRuntime.Create(client)`
+  takes the client for the runs the resolver returns null for.
 
 ## Choosing at the call site
 
@@ -227,8 +301,9 @@ services.AddTypeshift()
   ([The default provider](#the-default-provider)).
 
 ::: warning Load only the document of the customer the run is for
-A document is what a run spends: whoever hands it in runs on that account. Load it from your storage by the customer
-the request belongs to, never take one from the request as it is. Keep the keys there in the form you choose, plain,
+A document is what a run spends: whoever hands it in, or has your resolver name it, runs on that account. Load it from
+your storage by the customer the request belongs to, which a resolver reads from its scope or from the settings id
+your app set, and never take one from the request body as it is. Keep the keys there in the form you choose, plain,
 encrypted by your persistence or as a reference such as `vault:customers/42` that your connector resolves. Typeshift
 holds a document in memory while its client lives, writes it nowhere, and leaves `ApiKey` out of the record's
 `ToString()`, its spans, its logs, its entries and its messages.
@@ -665,6 +740,7 @@ What your code sees depends on whether the run fails before or after it stores i
 |---|---|---|
 | Nothing serves the run: it names a provider your app registered no client for, or no provider while no default provider is registered, or it can compact and its settings name such a summary provider, or an agent it may call or hand off to names such a provider | An `InvalidOperationException` that names the agent, what it named and the keys your app registered clients under | Unchanged |
 | No model: no layer names one, and the client that serves the run was built without one | An `InvalidOperationException` that names the ways to name a model | Unchanged |
+| Your default provider resolver throws, or names a document without a `Kind` | The resolver's exception, or an `InvalidOperationException` that names the resolver and the agent | Unchanged |
 | Your connector throws for a document, such as one of a kind it does not know | Your connector's exception | Unchanged |
 | The summary call fails, when compaction asks for it during the run | Nothing: the run goes on ([The summary model](#the-summary-model)) | Goes on, with a summary by the run's own model or without one |
 | The model call fails, such as on a wrong key, an unknown model or a rate limit that outlasts the retries, and no rule of the run's [model policy](#the-model-policy) handles it | The client library's exception, or a `TimeoutException` for the policy's timeout | Ends with an entry that holds an `ErrorContent` |
