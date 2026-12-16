@@ -4,13 +4,15 @@ using Microsoft.Extensions.AI;
 namespace Typeshift.Tests.Hosting.Support;
 
 // D88: connects each document to a client of its own over the test's scripted client, and keeps every client it
-// connected, in order. A test that holds the gate closed holds each connection until it opens
+// connected, in order. A test that holds the gate closed holds each connection until it opens, and knows from
+// Entered that one is under way
 public sealed class CountingConnector(ScriptedChatClient client, Connections connections) : IChatProviderConnector
 {
     public async ValueTask<IChatClient> ConnectAsync(ChatProvider provider, CancellationToken cancellationToken)
     {
         var connected = new ConnectedClient(client, provider);
         connections.Add(connected);
+        connections.Entered.TrySetResult();
 
         await connections.Gate.Task.WaitAsync(cancellationToken);
         return connected;
@@ -21,6 +23,9 @@ public sealed class Connections : List<ConnectedClient>
 {
     // Open unless a test closes it, with a gate of its own in its place
     public TaskCompletionSource Gate { get; set; } = Opened();
+
+    // Opened once the first connection is under way
+    public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private static TaskCompletionSource Opened()
     {
@@ -47,6 +52,13 @@ public sealed class FailingConnector : IChatProviderConnector
 
     public ValueTask<IChatClient> ConnectAsync(ChatProvider provider, CancellationToken cancellationToken) =>
         throw new InvalidOperationException(Reason);
+}
+
+// A connector that breaks its contract and returns no client
+public sealed class NullConnector : IChatProviderConnector
+{
+    public ValueTask<IChatClient> ConnectAsync(ChatProvider provider, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<IChatClient>(null!);
 }
 
 // A provider document of the app's own, with a member the base record lacks

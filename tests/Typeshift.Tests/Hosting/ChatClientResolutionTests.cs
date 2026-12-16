@@ -327,6 +327,35 @@ public class ChatClientResolutionTests : HostTestBase
     }
 
     [Fact]
+    public async Task Given_A_Run_Cancelled_While_It_Connects_A_Document_Another_Run_Of_It_Answers()
+    {
+        // Arrange
+        _register = Connected;
+        Connections.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ChatClient.Reply(Text(Data.Tool.Answer));
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+
+        var cancelled = Host<ModelOnlyAgent>()
+            .WithProvider(Document(Data.Agent.Provider))
+            .RunAsync(Data.Tool.Question, cancellationToken: cancel.Token);
+        await Connections.Entered.Task.WaitAsync(Ct);
+
+        var waiting = Host<ModelOnlyAgent>()
+            .WithProvider(Document(Data.Agent.Provider))
+            .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+        await cancel.CancelAsync();
+        await Record.ExceptionAsync(() => cancelled);
+
+        // Act
+        Connections.Gate.SetResult();
+        var response = await waiting;
+
+        // Assert
+        response.Text.Should().Be(Data.Tool.Answer);
+        Connections.Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task Given_A_Document_Whose_Key_Changed_It_Gets_A_Client_Of_Its_Own()
     {
         // Arrange
@@ -427,6 +456,24 @@ public class ChatClientResolutionTests : HostTestBase
 
         // Assert
         await run.Should().ThrowAsync<InvalidOperationException>().WithMessage(FailingConnector.Reason);
+        (await Store.LoadConversationAsync(Data.Agent.ConversationId, Ct)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Given_A_Connector_That_Returns_No_Client_The_Run_Fails_And_Stores_Nothing()
+    {
+        // Arrange
+        _register = services => services.AddTypeshift().WithProviderConnector<NullConnector>();
+        var host = Host<ModelOnlyAgent>().WithConversationId(Data.Agent.ConversationId);
+
+        // Act
+        var run = () => host.WithProvider(Document(Data.Agent.Provider)).RunAsync(
+            Data.Tool.Question,
+            cancellationToken: Ct);
+
+        // Assert
+        await run.Should().ThrowAsync<InvalidOperationException>().WithMessage(
+            "The IChatProviderConnector returned no client for the provider 'scripted'.");
         (await Store.LoadConversationAsync(Data.Agent.ConversationId, Ct)).Should().BeEmpty();
     }
 
