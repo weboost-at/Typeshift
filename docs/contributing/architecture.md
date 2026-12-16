@@ -150,7 +150,7 @@ is built and holds under `data` unless it is an object of properties.
    applies each settings layer through the generated declaration: the agent's own stored settings, those under the
    settings id, then the run's. Each layer
    reaches the configurable options and the run options. Over them go the provider, the model and the model policy
-   the call site handed the host (D87, D89), and a run that names no provider takes the default provider (D63).
+   the call site handed the host (D87, D89), and a run that names no provider takes the run's default: the document the app's resolver names, once for the run, else the default provider (D63, D92).
    Then come the offered tools, created with their layered settings (D27), the sub-agents (D33) and the MCP servers'
    tools (D35).
 4. It takes the clients of every provider the run may use (`RunClients`): its own (D86), those its model policy

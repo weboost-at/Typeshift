@@ -51,8 +51,8 @@ caller's mode and shares the caller's [standing approvals](./tool-approval.md#ap
 its read-only tools and answers the caller, which presents the plan.
 
 Each agent runs on the client of the provider it names itself. Here `ReportAgent` takes the client registered
-under `anthropic`, and `ResearchAgent`, which names no provider, the default provider's
-([Registering clients](./models.md#registering-clients)). A provider the call site names with
+under `anthropic`, and `ResearchAgent`, which names no provider, the default provider's, or the document your resolver named for the run,
+the same its caller took ([Registering clients](./models.md#registering-clients)). A provider the call site names with
 `reports.WithProvider(...)` serves both, and each keeps its own model
 ([Choosing at the call site](./models.md#choosing-at-the-call-site)).
 

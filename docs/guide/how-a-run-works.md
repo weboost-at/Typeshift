@@ -50,7 +50,8 @@ the tool loop, as each model call answers, so run middleware reads it and cannot
    settings and those under the settings id, then the run's own settings. It creates the tools the agent offers, their
    settings resolved through the same layers, and adds the sub-agents and the tools of MCP servers after them. The
    layers resolve once, when the run starts ([settings layering](./settings-and-stores.md#settings-layering)). The
-   host then takes the run's chat client, and those of the providers its model policy falls back to. Settings no run
+   host then takes the run's chat client, and those of the providers its model policy falls back to. A run that names
+   no provider asks your default provider resolver here, once for the run. Settings no run
    can go with and a provider no client is registered for fail the run here, before it stores an entry
    ([When a provider fails](./models.md#when-a-provider-fails)).
 3. **Resume the conversation.** The run puts the stored entries ahead of the new input, so the model sees the whole

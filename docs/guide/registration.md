@@ -88,6 +88,7 @@ references. Your app's own toolsets and agents need a call to `AddTypeshift()` i
 | `WithFileStore(configure)` | The file store, as `IAgentSettingsStore` | Singleton |
 | `WithProviderConnector<TConnector>()` | The `IChatProviderConnector` that turns the provider documents runs are handed into clients; a second call with another class throws ([Providers your customers bring](./models.md#providers-your-customers-bring)) | Scoped |
 | `WithDefaultProvider(key)` | Which keyed client serves the runs that name no provider, in place of the client registered for every agent; a second call with another key throws ([The default provider](./models.md#the-default-provider)) | Your app's choice, once |
+| `WithDefaultProviderResolver<TResolver>()` | The `IDefaultProviderResolver` that names the provider document of each run that names no provider; a second call with another class throws ([A default provider per run](./models.md#a-default-provider-per-run)) | Scoped |
 | `WithOptions(options => ...)` | `TypeshiftOptions`, such as `PersistAllConversations`, `StoreFailure` and the limits of live updates, `LiveUpdates` | Singleton |
 | `WithConversationTracker<TId>()` | The `ConversationTracker<TId>` of one id type | Singleton |
 | `WithApprovalRule<TRule>()` | One more `IToolApprovalRule`, which decides calls before your app is asked | Scoped |
@@ -110,7 +111,7 @@ references. Your app's own toolsets and agents need a call to `AddTypeshift()` i
   `Action<FileStoreOptions>`, and the container builds the store with your app's `TimeProvider`. By default,
   `Folder` is `typeshift` under `AppContext.BaseDirectory`, and the settings files lie in its `settings` folder.
 - A run takes the `IChatClient` registered under the key of its provider, the client your connector built for a
-  document it was handed, or the default provider's ([Registering clients](./models.md#registering-clients)).
+  document it was handed, or the document your default provider resolver names, or the default provider's ([Registering clients](./models.md#registering-clients)).
 - Each `WithOptions` call changes the same `TypeshiftOptions` further. `PersistAllConversations` keeps the runs
   without a conversation id ([Keeping every conversation](./conversations.md#keeping-every-conversation)), and
   `StoreFailure` says what a run does when its conversation could not be saved

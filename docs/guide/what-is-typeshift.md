@@ -153,7 +153,9 @@ you ship, your app has to do these things itself:
 - Read API keys from your app's configuration, never from code ([A real client](./models.md#a-real-client)).
 - Where each customer brings a key, register no default provider, so a run that names no provider fails instead of
   running on your app's own key, and hand each run the document of the customer the request belongs to, loaded from
-  your storage, never one the request sends ([Providers your customers bring](./models.md#providers-your-customers-bring)).
+  your storage, never one the request sends, or let your default provider resolver load it from what the request's
+  scope knows ([Providers your customers bring](./models.md#providers-your-customers-bring),
+  [A default provider per run](./models.md#a-default-provider-per-run)).
 - Decide what your app shows when a run fails because its conversation could not be saved, and watch your logs or
   spans for those failures ([When the store fails](./conversations.md#when-the-store-fails)).
 - Show your users a text of your own for a failed run in a chat built from the entries: its last entry holds the

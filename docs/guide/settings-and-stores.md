@@ -57,7 +57,9 @@ The highest layer that sets a value wins:
 Because the layers resolve when a run starts, settings saved during a run apply from the next run on.
 
 A provider or a model your code hands the host for its runs, with `WithProvider` or `WithModel`, wins over all four
-layers ([Choosing at the call site](./models.md#choosing-at-the-call-site)).
+layers ([Choosing at the call site](./models.md#choosing-at-the-call-site)). A run that names no provider in any layer takes
+the document your default provider resolver names, else the default provider
+([A default provider per run](./models.md#a-default-provider-per-run)).
 
 ### Null values and nested records
 
