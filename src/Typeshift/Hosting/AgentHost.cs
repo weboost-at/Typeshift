@@ -1144,7 +1144,8 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
     /// default provider never serves a provider the options name. Or they name no model, and the client reports none of
     /// its own; or the run can compact and its summary provider has no client, its model policy falls back to a
     /// provider nothing serves, an agent the run may call or hand off to names one, or the client runs a tool loop of
-    /// its own, as one registered with <c>UseFunctionInvocation()</c> does.
+    /// its own, as one registered with <c>UseFunctionInvocation()</c> does. Or your
+    /// <see cref="IDefaultProviderResolver"/> named a document without a <c>Kind</c>.
     /// </exception>
     public async Task<IChatClient> CreateChatClientAsync(
         ChatOptions options,

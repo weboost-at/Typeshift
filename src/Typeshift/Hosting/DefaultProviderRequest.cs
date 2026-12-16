@@ -17,7 +17,8 @@ public sealed class DefaultProviderRequest
 
     /// <summary>
     /// The agent of the run that asks: the one your code runs, or the one that answers its conversation in its place.
-    /// Its sub-agents and the agents it hands off to take the same answer.
+    /// On the raw path it is always the host's agent, since <c>ResolveOptionsAsync</c> asks before the conversation is
+    /// read. Its sub-agents and the agents it hands off to take the same answer.
     /// </summary>
     public Agent Agent { get; }
 
