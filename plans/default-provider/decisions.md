@@ -75,3 +75,15 @@ of DP1b.
     and the row of `diagnostics.md#errors-at-run-time` carries the message; adding one clause would change every
     agent snapshot for a tooltip. Not built.
 12. **Noted: `f1da7ff`'s subject is 73 characters**, one over the limit. History is not rewritten for it.
+
+## DP1b review (ruled 2026-12-16, phase 1 session)
+
+Range `17d9b82..fa411b8` without `plans/`, reviewer on sonnet: no high or medium findings.
+
+13. **Rejected (low): the attribution trailer.** `Claude Opus 5.5` is the line the orchestrator's session gives every
+    commit of this build; the reviewer compared it with its own model.
+14. **Accepted (low): two rows of `diagnostics.md#errors-at-run-time` overlap.** The first row of the default-provider
+    block (~line 1299) also names "your default provider resolver named none", the case the second row exists for.
+    Fix: the first row keeps the no-resolver cause and fix only; the second carries the resolver case. Both rows keep
+    quoting words their messages always hold, so `RunTimeErrorTests` stays the proof. Rides at the front of DP2.
+15. **Rejected (low): one `<exception>` docs change in two commits** (`53abbb0`, `fa411b8`). History is not rewritten.
