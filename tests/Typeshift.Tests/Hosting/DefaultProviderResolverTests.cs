@@ -1,4 +1,5 @@
 using Typeshift.Tests.Hosting.Support;
+using Typeshift.Tests.Middleware.Support;
 using Typeshift.Tests.Testing.Fakes;
 using FluentAssertions;
 using Microsoft.Extensions.AI;
@@ -280,6 +281,210 @@ public class DefaultProviderResolverTests : HostTestBase
             .WithMessage("*since no IChatProviderConnector is registered*WithProviderConnector<TConnector>()*");
     }
 
+    [Fact]
+    public async Task Given_A_Resolver_Its_Documents_Model_Answers_A_Run_That_Names_None()
+    {
+        // Arrange
+        _register = Resolved<DocumentResolver>;
+        Provided.Document = Document(Data.Agent.Provider) with { Model = Data.Agent.Model };
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<TenantAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        ChatClient.Options[0]!.ModelId.Should().Be(Data.Agent.Model);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_A_Model_The_Agent_Names_Wins_Over_Its_Documents_Model()
+    {
+        // Arrange
+        _register = Resolved<DocumentResolver>;
+        Provided.Document = Document(Data.Agent.Provider) with { Model = Data.Agent.Model };
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<TenantModelAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        ChatClient.Options[0]!.ModelId.Should().Be(TenantModelAgent.Model);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_A_Model_At_The_Call_Site_Wins_Over_Its_Documents_Model()
+    {
+        // Arrange
+        _register = Resolved<DocumentResolver>;
+        Provided.Document = Document(Data.Agent.Provider) with { Model = Data.Agent.Model };
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<TenantAgent>()
+            .WithModel(TenantModelAgent.Model)
+            .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        ChatClient.Options[0]!.ModelId.Should().Be(TenantModelAgent.Model);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_Equal_Documents_Of_Two_Runs_Share_One_Client()
+    {
+        // Arrange
+        _register = Resolved<DocumentResolver>;
+        Provided.Document = Document(Data.Agent.Provider);
+        ChatClient.Reply(Text(Data.Tool.Answer)).Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<ModelOnlyAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+        await Host<ModelOnlyAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Connections.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_Each_Run_Asks_It_Again()
+    {
+        // Arrange
+        _register = Resolved<DocumentResolver>;
+        Provided.Document = Document(Data.Agent.Provider);
+        ChatClient.Reply(Text(Data.Tool.Answer)).Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<ModelOnlyAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+        await Host<ModelOnlyAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Provided.Asks.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_It_Reads_The_Runs_Settings_Id_Typed()
+    {
+        // Arrange
+        _register = Resolved<DocumentResolver>;
+        Provided.Document = Document(Data.Agent.Provider);
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<ModelOnlyAgent>()
+            .WithSettingsId(Data.Agent.ConversationId)
+            .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Provided.GuidIds.Should().Equal(Data.Agent.ConversationId);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_It_Reads_What_The_Hosts_Scope_Holds()
+    {
+        // Arrange
+        _register = services =>
+        {
+            Resolved<TenantResolver>(services);
+            services.AddScoped<Tenant>();
+        };
+
+        Scope.GetRequiredService<Tenant>().Account = Document(Data.Agent.Provider);
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<ModelOnlyAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Connections.Single().Provider.Should().Be(Document(Data.Agent.Provider));
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_It_Is_Asked_With_The_Agent_Of_The_Run()
+    {
+        // Arrange
+        _register = Resolved<DocumentResolver>;
+        Provided.Document = Document(Data.Agent.Provider);
+        var host = Host<TenantAgent>();
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await host.RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Provided.Agents.Should().Equal(host.Agent.Name);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_Run_Middleware_Sees_Its_Document_As_The_Provider()
+    {
+        // Arrange
+        var providers = SeenBy(Resolved<DocumentResolver>);
+        Provided.Document = Document(Data.Agent.Provider);
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<ModelOnlyAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        providers.Should().Equal(Document(Data.Agent.Provider));
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_The_Response_Entry_Names_Its_Documents_Name_And_Not_Its_Key()
+    {
+        // Arrange
+        _register = Resolved<DocumentResolver>;
+        Provided.Document = Document(Data.Agent.Provider) with { Name = Data.Agent.CompanyName };
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<ModelOnlyAgent>()
+            .WithConversationId(Data.Agent.ConversationId)
+            .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        (await Store.LoadConversationAsync(Data.Agent.ConversationId, Ct))[1].Provider
+            .Should()
+            .Be(Data.Agent.CompanyName);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_The_Raw_Paths_Client_Runs_On_Its_Document()
+    {
+        // Arrange
+        _register = Resolved<DocumentResolver>;
+        Provided.Document = Document(Data.Agent.Provider);
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        var host = Host<ModelOnlyAgent>();
+        var options = await host.ResolveOptionsAsync(Ct);
+        using var client = await host.CreateChatClientAsync(options, Ct);
+
+        // Act
+        await client.GetResponseAsync(Data.Tool.Question, options, Ct);
+
+        // Assert
+        Connections.Single().Provider.Should().Be(Document(Data.Agent.Provider));
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_The_Raw_Path_Asks_It_Once_For_Its_Options_And_Client()
+    {
+        // Arrange
+        _register = Resolved<DocumentResolver>;
+        Provided.Document = Document(Data.Agent.Provider);
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        var host = Host<ModelOnlyAgent>();
+
+        // Act
+        var options = await host.ResolveOptionsAsync(Ct);
+        using var client = await host.CreateChatClientAsync(options, Ct);
+        await client.GetResponseAsync(Data.Tool.Question, options, Ct);
+
+        // Assert
+        Provided.Asks.Should().Be(1);
+    }
+
     private AgentHost<TAgent> Host<TAgent>() where TAgent : Agent => Scope.GetRequiredService<AgentHost<TAgent>>();
 
     // A document of the scripted kind, told apart from another by its key
@@ -291,4 +496,26 @@ public class DefaultProviderResolverTests : HostTestBase
         services.AddTypeshift()
             .WithDefaultProviderResolver<TResolver>()
             .WithProviderConnector<CountingConnector>();
+
+    // The provider each run names to run middleware, over what a test registers
+    private List<object?> SeenBy(Action<IServiceCollection> register)
+    {
+        var script = new MiddlewareScript();
+        var providers = new List<object?>();
+
+        script.Runs[0] = (run, next) =>
+        {
+            providers.Add(run.Provider);
+            return next();
+        };
+
+        _register = services =>
+        {
+            register(services);
+            services.AddSingleton(script);
+            services.AddTypeshift().WithRunMiddleware<FirstRunMiddleware>();
+        };
+
+        return providers;
+    }
 }
