@@ -103,11 +103,10 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-16, planning session)
+## Latest state (2026-12-16, phase 1 session)
 
-- Main is `d05279f` (0.1.0-alpha.8 released, package validation against it on). The planning commit adds `plans/`,
-  `.claude/agents/`, `.claude/scripts/check.sh`, the new skills in the session hook and AGENTS.md's "Delegated
-  builds"; the owner merges it into main before the first build session.
-- Landed: nothing of the build yet. Running: nothing. Next: phase 1 of `master-sequence.md`.
-- The build's branch: the first session's own branch. Write its name here in the first ledger commit.
-- The endpoint: not asked yet (first session, step 1).
+- The build's branch: `claude/exciting-edison-ez1nds`.
+- The endpoint: answered, credential saved, probe 200, environment variables saved (`TYPESHIFT_LIVE_ENDPOINT`,
+  `_API`, `_MODEL`, `_MODEL_2`). Prices still open. See `live-provider/decisions.md` "Endpoint".
+- The owner asked the build to run autonomously from here: take defaults, ask nothing.
+- Landed: C1 (`770c404`). Running: C1 review, DP1a. Next: DP1b.
