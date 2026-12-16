@@ -1,0 +1,33 @@
+# Decisions: the models page, technical
+
+Answers and rulings, newest section last.
+
+## Owner calls of the plan (ruled 2026-12-16, planning session)
+
+1. **"In general, a more technical oriented docs page" means `docs/guide/models.md`.** The other guide pages change
+   only where a sentence links to or repeats a fact of models.md (plan 5.2). The plan's rules of 2.1 go to the owner
+   as a proposal for `docs/contributing/writing.md`, listed in `plans/owner-calls.md`, together with the candidates of
+   plan 5.3.
+2. **One page.** The model policy stays on models.md; no new page (a new page needs the owner).
+3. **The old anchor stays.** `<a id="providers-your-customers-bring"></a>` sits above "Provider documents", since
+   the published 0.1.0-alpha.8 XML docs link it, and `docs/contributing/writing.md` gains one rule: an explicit
+   anchor kept for published XML docs is never removed. `#the-model-policy` keeps its exact heading, since alpha.8's
+   `[Experimental]` attributes link it.
+4. **Declared provider fallbacks apply on a document** (`plans/default-provider/decisions.md`, ruling 2): "The model
+   policy" says so in one sentence, and says that a call site that must stay on its document hands a policy.
+5. **The resolver's section** is `### A default provider per run` (`#a-default-provider-per-run`), under
+   `## The default provider`, as plan 2.6 places it: a reader looking for the default provider finds it there, and it
+   is one in the owner's words. This overrides the heading and place `plans/default-provider/plan.md` 5.1 proposes
+   ("Resolving the default provider", after "The connector"); that section's facts list is what this section states.
+   DP1 points the resolver's XML links at `#the-default-provider`; MP1 moves them to the new anchor in the commit that
+   adds it.
+
+## Review of the ledger (ruled 2026-12-16, planning session)
+
+6. **MP1's rename covers DP4's files** (`Hosting/StoredProviderResolver.cs`, `Scenarios/DefaultProviders.cs`; see
+   `plans/default-provider/decisions.md` 6). The resolver's regions stay in those files, not in `Scenarios/Models.cs`
+   (plan 2.6 named it), since README.md shows a region of that file and mdsnippets would rewrite README.
+7. **MP2 keeps what DP added.** The replacement texts of plan 5.2 and 5.4 (the glossary rows Connector and Provider
+   document; the summaries in `ChatProvider.cs`, `IChatProviderConnector.cs` and `AgentHost.cs` `WithProvider`) were
+   written before DP1 and DP4 added the resolver to the same lines: MP2 merges them and keeps every clause about the
+   resolver.

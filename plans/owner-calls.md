@@ -1,0 +1,49 @@
+# Owner calls
+
+## To start the build
+
+Merge the planning branch into main, then start a cloud session on this repository (model Opus) with:
+
+> You orchestrate Typeshift's 1.0.0-beta.1 build. Read `plans/RESUME.md`, follow its "First session only", then run
+> phase 1 of `plans/master-sequence.md`, keep the ledger and end your session as RESUME.md says.
+
+Its first message asks you for the endpoint (call 1 below). Answer it, save the key in the form it opens, and you can
+leave.
+
+## What only the owner can do or decide
+
+Every call has a safe default the build took, so nothing waits on it unless it says "waits". The owner reviews this
+list at the end, in one pass.
+
+## Needed during the build
+
+1. **The live endpoint** (waits: the live slices). Base URL, model ids and prices, asked in the first session's
+   first message; then the key through the secure credential form. Ruling 2 of `live-provider/decisions.md`. Without
+   it, LP5 is reported as "not run: no key" and the release goes ahead without live numbers.
+2. **Saving the endpoint as environment variables** (offered once, one approval card). Declined: each later session
+   asks for the URL again.
+
+## Defaults taken; overturn any
+
+| # | Call | Default taken | Alternative | Where |
+|---|---|---|---|---|
+| 3 | The resolved provider: a default or an override? | A default: an agent's `WithProvider(key)` and stored settings win; only runs that name no provider ask the resolver | An implicit call-site provider that serves the whole run and wins over the agent's code | `default-provider/decisions.md` 1 |
+| 4 | An agent's declared fallback to another provider while the run is on a document | Applies, as in alpha.8; a call site that must stay on its document hands a policy | Skip such fallbacks on documents (a Breaking line on the experimental policy) | `default-provider/decisions.md` 2 |
+| 5 | "In general, a more technical oriented docs page" | `docs/guide/models.md` only; the rules of its rewrite offered for `writing.md` | Every guide page in the technical register | `models-page/decisions.md` 1 |
+| 6 | The model policy on a page of its own | No, it stays on models.md | A new page for the policy | `models-page/decisions.md` 2 |
+| 7 | The old anchor `#providers-your-customers-bring` | Kept as an explicit anchor for alpha.8's XML docs | Dropped; old tooltips land on the page top | `models-page/decisions.md` 3 |
+| 8 | `TYPESHIFT001` on the model policy | Stays for 1.0.0-beta.1; lift after a smoke against two kinds of provider | Lift in beta.1 once the smoke passes (`live-provider/plan.md` 6.6) | `live-provider/decisions.md` 3 |
+| 9 | Live spending caps | 4 EUR over the ledger, 1 EUR per run, the fifth euro for the release-time smoke | Spend more on live pairs | `live-provider/decisions.md` 7 |
+| 10 | Published numbers name | The API shape and the model id, never the URL or the vendor | Name the vendor too | `live-provider/decisions.md` 6 |
+| 11 | Convention tests from `csharp-code-structure` | Two: no `#region`, the generator's namespaces follow its folders | More rules with shrink-only exemption lists | `conventions/plan.md` 2 |
+| 12 | The package validation baseline after beta.1 | Moves to each release, `1.0.0-beta.1` first, once nuget.org lists it | Stays 0.1.0-alpha.8 until 1.0, so a beta may take back a beta's addition | `extras-and-release/decisions.md` 2 |
+| 13 | Merging the build branch | A pull request, merged without squashing; the orchestrator opens it only on your word | A direct merge or fast-forward; CI then runs on main only | `extras-and-release/decisions.md` 3 |
+| 14 | The changelog date | E5's own day; you fix it on main if the tag comes later | `[Unreleased]` left for you to rename | `extras-and-release/decisions.md` 4 |
+
+## At the end of the build
+
+- Read `release-checklist.md` and ship: merge the branch into main, tag `v1.0.0-beta.1`, approve the release.
+- Proposals for your own text, never edited by the build: `README.md` (the beta note of `release-checklist.md`, a
+  models and providers row, "See it run"), the rules of the models page's rewrite for `writing.md` (call 5), the
+  pages beyond models.md (`models-page/plan.md` 5.3).
+- Delete `plans/` from main after the release, or keep it as the build's record.

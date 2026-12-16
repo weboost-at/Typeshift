@@ -1,0 +1,56 @@
+# Master sequence: 1.0.0-beta.1
+
+One row per slice, in build order, grouped into phases; one phase per orchestrator session. Update the status after
+every hand-back: the commits, the test count, the model it ran on, the review's outcome. "Strongest" means
+`model: "opus"`; the definitions' default is `sonnet`.
+
+| # | Slice | Plan | Model | Status |
+|---|---|---|---|---|
+| **1** | **Phase 1: the loop's dry run, then the default provider** | | | |
+| 1 | C1 two convention tests: no `#region`, the generator's namespaces follow its folders | conventions §2-4 | sonnet | |
+| 2 | DP1a the resolver API and per-run resolution: `IDefaultProviderResolver`, `DefaultProviderRequest`, `WithDefaultProviderResolver`, `RunDefaultProvider`, the handovers, the start-of-run check, D92, the changelog line; 4.2's first fourteen tests | default-provider §2, §3, §4.1-4.3, §4.4 (registration only), §5.3, §5.5 (Added only), §6.1; decisions 5 | strongest | |
+| 2b | DP1b the other twelve resolver tests and the run-time error rows | default-provider §4.2, §5.2 (slice-1 rows); decisions 5 | strongest | |
+| 3 | DP2 multi-agent, summary, telemetry and `TypeshiftRuntime.Create` coverage, plus the test of ruling 2 (a declared fallback applies on a document) | default-provider §4.4, §6.2; decisions 2 | sonnet | |
+| 4 | DP4 the samples of the resolver and the pages around models.md | default-provider §5.1-5.2, §6.4; decisions 6; models-page decisions 5 | sonnet | |
+| **2** | **Phase 2: the models page** | | | |
+| 5 | MP0 tests that pin the client cache's edge cases the page will state | models-page §4.1, §6 slice 0 | strongest | |
+| 6 | MP1 models.md in the technical register, the sample renames, the resolver's section, the fact-map row | models-page §2, §3, §5.1, §5.5, §6 slice 1; default-provider §5.1 (facts only); models-page decisions | strongest | |
+| 7 | MP2 the links and sentences on other pages, the glossary, the XML docs links, the `writing.md` anchor rule | models-page §5.2, §5.4, §6 slice 2; decisions 3, 7 | sonnet | |
+| **3** | **Phase 3: the performance tool, offline** | | | |
+| 8 | LP1 the tool: loopback provider, clients, guards, budget, ledger, `check`, `dry-run`, OpenAI shape only, its steps in `check.sh` | live-provider §2.2, §2.7-2.11, §3, §4, §6.1; decisions 1, 10 | strongest | |
+| 9 | LP2 the offline measurements, M0 to M11 | live-provider §2.1, §2.3, §2.6, §6.2 | sonnet | |
+| 10 | LP3 the offline numbers recorded, the tool documented, `## What a run costs`, D93 | live-provider §2.13, §5, §6.3; decisions 5, 12 | sonnet | |
+| 11 | LP4 the smoke, offline first, the resolver check included, `smoke --offline` in `check.sh` | live-provider §2.5, §6.4; decisions 10 | sonnet | |
+| **4** | **Phase 4: against the real provider** (waits: the key and a passed probe) | | | |
+| 12 | LP5 probe, `smoke --spend`, `measure live --spend`, the results recorded, the spend ledger committed after each run | live-provider §2.4, §2.12, §6.5; decisions 2, 6, 7, 9, 11 | strongest | |
+| **5** | **Phase 5: the small extras** | | | |
+| 13 | E1 decision content outside Typeshift: `AddTypeshiftContentTypes()`, `DecisionRequestContent.CallId`, D94 | extras-and-release §1, §2.2 (library part), §5.2, §6.1; decisions 7 | strongest | |
+| 14 | E2 AG-UI's own approval interrupts in the docs sample | extras-and-release §2, §5.3 | sonnet | |
+| 15 | E3 `WithConsoleTrace`: library, tests, docs, docs sample, D95 | extras-and-release §3, §5.4, §6.2; decisions 7 | strongest | |
+| 16 | E4 the console trace in the Native AOT sample and the demos | extras-and-release §3.7, §5.5 | sonnet | |
+| **6** | **Phase 6: the release** | | | |
+| 17 | E5 prepare 1.0.0-beta.1: `releasing.md` steps 1 to 5, the beta wording, the consumer's float, the numbers for the release checklist; reviewed in the same session | extras-and-release §4, §5.6; decisions 1, 2, 4, 8, 9 | sonnet; strongest if the API diff has a `-` line | |
+| — | E0 pack and package consumer in `check.sh full` | extras-and-release §5.1 | — | built in planning (decisions 5) |
+
+## Defaults taken (read these first)
+
+The owner's answers and the calls ruled in planning are in `request.md` and each topic's `decisions.md`; the open
+ones with their defaults are in `owner-calls.md`. In short: the resolved provider is a default, not an override; an
+agent's declared provider fallback applies on a document as in alpha.8; only models.md is rewritten, and the
+resolver's section sits under "The default provider"; the model policy keeps `TYPESHIFT001`; the live tool builds the
+OpenAI-compatible shape only and never stores the URL; the package validation baseline moves to each release.
+
+## Rules of the sequence
+
+- Phase 4 runs once the probe has passed, at the earliest after LP4. If the key has not come by then, phase 5 runs
+  first and phase 4 follows when it comes. If the probe has not passed when phase 6 starts, LP5 is "not run: no key"
+  for 1.0.0-beta.1, and E5's report and the release checklist say so; it never runs between E5 and the tag.
+- Nothing lands after E5 but the review fixes of E5 itself, which the last session builds before `STATE` `done`.
+- Decision numbers follow the order of landing: D92 (DP1a), D93 (LP3), D94 (E1), D95 (E3).
+- Line numbers in the plans are at `d05279f`; slices before yours move them. Find a row or member by its text.
+- The reviewer of a phase's last slice runs beside the next phase's first builder, in the next session: write its
+  range under "Latest state" in `RESUME.md`.
+- A review's accepted fixes ride at the front of the next builder's slice; a high-severity one goes alone to a fresh
+  strongest builder first.
+- A bug the live smoke finds in the library becomes a slice of its own before E5: a regression test offline first,
+  then the fix, on the strongest model.
