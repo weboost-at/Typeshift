@@ -85,7 +85,7 @@ internal static class DefaultProviders
         services.AddChatClient(client);
         services.AddSingleton(connected);
         services.AddScoped(_ => customer);
-        services.AddSingleton<ICustomerProviders, SampleCustomerProviders>();
+        services.AddSingleton<IStoredProviders, SampleStoredProviders>();
 
         services.AddTypeshift()
             .WithProviderConnector<RecordingConnector>()
@@ -114,12 +114,12 @@ internal static class DefaultProviders
     }
 
     // Serves each document from a client of its own, whose answer tells it from the default client, and notes the
-    // customer it was asked for
+    // owner it was asked for
     private sealed class RecordingConnector(List<int> connected) : IChatProviderConnector
     {
         public ValueTask<IChatClient> ConnectAsync(ChatProvider provider, CancellationToken cancellationToken)
         {
-            connected.Add(((CustomerProvider)provider).Customer);
+            connected.Add(((StoredProvider)provider).Owner);
 
             return ValueTask.FromResult<IChatClient>(
                 new ScriptedChatClient(new ChatMessage(ChatRole.Assistant, DocumentAnswer)));

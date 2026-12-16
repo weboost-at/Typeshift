@@ -104,7 +104,7 @@ from the services your app filled there:
 <a id='snippet-default-provider-resolver'></a>
 ```cs
 // The customer comes from the request's scope, which the app filled, and never from what the request sent
-internal sealed class StoredProviderResolver(ICurrentCustomer customer, ICustomerProviders providers)
+internal sealed class StoredProviderResolver(ICurrentCustomer customer, IStoredProviders providers)
     : IDefaultProviderResolver
 {
     public async ValueTask<ChatProvider?> ResolveAsync(
@@ -125,7 +125,7 @@ services.AddTypeshift()
     .WithProviderConnector<Connectors>()
     .WithDefaultProviderResolver<StoredProviderResolver>();
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/DefaultProviders.cs#L14-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-default-provider-resolver-registration' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/DefaultProviders.cs#L16-L20' title='Snippet source file'>snippet source</a> | <a href='#snippet-default-provider-resolver-registration' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 - Typeshift asks the resolver only for a run in which no layer names a provider: no call site, no stored setting and
@@ -148,13 +148,13 @@ services.AddTypeshift()
 <!-- snippet: default-provider-by-settings-id -->
 <a id='snippet-default-provider-by-settings-id'></a>
 ```cs
-internal sealed class SettingsProviderResolver(ICustomerProviders providers) : IDefaultProviderResolver
+internal sealed class SettingsProviderResolver(IStoredProviders providers) : IDefaultProviderResolver
 {
     public async ValueTask<ChatProvider?> ResolveAsync(
         DefaultProviderRequest request,
         CancellationToken cancellationToken) =>
-        request.TryGetSettingsId<int>(out var customer)
-            ? await providers.LoadAsync(customer, cancellationToken)
+        request.TryGetSettingsId<int>(out var owner)
+            ? await providers.LoadAsync(owner, cancellationToken)
             : null;
 }
 ```
@@ -200,13 +200,13 @@ When each customer brings their own account, such as their own API key or endpoi
 owns rather than a client it registers. Derive a record from `ChatProvider` and keep it in your app's storage as you
 keep any other entity:
 
-<!-- snippet: customer-provider -->
-<a id='snippet-customer-provider'></a>
+<!-- snippet: provider-document -->
+<a id='snippet-provider-document'></a>
 ```cs
-// A provider a customer brings: the record your app keeps in its own storage, with the members it needs
-internal sealed record CustomerProvider(Guid Id, int Customer) : ChatProvider;
+// A provider document: a record your app keeps in its own storage, with the members it needs
+internal sealed record StoredProvider(Guid Id, int Owner) : ChatProvider;
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/CustomerProvider.cs#L3-L6' title='Snippet source file'>snippet source</a> | <a href='#snippet-customer-provider' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/StoredProvider.cs#L3-L6' title='Snippet source file'>snippet source</a> | <a href='#snippet-provider-document' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 - `Kind` says which client your connector builds, such as `openai`. `Name` is what spans, entries and messages show
@@ -219,20 +219,20 @@ internal sealed record CustomerProvider(Guid Id, int Customer) : ChatProvider;
 
 Load the document of the customer the run is for, and hand it to the host:
 
-<!-- snippet: customer-provider-run -->
-<a id='snippet-customer-provider-run'></a>
+<!-- snippet: provider-document-run -->
+<a id='snippet-provider-document-run'></a>
 ```cs
-var account = await providers.LoadAsync(customer.Id, ct);
+var document = await providers.LoadAsync(customer.Id, ct);
 
 var reply = await support
     .WithSettingsId(customer.Id)
-    .WithProvider(account)
+    .WithProvider(document)
     .RunAsync("Where is my refund?", ct);
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/RunningAgents.cs#L87-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-customer-provider-run' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/RunningAgents.cs#L87-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-provider-document-run' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`ICustomerProviders` stands for your app's storage of the documents its customers entered. The document serves the
+`IStoredProviders` stands for your app's storage of the documents its customers entered. The document serves the
 whole run, its sub-agents and its summary included, as a provider the call site names by key does
 ([Choosing at the call site](#choosing-at-the-call-site)).
 
