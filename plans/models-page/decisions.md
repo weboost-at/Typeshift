@@ -42,3 +42,21 @@ Answers and rulings, newest section last.
 9. **Accepted (low): the cancelled run's outcome is unasserted.** Same test: assert the recorded exception is an
    `OperationCanceledException`.
 10. **Accepted (low): `Entered` marks only the first connection.** Folded into 8.
+
+## Review of MP1 (ruled 2026-12-16, phase 2 session; reviewer sonnet, range `c94db63..c5f025a`)
+
+11. **Accepted (medium): the `provider-document-run` check of `Scenarios/RunningAgents.cs` cannot fail if the
+    document is ignored.** Give that scenario's connector a client with its own answer and compare against it, as
+    `DefaultProviders` does. Rides in front of LP1.
+12. **Accepted (low): "When a provider fails" quotes the messages `diagnostics.md#errors-at-run-time` quotes**, and
+    no test guards the copy. One fact, one page: the table keeps the exception and the cause and links the
+    diagnostics row instead of quoting the words; the fact-map row of AGENTS.md drops models.md as a place that
+    repeats them. Rides in front of LP1.
+13. **Accepted (low): the `AddChatClient` row of "Registering clients"** reads "unless the resolver's document or
+    the default provider's key takes the run". Rides in front of LP1.
+14. **Accepted (low): two facts stated three times on models.md** (a call-site document wins over the resolver,
+    which is not asked; a call-site provider serves the whole run). Kept in the rules list, linked from the other
+    sections. Rides in front of LP1.
+15. **Accepted (low): four pages keep the old link text "Providers your customers bring".** MP2's scope (§5.2);
+    the reviewer of MP2 checks it. If MP2 missed it, it rides in front of LP1.
+16. **Accepted as a deviation (low): models.md is 1006 lines against about 900.** Snippets and tables; not trimmed.
