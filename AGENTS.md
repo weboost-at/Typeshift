@@ -18,6 +18,8 @@ the playbook. That is meant to be enough; if you had to dig for something, add i
 | Docs, README, the code they show | `docs/contributing/writing.md`; "Docs" below | `.claude/skills/update-docs` |
 | Audit the docs for drift and rule breaks | "Docs" below | `.claude/skills/review-docs` |
 | A release | `docs/contributing/releasing.md` | none: prepare its steps 1 to 5 (the changelog section, the API comparison, the demos, the generator's measurements), a person pushes the tag |
+| Non-test C# | "Code style" below | the `csharp-code-structure` skill, then the playbook of the code |
+| A milestone built by sub-agents, or resuming one | "Delegated builds" below; `plans/RESUME.md` | the `long-horizon-delegation` skill; `.claude/agents/` |
 
 - **What is built, what is open.** `docs/contributing/status.md` lists the slices of the rewrite, the test classes of
   each area and the known gaps.
@@ -83,6 +85,10 @@ npm run docs:snippets:check
   and `humanizer`), the .NET SDK `global.json` asks for (from dot.net; a limited network has to allow dot.net and
   builds.dotnet.microsoft.com), the tools and the packages. A step that fails is named in the hook's last line and
   does not stop the others. An environment's own setup script has to install the same SDK.
+- `.claude/scripts/check.sh full` runs the commands above with the suite three times and under da-DK, the pack and
+  its consumer, the Native AOT and trimmed runs, `npm run docs:check` and the demos built and run offline, one line
+  per step; `quick` builds and runs the suite once. The whole output goes to a log under `artifacts/`, which the
+  failing step names.
 - `global.json` pins the .NET 11 SDK, and every project targets `net11.0` (D61) but the generator, which targets
   netstandard2.0 like every analyzer, so that each compiler loads it (D8).
 - The build is warning-free with `TreatWarningsAsErrors`. CS1591 is switched off in `tests/.editorconfig` and
@@ -277,11 +283,23 @@ These fail the build when the repository's own rules slip, so a rule never depen
 | `tools/Typeshift.Tools.Generators` | A console app outside the solution, run by hand before a release: what the generator and the analyzer cost (`measure`), and whether code cut at every token makes them throw (`fuzz`). |
 | `src/Typeshift/buildTransitive/Typeshift.props` | What the package gives a consumer: XML docs on (D68), the interceptor opt-in, the schema annotations class (D55). Edit this one. |
 | `build/UseGenerator.props` | What a project of this repository imports in the package's place: the generator as an analyzer, and the props above. |
+| `.claude/agents/`, `.claude/scripts/` | The builder, reviewer and sweeper of a delegated build, and `check.sh`. |
+| `plans/` | The ledger of the delegated build in progress: the request, the plans, the rulings, the state to resume from. |
 
 ## Code style
 
 The code must read as if the owner wrote it: terse, intention-revealing, comment-free by default.
 
+- Non-test C# follows the `csharp-code-structure` skill, tests the `csharp-test-formatting` and `test-data-catalog`
+  skills. This section, "Generator rules" and "Tests" win where they differ: tokens, `sealed`, records and XML docs
+  as below; a comment may run a few lines, never a section heading or history; public types stay in the namespaces
+  they ship in (D91), so namespace equals folder holds for the generator, tests and tools only; one `AddTypeshift()`
+  chain instead of an `Add<Feature>()` per feature; a second top-level type in a file only as a satellite of the
+  first, such as a record and its builder. Method and class lengths guide what you write; never split a public type
+  for them.
+- The generator compiles with the latest C# but against netstandard2.0 (D8): extension blocks, `field`, records and
+  primary constructors work; `ThrowIfNull` and the other throw helpers, `required`, `[NotNullWhen]`,
+  `static abstract` and list patterns do not.
 - File-scoped namespaces. `record` for values, settings, stored documents and messages; classes where behavior lives.
 - Seal generated classes, assertion classes and classes whose inheritance would be a bug; leave the rest open.
 - Expression bodies for single-statement members. Guards are braceless one-liners stacked at the top.
@@ -392,3 +410,24 @@ them for every test project, without exemptions. A failure reads `<file>:<line>:
 - Stage by pathspec, never `git add -A`. Never commit `.context/`.
 - Check every message before committing with the owner's `git-commit` skill when it is installed (it is not part of
   this repository); otherwise check the rules above by hand.
+
+## Delegated builds
+
+A milestone of many slices runs as the `long-horizon-delegation` skill says: an orchestrator that reads no code, one
+builder at a time, a read-only reviewer beside the next builder, rulings on every finding. The agents are
+`.claude/agents/builder.md`, `reviewer.md` and `sweeper.md`; the ledger is `plans/`, starting at `plans/RESUME.md`.
+Where this repository differs from the skill:
+
+- The ledger is committed, since a cloud container lasts one session. The orchestrator commits `plans/` by pathspec
+  after each hand-back and pushes the session branch, never another one. Workers write their reports and progress
+  files there and never stage them; builders commit their code and never push.
+- One builder at a time, in the main checkout, without a worktree. The reviewer reads its range with `git show`, never
+  the working tree a builder is changing.
+- No test chunks and no memory-capped scope: the suite runs in minutes on the 4 cores. A builder runs the affected
+  test classes while it works and `.claude/scripts/check.sh full` before it hands back.
+- No outer loop: at a phase boundary the orchestrator updates `plans/RESUME.md`, writes `plans/STATE`, commits and
+  pushes, then starts its successor on the same branch with `create_session` where `plans/RESUME.md` allows it, and
+  otherwise asks the owner to.
+- Calls to a real provider happen only in a slice whose brief says so, to the host of the environment's credential and
+  within the plan's budget. Nobody prints the key.
+- A fact a user or a later contributor needs goes to `docs/` in the slice's own commit, not only into the ledger.

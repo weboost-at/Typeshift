@@ -15,7 +15,7 @@ cd "$CLAUDE_PROJECT_DIR"
 
 # Bump a ref only after reading what changed upstream
 PONYTAIL_REF=2961b52fc1fe6a5a87c7a959a79512e5c2f3ffe5
-AGENT_SKILLS_REF=a851c53733a492a6c43b452a9bb6df8f39b87c53
+AGENT_SKILLS_REF=f328ccf29e550c986cd607876f954b0ebddf0e20
 HUMANIZER_REF=8c307f367c91bd974002f10f2be2965d642c13df
 
 skills="$HOME/.claude/skills"
@@ -61,7 +61,8 @@ install_skills() {
 
   owner=$(checkout Maxi10022/agent-skills "$AGENT_SKILLS_REF")
   for skill in dotnet-testing/skills/csharp-test-formatting dotnet-testing/skills/test-data-catalog \
-    git-workflow/skills/git-commit git-workflow/skills/git-worktree; do
+    git-workflow/skills/git-commit git-workflow/skills/git-worktree dotnet-coding/skills/csharp-code-structure \
+    agent-orchestration/skills/long-horizon-delegation; do
     copy "$owner/plugins/$skill"
   done
 
