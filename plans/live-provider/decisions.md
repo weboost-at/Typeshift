@@ -65,3 +65,32 @@ the credential was saved, the probe's status code. No URL, no host.
     builder cut off later loses no spend.
 12. **The decision LP3 drafts (`D9x`) is D93**, with the status "In force" like its index row. The extras take D94 and
     D95 (`plans/extras-and-release/decisions.md` 7).
+
+## Review of LP1 (ruled 2026-12-16, phase 3 session)
+
+Reviewer (opus) on `60c88a68~1..3ec31a1e`: 2 high, 4 medium, 3 low. Verified: no `AllowAutoRedirect` anywhere in
+the tool; `HostGuard.cs:23` interpolates `uri.Host`. Budget locking, streaming settle, retries off, fail-closed
+variables, the one clock and the docs part checked clean. None of these affects an offline run; all must land before
+LP5 spends.
+
+13. **Accepted (high): redirects bypass the host guard** (`SocketsHttpHandler` follows 30x under the outer guard).
+    `AllowAutoRedirect = false` on every inner handler; a check where the loopback answers 302 to another host and
+    the run fails without a second request.
+14. **Accepted (high, ruling 9): socket and DNS errors print the endpoint's host** through `Redaction.Describe`.
+    Redaction takes the configured endpoint and replaces its host and authority; the redaction check plants the host
+    in an inner exception and asserts it is absent.
+15. **Accepted (medium, ruling 9): the guard's refusal names `uri.Host`**, the configured host on a wrong scheme or
+    port. The message names no host; the check asserts the configured host is absent.
+16. **Accepted (medium, fail closed): a missing ledger file reads as nothing spent.** Refuse it with a
+    `ConfigurationException`; a check proves it.
+17. **Accepted (medium): entries without prices add nothing to the EUR total.** When `Eur` is null, price the entry
+    from its tokens at the current prices; with no prices, the token caps alone apply (as today).
+18. **Accepted (medium): a throwing ledger write leaks the request slot** (`BudgetAccount.cs:92-95`). Release in a
+    `finally`; the write's exception does not hide the request's outcome; a check with a ledger that throws.
+19. **Accepted (low): no check for a cancelled wait for a slot.** Add the one the reviewer names.
+20. **Accepted (low): the ledger write is not durable and its temporary name is fixed.** `FileStream` with
+    `Flush(true)`, a unique temporary name.
+21. **Accepted (low): the live guard allows the loopback.** `allowLoopback: false` for the live client.
+
+13-15 (the guard and the host) go to a fresh strongest builder alone, after LP2 hands back and before LP3. 16-21 ride
+in front of LP3.
