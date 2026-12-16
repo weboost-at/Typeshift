@@ -103,12 +103,20 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-16, phase 2 session, running)
+## Latest state (2026-12-16, end of the phase 2 session)
 
 - The build's branch: `claude/exciting-edison-ez1nds`.
-- Phase 1 done and reviewed; DP4 ruled (`default-provider/decisions.md` 22-28, ride in MP1).
-- MP0 landed `b82b044..3f44f80`, reviewed; fixes 8-10 (models-page decisions) ride in MP2. MP1 running.
-- MP1 landed `c94db63..c5f025a`, FULL GREEN, 2652 tests; its reviewer runs beside MP2 (MP0 fixes 8-10 first).
-- Builders commit subjects over 72 characters at times (ruling 16); every brief says never.
-- The endpoint: answered, credential saved, probe 200, environment variables saved. Prices open (owner).
+- Phase 2 is done: MP0 (`b82b044..3f44f80`), MP1 (`c94db63..c5f025a`), MP2 (`8b2cf59..3c9675f`), each FULL GREEN;
+  2652 tests. DP4, MP0 and MP1 reviewed and ruled (`default-provider/decisions.md` 22-28,
+  `models-page/decisions.md` 8-16).
+- **Open review: MP2**, range `8b2cf592~1..3c9675fb` without `plans/` (3 commits: MP0 fixes 8-10 in tests, then
+  guide pages and XML docs). Spec `models-page/plan.md` §5.2, §5.4, §6 slice 2; rulings 3, 7, 8-10, 15. Run its
+  reviewer beside LP1's builder.
+- **LP1's builder does first:** `models-page/decisions.md` 11-14 (the `provider-document-run` scenario check, the
+  failure table links diagnostics rows instead of quoting messages, the `AddChatClient` row, two facts stated three
+  times on models.md). Docs fixes, before the tool.
+- Next: phase 3, LP1 (strongest).
+- Builders commit subjects over 72 characters at times (ruling 16); every brief says never. None in phase 2.
+- The endpoint: answered, credential saved, probe 200, environment variables saved. Prices open (owner); LP5
+  records tokens without cost.
 - The owner asked the build to run autonomously: take defaults, ask nothing.
