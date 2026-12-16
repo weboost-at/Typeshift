@@ -40,6 +40,17 @@ other file of the repository.
 Filled in by the session that receives the owner's answer: API shape, model ids, prices per million tokens, the date
 the credential was saved, the probe's status code. No URL, no host.
 
+- API shape: OpenAI-compatible Chat Completions (`TYPESHIFT_LIVE_API=openai`), Bearer key injected by the proxy.
+- Models (orchestrator's default from the endpoint's model list; the owner named none): `qwen/qwen4-35b-a3b`
+  (`TYPESHIFT_LIVE_MODEL`), fallback `z-ai/glm-5.3-flash` (`TYPESHIFT_LIVE_MODEL_2`). Overturn in `owner-calls.md` 1.
+- Prices per million tokens: not given yet; LP5 asks nothing and records the token counts, the cost column stays
+  empty until the owner gives them.
+- Credential saved 2026-12-16 as a network secret of the session's environment; `TYPESHIFT_LIVE_ENDPOINT`,
+  `_API`, `_MODEL`, `_MODEL_2` saved as environment variables (a session started after that reads them).
+- Probe `GET <endpoint>/models`: 200 (2026-12-16).
+- The owner pasted the key into the first session's chat; they were advised to rotate it and enter the new one in
+  the form.
+
 ## Review of the ledger (ruled 2026-12-16, planning session)
 
 9. **The host never enters a file.** Plan 2.12 step 2 "Record host, shape, model and prices in the progress notes"
