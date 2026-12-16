@@ -152,9 +152,9 @@ you ship, your app has to do these things itself:
   instance ([Running on several instances](./conversations.md#running-on-several-instances)).
 - Read API keys from your app's configuration, never from code ([A real client](./models.md#a-real-client)).
 - Where runs use [provider documents](./models.md#provider-documents), load each from your storage by the
-  authenticated caller, never from the request, and register no default provider that would serve a run your code
-  forgot to hand one, or let your [default provider resolver](./models.md#a-default-provider-per-run) load it from
-  what the request's scope knows.
+  authenticated caller, never from the request. Register no default provider of your own that would serve a run your
+  code forgot to hand a document, unless it is a [resolver](./models.md#a-default-provider-per-run) that loads the
+  document from the request's scope.
 - Decide what your app shows when a run fails because its conversation could not be saved, and watch your logs or
   spans for those failures ([When the store fails](./conversations.md#when-the-store-fails)).
 - Show your users a text of your own for a failed run in a chat built from the entries: its last entry holds the

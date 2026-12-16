@@ -58,8 +58,9 @@ chat.MapPost("/messages", async (
   ([Settings from a request](./settings-and-stores.md#settings-from-a-request)).
 - An endpoint whose runs use a [provider document](./models.md#provider-documents) loads it from your storage by the
   caller, never from the request, and adds `.WithProvider(document)` to the chain, so the run and its sub-agents run
-  on the client built from it, unless your app leaves it to the
-  [default provider per run](./models.md#a-default-provider-per-run).
+  on the client built from it. Without the call, the run takes the provider the
+  [rules for a run's provider](./models.md#how-a-run-finds-its-client-and-model) name, a default provider per run
+  among them.
 
 The filter on the group checks that the chat belongs to the caller before any endpoint of the group runs, because
 Typeshift resumes whichever conversation it is given
