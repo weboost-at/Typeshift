@@ -338,19 +338,22 @@ public class ChatClientResolutionTests : HostTestBase
         var cancelled = Host<ModelOnlyAgent>()
             .WithProvider(Document(Data.Agent.Provider))
             .RunAsync(Data.Tool.Question, cancellationToken: cancel.Token);
-        await Connections.Entered.Task.WaitAsync(Ct);
+        await Connections.Entered(0).WaitAsync(Ct);
 
         var waiting = Host<ModelOnlyAgent>()
             .WithProvider(Document(Data.Agent.Provider))
             .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+        waiting.IsCompleted.Should().BeFalse();
         await cancel.CancelAsync();
-        await Record.ExceptionAsync(() => cancelled);
+        var failure = await Record.ExceptionAsync(() => cancelled);
+        await Connections.Entered(1).WaitAsync(Ct);
 
         // Act
         Connections.Gate.SetResult();
         var response = await waiting;
 
         // Assert
+        failure.Should().BeAssignableTo<OperationCanceledException>();
         response.Text.Should().Be(Data.Tool.Answer);
         Connections.Should().HaveCount(2);
     }

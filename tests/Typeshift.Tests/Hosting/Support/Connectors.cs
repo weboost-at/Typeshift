@@ -5,14 +5,14 @@ namespace Typeshift.Tests.Hosting.Support;
 
 // D88: connects each document to a client of its own over the test's scripted client, and keeps every client it
 // connected, in order. A test that holds the gate closed holds each connection until it opens, and knows from
-// Entered that one is under way
+// Entered(index) that one is under way
 public sealed class CountingConnector(ScriptedChatClient client, Connections connections) : IChatProviderConnector
 {
     public async ValueTask<IChatClient> ConnectAsync(ChatProvider provider, CancellationToken cancellationToken)
     {
         var connected = new ConnectedClient(client, provider);
         connections.Add(connected);
-        connections.Entered.TrySetResult();
+        connections.Enter();
 
         await connections.Gate.Task.WaitAsync(cancellationToken);
         return connected;
@@ -24,8 +24,22 @@ public sealed class Connections : List<ConnectedClient>
     // Open unless a test closes it, with a gate of its own in its place
     public TaskCompletionSource Gate { get; set; } = Opened();
 
-    // Opened once the first connection is under way
-    public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly List<TaskCompletionSource> _entered = [];
+
+    // Completes once the connection of that index, counted from 0, is under way
+    public Task Entered(int index) => Signal(index).Task;
+
+    public void Enter() => Signal(Count - 1).TrySetResult();
+
+    private TaskCompletionSource Signal(int index)
+    {
+        lock (_entered)
+        {
+            while (_entered.Count <= index) _entered.Add(new(TaskCreationOptions.RunContinuationsAsynchronously));
+
+            return _entered[index];
+        }
+    }
 
     private static TaskCompletionSource Opened()
     {

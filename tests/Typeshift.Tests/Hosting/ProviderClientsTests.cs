@@ -132,7 +132,7 @@ public class ProviderClientsTests : AgentTestBase
             .WithProvider(Document(Data.Agent.Provider))
             .RunAsync(Data.Tool.Question, cancellationToken: Ct);
 
-        await Connections.Entered.Task.WaitAsync(Ct);
+        await Connections.Entered(0).WaitAsync(Ct);
         await runtime.DisposeAsync();
 
         // Act
