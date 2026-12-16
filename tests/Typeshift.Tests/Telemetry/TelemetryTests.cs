@@ -715,6 +715,35 @@ public sealed class TelemetryTests : AgentTestBase
     }
 
     [Fact]
+    public async Task Given_A_Resolved_Document_The_Runs_Span_Carries_Its_Name_And_Not_Its_Key()
+    {
+        // Arrange
+        var provided = new ResolvedProviders
+        {
+            Document = ResolvedProviders.DocumentOf(Data.Agent.Model) with { Name = Data.Agent.Instructions }
+        };
+
+        var services = new ServiceCollection();
+        services.AddTypeshift().WithStore<InMemoryTypeshiftStore<Guid>>();
+        services.AddSingleton(ChatClient);
+        services.AddResolver<DocumentResolver>(provided, new());
+
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await scope.ServiceProvider.GetRequiredService<AgentHost<SchemaAgent>>()
+            .WithConversationId(Data.Agent.ConversationId)
+            .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        var run = Activities.Run(Data.Agent.ConversationId);
+        run.GetTagItem("typeshift.provider").Should().Be(Data.Agent.Instructions);
+        run.TagObjects.Select(tag => tag.Value).Should().NotContain(Data.Agent.Model);
+    }
+
+    [Fact]
     public async Task Given_A_Run_On_The_Default_Client_Its_Span_Carries_No_Provider()
     {
         // Arrange
