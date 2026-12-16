@@ -218,8 +218,7 @@ public sealed class TypeshiftBuilder
     /// An app has one connector, which may switch on the document's <c>Kind</c>: the same class again changes nothing,
     /// and another throws.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#providers-your-customers-bring">Providers your
-    /// customers bring</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-connector">The connector</see>.
     /// </summary>
     /// <typeparam name="TConnector">The connector.</typeparam>
     /// <returns>The same chain.</returns>

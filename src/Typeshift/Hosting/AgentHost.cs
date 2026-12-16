@@ -197,14 +197,13 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
 
     // D88: a provider of the app's own, which its connector turns into a client that Typeshift keeps
     /// <summary>
-    /// Returns a copy of this host whose runs a provider your app owns serves, such as a customer's own account, and
+    /// Returns a copy of this host whose runs a provider document serves, a provider your app keeps as data, and
     /// leaves this host as it was. Your <see cref="IChatProviderConnector"/> turns the document into a client, once for
     /// every equal document. It wins over the provider the agent's code and settings name, serves the whole run as a
     /// key does, so your <see cref="IDefaultProviderResolver"/> is not asked, and its <c>Model</c> answers a run that
     /// names no model.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#providers-your-customers-bring">Providers your
-    /// customers bring</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#provider-documents">Provider documents</see>.
     /// </summary>
     /// <param name="provider">The document, as your app loaded it.</param>
     /// <returns>

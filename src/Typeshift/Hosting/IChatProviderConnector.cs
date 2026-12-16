@@ -11,8 +11,7 @@ namespace Typeshift;
 /// owns the client: it disposes it once no run used it for <c>TypeshiftOptions.ProviderClientIdleTime</c>, and when the
 /// runtime is disposed.
 /// More in the guide:
-/// <see href="https://weboost-at.github.io/Typeshift/guide/models#providers-your-customers-bring">Providers your
-/// customers bring</see>.
+/// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-connector">The connector</see>.
 /// </summary>
 public interface IChatProviderConnector
 {

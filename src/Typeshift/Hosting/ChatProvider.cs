@@ -4,7 +4,7 @@ namespace Typeshift;
 
 // D88: a provider is a document your app owns: Typeshift stores none, and keeps one client per equal document
 /// <summary>
-/// A provider your app owns, such as a customer's own account: what reaches one vendor account or one endpoint.
+/// A provider described as data: what a chat client needs to reach one vendor account or one endpoint.
 /// Derive from it to add what your app needs, such as an id or an owner, keep it in your app's storage, and hand it
 /// to a run with <c>host.WithProvider(provider)</c>, or return it from your <see cref="IDefaultProviderResolver"/> for
 /// each run that names no provider. Your <see cref="IChatProviderConnector"/> turns it into the chat client that
@@ -12,8 +12,7 @@ namespace Typeshift;
 /// key or a new endpoint is a new client. <see cref="ToString"/> leaves the <see cref="ApiKey"/> out, and so do
 /// Typeshift's spans, logs and messages.
 /// More in the guide:
-/// <see href="https://weboost-at.github.io/Typeshift/guide/models#providers-your-customers-bring">Providers your
-/// customers bring</see>.
+/// <see href="https://weboost-at.github.io/Typeshift/guide/models#provider-documents">Provider documents</see>.
 /// </summary>
 public record ChatProvider
 {
