@@ -31,10 +31,26 @@ internal sealed class RunDefaultProvider(Agent agent, StoreId? settingsId)
 
         // The resolver runs outside the lock, cancelled by the token of the run that started it; another run waits
         // for it under its own
-        if (start is null) return new(resolving.WaitAsync(ct));
+        if (start is null) return new(WaitAsync(resolving, services, ct));
 
         start.RunSynchronously();
         return new(resolving);
+    }
+
+    // A run whose own token is live asks again when the run that started the resolution was cancelled
+    private async Task<ProviderId?> WaitAsync(
+        Task<ProviderId?> resolving,
+        IServiceProvider services,
+        CancellationToken ct)
+    {
+        try
+        {
+            return await resolving.WaitAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (resolving.IsCanceled && !ct.IsCancellationRequested)
+        {
+            return await GetAsync(services, ct).ConfigureAwait(false);
+        }
     }
 
     private async Task<ProviderId?> ResolveAsync(

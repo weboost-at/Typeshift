@@ -63,6 +63,26 @@ public class RunDefaultProviderTests : UnitTestBase
     }
 
     [Fact]
+    public async Task Given_A_Waiter_Whose_Starter_Was_Cancelled_It_Asks_Again()
+    {
+        // Arrange
+        using var services = Services(typeshift => typeshift.WithDefaultProviderResolver<GatedResolver>());
+        using var cancelled = new CancellationTokenSource();
+        var starter = _defaults.GetAsync(services, cancelled.Token).AsTask();
+        var waiter = _defaults.GetAsync(services, Ct).AsTask();
+        await cancelled.CancelAsync();
+        await Record.ExceptionAsync(() => starter);
+
+        // Act
+        _provided.Gate.SetResult(Document());
+        var provider = await waiter.WaitAsync(Ct);
+
+        // Assert
+        provider.Should().Be(new ProviderDocument(Document()));
+        _provided.Asks.Should().Be(2);
+    }
+
+    [Fact]
     public async Task Given_No_Resolver_It_Returns_The_Default_Provider()
     {
         // Arrange
