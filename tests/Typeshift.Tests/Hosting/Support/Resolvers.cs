@@ -1,4 +1,23 @@
+using Microsoft.Extensions.DependencyInjection;
+
 namespace Typeshift.Tests.Hosting.Support;
+
+// D92: registers a resolver with the connector that serves its documents, and what a test reads of both
+public static class ResolverRegistration
+{
+    extension(IServiceCollection services)
+    {
+        public void AddResolver<TResolver>(ResolvedProviders provided, Connections connections)
+            where TResolver : class, IDefaultProviderResolver
+        {
+            services.AddSingleton(provided);
+            services.AddSingleton(connections);
+            services.AddTypeshift()
+                .WithDefaultProviderResolver<TResolver>()
+                .WithProviderConnector<CountingConnector>();
+        }
+    }
+}
 
 // D92: what a test hands the resolvers and what each ask saw, one for the app
 public sealed class ResolvedProviders
@@ -12,6 +31,9 @@ public sealed class ResolvedProviders
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public int Asks => _asks;
+
+    // A document of the scripted kind, told apart from another by its key
+    public static ChatProvider DocumentOf(string key) => new() { Kind = "scripted", ApiKey = key };
 
     public List<string> Agents { get; } = [];
 

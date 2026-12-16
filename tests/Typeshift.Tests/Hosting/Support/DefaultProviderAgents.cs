@@ -1,4 +1,5 @@
 using Typeshift.Tests.Compaction.Support;
+using Typeshift.Tests.MultiAgent.Support;
 
 namespace Typeshift.Tests.Hosting.Support;
 
@@ -74,4 +75,18 @@ public partial class TenantCompactingAgent : Agent
 
         UseToolset<ReadingToolset>();
     }
+}
+
+// Names no provider and calls a helper that names one of its own; the helper's guarded tools are never called
+#pragma warning disable TSH024
+public partial class TenantKeyedHelperLeadAgent : Agent
+{
+    public TenantKeyedHelperLeadAgent() => UseAgent<HelperAgent>();
+}
+#pragma warning restore TSH024
+
+// Names no provider and starts a helper that names none, in the background
+public partial class TenantBackgroundLeadAgent : Agent
+{
+    public TenantBackgroundLeadAgent() => UseAgent<TenantHelperAgent>().InBackground();
 }

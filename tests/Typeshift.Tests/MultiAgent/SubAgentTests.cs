@@ -1,5 +1,6 @@
 #pragma warning disable TYPESHIFT001 // a run hands its sub-agents the model policy the call site handed it
 using System.Net;
+using Typeshift.Tests.Agents.Support;
 using Typeshift.Tests.Hosting.Support;
 using Typeshift.Tests.MultiAgent.Support;
 using FluentAssertions;
@@ -17,9 +18,16 @@ public class SubAgentTests : MultiAgentTestBase
 
     private readonly SteeringSeen _steering = [];
 
+    private Action<IServiceCollection> _register = _ => { };
+
+    private ResolvedProviders Provided { get; } = new();
+
+    private Connections Connections { get; } = [];
+
     protected override void ConfigureServices(IServiceCollection services)
     {
         base.ConfigureServices(services);
+        _register(services);
 
         services.AddTypeshift()
             .WithRunMiddleware<RunEndMiddleware>();
@@ -46,6 +54,126 @@ public class SubAgentTests : MultiAgentTestBase
             .Select(name => name.GetString())
             .Should()
             .Equal("input");
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_A_Sub_Agent_That_Names_No_Provider_Runs_On_Its_Document_With_Its_Own_Model()
+    {
+        // Arrange
+        _register = services => services.AddResolver<DocumentResolver>(Provided, Connections);
+        Provided.Document = ResolvedProviders.DocumentOf(Data.Agent.Provider);
+
+        ChatClient
+            .Reply(Call(Data.Tool.CallId, "tenant_helper_agent", ("input", Data.Agent.FollowUp)))
+            .Reply(Text(Data.Agent.Reason))
+            .Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<TenantLeadAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Connections.Single().Provider.Should().Be(ResolvedProviders.DocumentOf(Data.Agent.Provider));
+        ChatClient.Options[1]!.ModelId.Should().Be(TenantHelperAgent.Model);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_A_Sub_Agent_That_Names_A_Provider_Keeps_It()
+    {
+        // Arrange
+        _register = services => services.AddResolver<DocumentResolver>(Provided, Connections);
+        Provided.Document = ResolvedProviders.DocumentOf(Data.Agent.Provider);
+
+        ChatClient
+            .Reply(Call(Data.Tool.CallId, "helper_agent", ("input", Data.Agent.FollowUp)))
+            .Reply(Text(Data.Tool.Answer));
+
+        HelperClient.Reply(Text(Data.Agent.Reason));
+
+        // Act
+        await Host<TenantKeyedHelperLeadAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Models.Should().Contain(new ProvidedModel("scripted", HelperAgent.Model));
+        Connections.Single().Provider.Should().Be(ResolvedProviders.DocumentOf(Data.Agent.Provider));
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_A_Run_And_Its_Sub_Agent_Ask_It_Once()
+    {
+        // Arrange
+        _register = services => services.AddResolver<DocumentResolver>(Provided, Connections);
+        Provided.Document = ResolvedProviders.DocumentOf(Data.Agent.Provider);
+
+        ChatClient
+            .Reply(Call(Data.Tool.CallId, "tenant_helper_agent", ("input", Data.Agent.FollowUp)))
+            .Reply(Text(Data.Agent.Reason))
+            .Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<TenantLeadAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Provided.Asks.Should().Be(1);
+        Provided.Agents.Should().Equal("tenant_lead_agent");
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_A_Run_And_Its_Background_Sub_Agent_Ask_It_Once()
+    {
+        // Arrange
+        _register = services => services.AddResolver<DocumentResolver>(Provided, Connections);
+        Provided.Document = ResolvedProviders.DocumentOf(Data.Agent.Provider);
+
+        ChatClient
+            .Reply(Call(Data.Tool.CallId, "tenant_helper_agent", ("input", Data.Agent.FollowUp)))
+            .Reply(Text(Data.Agent.Steering))
+            .Reply(Text(Data.Agent.Reason))
+            .Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<TenantBackgroundLeadAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Provided.Asks.Should().Be(1);
+        Connections.Single().Provider.Should().Be(ResolvedProviders.DocumentOf(Data.Agent.Provider));
+        ChatClient.Options.Select(options => options!.ModelId).Should().Contain(TenantHelperAgent.Model);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_And_A_Lead_That_Names_A_Provider_Its_Sub_Agent_Runs_On_Its_Document()
+    {
+        // Arrange
+        _register = services => services.AddResolver<DocumentResolver>(Provided, Connections);
+        Provided.Document = ResolvedProviders.DocumentOf(Data.Agent.Provider);
+
+        ChatClient
+            .Reply(Call(Data.Tool.CallId, "tenant_helper_agent", ("input", Data.Agent.FollowUp)))
+            .Reply(Text(Data.Agent.Reason))
+            .Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<KeyedTenantLeadAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Provided.Asks.Should().Be(1);
+        Connections.Single().Provider.Should().Be(ResolvedProviders.DocumentOf(Data.Agent.Provider));
+        ChatClient.Options[1]!.ModelId.Should().Be(TenantHelperAgent.Model);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_That_Names_None_And_No_Default_A_Sub_Agent_That_Names_None_Fails_Before_A_Call()
+    {
+        // Arrange
+        _register = services => services.AddResolver<NoneResolver>(Provided, Connections);
+
+        // Act
+        var run = () => Host<KeyedTenantLeadAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        await run.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*'tenant_helper_agent'*the default provider resolver NoneResolver named none*");
+        ChatClient.Requests.Should().BeEmpty();
+        Provided.Asks.Should().Be(1);
     }
 
     [Fact]
