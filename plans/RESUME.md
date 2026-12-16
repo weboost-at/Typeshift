@@ -108,7 +108,7 @@ The successor's prompt:
 - The build's branch: `claude/exciting-edison-ez1nds`.
 - Phase 1 done and reviewed; DP4 ruled (`default-provider/decisions.md` 22-28, ride in MP1).
 - MP0 landed `b82b044..3f44f80`, reviewed; fixes 8-10 (models-page decisions) ride in MP2. MP1 running.
-- Next: MP1 (with DP4 fixes 22-26, 28 first), then MP2.
+- MP1 landed `c94db63..c5f025a`, FULL GREEN, 2652 tests; its reviewer runs beside MP2 (MP0 fixes 8-10 first).
 - Builders commit subjects over 72 characters at times (ruling 16); every brief says never.
 - The endpoint: answered, credential saved, probe 200, environment variables saved. Prices open (owner).
 - The owner asked the build to run autonomously: take defaults, ask nothing.
