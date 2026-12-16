@@ -53,16 +53,26 @@ internal static class ChatClients
         ProviderId? provider,
         string? model) =>
         provider is null
-            ? services.GetService<IChatClient>() ?? throw NoDefault(what, model)
+            ? services.GetService<IChatClient>() ?? throw NoDefault(services, what, model)
             : services.GetKeyedService<IChatClient>(provider.Value) ?? throw NotServed(services, what, provider, model);
 
-    private static InvalidOperationException NoDefault(string what, string? model) =>
-        new(
+    // D92: with a resolver, the run also asked it, and it named none
+    private static InvalidOperationException NoDefault(IServiceProvider services, string what, string? model)
+    {
+        var resolver = services.GetService<IDefaultProviderResolver>();
+        var resolved = resolver is null
+            ? ""
+            : $", and the default provider resolver {TypeNames.Of(resolver.GetType())} named none for the run";
+        var returns = resolver is null ? "" : ", or return a provider document from the resolver";
+
+        return new(
             $"No chat client serves {what}{(model is null ? "" : $" on '{model}'")}, which names no provider, and no "
-            + "default provider is registered: register a client for every agent with services.AddChatClient(client) "
-            + "or TypeshiftRuntime.Create(client), or name a registered one with WithDefaultProvider(key). Or name the "
-            + "run's provider with host.WithProvider(provider), WithChatOptions().WithProvider(provider) or in the "
-            + "agent's settings.");
+            + $"default provider is registered{resolved}: register a client for every agent with "
+            + "services.AddChatClient(client) or TypeshiftRuntime.Create(client), "
+            + $"{(resolver is null ? "or " : "")}name a registered one with WithDefaultProvider(key){returns}. Or "
+            + "name the run's provider with host.WithProvider(provider), WithChatOptions().WithProvider(provider) or "
+            + "in the agent's settings.");
+    }
 
     // The registered keys tell a typo from a provider the app never registered
     private static InvalidOperationException NotServed(

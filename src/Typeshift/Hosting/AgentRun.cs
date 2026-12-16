@@ -42,9 +42,10 @@ public sealed class AgentRun
     /// <summary>
     /// The provider that serves the run: the key the call site, the agent's settings or its code name, a string, an
     /// enum value or another value of the agent's provider id type, or the key of the default provider; or the
-    /// <see cref="ChatProvider"/> document the call site handed the run. Null for a run on the client registered for
-    /// every agent. The run's client was taken for it before the run began, so it does not change; a fallback of the
-    /// model policy moves the later model calls to another provider, which the entries of their responses name.
+    /// <see cref="ChatProvider"/> document the call site handed the run or your <see cref="IDefaultProviderResolver"/>
+    /// named for it. Null for a run on the client registered for every agent. The run's client was taken for it before
+    /// the run began, so it does not change; a fallback of the model policy moves the later model calls to another
+    /// provider, which the entries of their responses name.
     /// </summary>
     public object? Provider => ResolvedProvider?.Value;
 
@@ -73,7 +74,7 @@ public sealed class AgentRun
     /// <typeparam name="TId">The id's type, as <c>WithSettingsId</c> was given it.</typeparam>
     /// <returns>Whether the run has a settings id of that type; false without one, or with another type.</returns>
     public bool TryGetSettingsId<TId>([MaybeNullWhen(false)] out TId id) where TId : notnull =>
-        Read(Resolved.SettingsId, out id);
+        StoreId.TryRead(Resolved.SettingsId, out id);
 
     /// <summary>
     /// Reads the id of the run's conversation: the one the host was given with <c>WithConversationId</c>, a new one
@@ -87,7 +88,7 @@ public sealed class AgentRun
     /// a sub-agent's, or with an id of another type.
     /// </returns>
     public bool TryGetConversationId<TId>([MaybeNullWhen(false)] out TId id) where TId : notnull =>
-        Read(Resolved.ConversationRun?.Conversation, out id);
+        StoreId.TryRead(Resolved.ConversationRun?.Conversation, out id);
 
     /// <summary>
     /// The response, once the run has one, for run middleware to read after <c>next</c> returned. A run middleware
@@ -128,12 +129,6 @@ public sealed class AgentRun
 
     // The conversation's client begins every run with options of this type, which hold what else the run resolved
     private ResolvedChatOptions Resolved => (ResolvedChatOptions)Options;
-
-    private static bool Read<TId>(StoreId? stored, [MaybeNullWhen(false)] out TId id) where TId : notnull
-    {
-        id = stored is StoreId<TId> typed ? typed.Id : default;
-        return stored is StoreId<TId>;
-    }
 
     // The run's invoke_agent span, when one is recorded (D36)
     internal System.Diagnostics.Activity? Activity { get; init; }

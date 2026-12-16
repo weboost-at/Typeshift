@@ -121,6 +121,7 @@ The table lists every entry by its ID, with the section that holds it and whethe
 | D89 | [A model policy is a value of rules](#d89) | Runtime | In force |
 | D90 | [Records whose values come from the library have init-only properties](#d90) | Repository | In force |
 | D91 | [From the first beta, every release only adds](#d91) | Repository | In force |
+| D92 | [A default provider resolved for each run](#d92) | Runtime | In force |
 
 ## Registration and the generator
 
@@ -765,7 +766,7 @@ The table lists every entry by its ID, with the section that holds it and whethe
   each of its calls while the run goes on (`ReachableProviders`). A run handed a provider checks none of them, since
   that provider serves them all and was found as the run's own. Each agent's provider is resolved as its own run
   would resolve it: from its stored settings under the run's settings id where they may name one, else its code,
-  else the default provider (D63). The generated declaration says whether an agent's settings store a provider
+  else the run's default (D92). The generated declaration says whether an agent's settings store a provider
   (`AgentDeclaration.StoresProvider`, which raised the stamp version), so a run whose agents name theirs in code
   reads no settings for it.
 - **As built:** the call site's provider goes down the run in `RunHandover.Provider` (D33, D34), and the resolved
@@ -790,7 +791,8 @@ The table lists every entry by its ID, with the section that holds it and whethe
   address, a key, a model, which the app keeps and edits as its own.
 - **Decision:** `ChatProvider` is an open record the app derives from, with `Kind`, `Name`, `Endpoint`, `ApiKey` and
   `Model`. The app stores it where it likes; Typeshift saves, loads and lists none, and defines no store for them. A
-  run is handed one at its call site, `host.WithProvider(document)` (D87), and the app's one
+  run is handed one at its call site, `host.WithProvider(document)` (D87), or, for a run that names no provider, the
+  app's resolver names one (D92), and the app's one
   `IChatProviderConnector`, registered with `WithProviderConnector<T>()`, turns it into a client; a second call with
   another class throws, so the app has one, which switches on the document's `Kind`. An agent's code and
   `WithDefaultProvider` name keys only and refuse a document. `IChatClientProvider<T>`, `WithChatClientProvider<T>()`
@@ -890,6 +892,40 @@ The table lists every entry by its ID, with the section that holds it and whethe
   after each failure, the most power and nothing inline, which every app fills with the same counting; reading a
   vendor's status by reflection; a stable API now, which would freeze a shape no app has used yet.
 
+### D92. A default provider resolved for each run {#d92}
+
+- **Status:** owner, for 1.0.0-beta.1.
+- **Context:** the default provider (D63) is a key fixed at registration, and a customer's document reached a run
+  only at its call site (D87, D88), so an app whose customers bring their own accounts loaded the document and
+  handed it in at every call site, and a call site that forgot ran on the app's own default or failed. The owner:
+  "Allow configuring a runtime-resolved `ChatProvider` as the default provider, so agents automatically use the
+  dynamically configured provider without requiring explicit `.WithProvider()` calls."
+- **Decision:** `IDefaultProviderResolver`, registered with `WithDefaultProviderResolver<T>()`, scoped and one per
+  app, as the connector is (D88): a second class throws. A run in which an agent names no provider in any layer asks
+  it with a `DefaultProviderRequest`, the agent and the run's settings id, and that agent runs on the document it
+  returns, which the connector turns into a client that `ProviderClients` keeps per equal document; the document's
+  `Model` answers a run that names none. Null leaves the run to the default provider of D63, and with none the run
+  throws, naming the resolver. It is a default: the call site, the settings layers and the agent's code win over it,
+  as they win over the default provider, so a user's stored pick keeps working.
+- **Once per run:** the run that was handed no default makes a `RunDefaultProvider`, which asks the resolver when an
+  agent of the run first takes the default and keeps the answer; the run's sub-agents and the agents it hands off to
+  take it through `RunHandover.Default`, and the summary runs on the run's provider. The start-of-run check of every
+  provider a run may reach (D87) resolves each agent's provider, so a need shows at the start, and a run whose agents
+  all name keys never asks. A resolution that failed or was cancelled is not kept. A run handed a provider at its
+  call site asks nothing, since that provider serves it all.
+- **Documents only:** a choice among the app's keyed clients is a document too, which the connector builds once.
+- **Where:** `Hosting/IDefaultProviderResolver.cs`, `Hosting/DefaultProviderRequest.cs`,
+  `Hosting/RunDefaultProvider.cs`, `Hosting/AgentHost.cs` (`ResolveOptionsCoreAsync`), `Hosting/ReachableProviders.cs`,
+  `Hosting/IAgentHost.cs` (`RunHandover`), `Hosting/ResolvedChatOptions.cs`, `Hosting/ChatClients.cs` (`NoDefault`),
+  `Agents/SubAgentFunction.cs`, `Conversations/ConversationChatClient.cs`, `DependencyInjection/TypeshiftBuilder.cs`.
+- **Alternatives:** a delegate on the chain, which locates services by hand and binds as a key to
+  `WithDefaultProvider`; a scoped `ChatProvider` registration, synchronous and without the settings id; a second
+  member of the connector, whose client outlives the request the choice belongs to; a holder the app's request
+  middleware fills, which moves the call site's burden to every entry point; a resolver that overrides the agent's
+  code and settings like a call-site provider, which ignores a user's stored pick; asking it for each agent of a run;
+  throwing on null, which forces the app's own account into a document. D87 left "a selector service the app
+  implements, asked before each run" among its alternatives; this takes it for the default alone.
+
 ### D63. The default provider serves only a run that names none {#d63}
 
 - **Status:** owner; rewritten twice. It read "a registered chat client serves a run no `IChatClientProvider`
@@ -918,7 +954,8 @@ The table lists every entry by its ID, with the section that holds it and whethe
   | No model | A client that reports none | Throws before the conversation is touched. |
 
   - The default provider is the keyed client `WithDefaultProvider(key)` names, or else the `IChatClient` registered
-    for every agent, as `AddChatClient` and `TypeshiftRuntime.Create(client)` register it (D75). A second
+    for every agent, as `AddChatClient` and `TypeshiftRuntime.Create(client)` register it (D75). A resolver's
+    document comes before both (D92). A second
     `WithDefaultProvider` with another key throws an `InvalidOperationException` that names both, as a second
     connector does (D88) and a second store for one interface (D38): the order of two calls would pick it. An app whose
     customers bring their own providers registers none, so a call site that forgets its provider fails rather than

@@ -33,7 +33,7 @@ that no row names, and on a name that is no test class.
 |---|---|
 | The runtime, its hosts and its catalog | `TypeshiftRuntimeTests`, `RuntimeCatalogTests` |
 | Registration: the chain, its stores, the interceptor | `AddTypeshiftTests`, `StoreRegistrationTests` |
-| Providers and chat clients, the default rule, the call site's provider and model, provider documents | `ChatClientResolutionTests`, `HostSelectionTests`, `ProviderClientsTests`, `ChatProviderTests`, `ProviderRegistrationTests` |
+| Providers and chat clients, the default rule, the call site's provider and model, provider documents, the default provider resolver | `ChatClientResolutionTests`, `HostSelectionTests`, `ProviderClientsTests`, `ChatProviderTests`, `ProviderRegistrationTests`, `DefaultProviderResolverTests`, `RunDefaultProviderTests` |
 | The model policy: its value, the kinds of failure, the runs under it | `ModelPolicyTests`, `ModelFailureTests`, `ModelPolicyRunTests` |
 | Tools: schemas, arguments, overrides, unions | `ToolSchemaTests`, `ToolInvocationTests`, `ToolOverridesTests`, `UnionToolTests` |
 | Tool results and failed calls | `ToolResultWireTests`, `ToolFailureTests` |

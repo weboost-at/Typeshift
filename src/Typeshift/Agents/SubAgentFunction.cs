@@ -37,7 +37,7 @@ internal sealed class SubAgentFunction(AgentUse use, Agent agent) : AIFunction
         var format = use.Result?.GetFormat(json);
 
         // D33: the caller's settings id and the caller itself, and no conversation of its own; D87, D89: the provider
-        // and the model policy the call site handed the caller's run, and not the caller's model
+        // and the model policy the call site handed the caller's run, and not the caller's model; D92: its default
         var handover = new RunHandover(
             options.SettingsId,
             Conversation: null,
@@ -45,7 +45,8 @@ internal sealed class SubAgentFunction(AgentUse use, Agent agent) : AIFunction
             format,
             Caller: caller,
             Provider: options.HandedProvider,
-            Policy: options.HandedPolicy);
+            Policy: options.HandedPolicy,
+            Default: options.Default);
 
         // D33: what the sub-agent spent, its own sub-agents' included, counts as the caller's, whatever its answer
         async Task<ChatResponse> RunAsync(CancellationToken token)

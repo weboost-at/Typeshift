@@ -268,6 +268,9 @@ public Typeshift.DecisionRequestContent.DecisionRequestContent(Typeshift.Decisio
 public sealed class Typeshift.DecisionUnavailableException : System.InvalidOperationException
 public Typeshift.DecisionUnavailableException.DecisionUnavailableException(string message, System.Collections.Generic.IReadOnlyList<string> tools)
 public System.Collections.Generic.IReadOnlyList<string> Typeshift.DecisionUnavailableException.Tools { get; }
+public sealed class Typeshift.DefaultProviderRequest
+public Typeshift.Agent Typeshift.DefaultProviderRequest.Agent { get; }
+public bool Typeshift.DefaultProviderRequest.TryGetSettingsId<TId>(out TId id) where TId : notnull
 public sealed class Typeshift.FileStoreOptions
 public Typeshift.FileStoreOptions.FileStoreOptions()
 public string Typeshift.FileStoreOptions.Folder { get; set; }
@@ -475,6 +478,8 @@ abstract System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Ty
 public interface Typeshift.IDecisionStore<TId> where TId : notnull
 abstract System.Threading.Tasks.Task<Typeshift.StoredDocument?> Typeshift.IDecisionStore<TId>.LoadDecisionsAsync(TId conversation, System.Threading.CancellationToken cancellationToken)
 abstract System.Threading.Tasks.Task<long> Typeshift.IDecisionStore<TId>.SaveDecisionsAsync(TId conversation, string json, long loadedVersion, System.Threading.CancellationToken cancellationToken)
+public interface Typeshift.IDefaultProviderResolver
+abstract System.Threading.Tasks.ValueTask<Typeshift.ChatProvider?> Typeshift.IDefaultProviderResolver.ResolveAsync(Typeshift.DefaultProviderRequest request, System.Threading.CancellationToken cancellationToken)
 public interface Typeshift.IMcpToolProvider
 abstract System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.AITool>> Typeshift.IMcpToolProvider.GetToolsAsync(string server, System.Threading.CancellationToken cancellationToken)
 public interface Typeshift.IRunMiddleware
@@ -790,6 +795,7 @@ public Microsoft.Extensions.DependencyInjection.IServiceCollection Typeshift.Typ
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithApprovalRule<TRule>() where TRule : class, Typeshift.IToolApprovalRule
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithConversationTracker<TId>() where TId : notnull
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithDefaultProvider<TProviderId>(TProviderId provider) where TProviderId : notnull
+public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithDefaultProviderResolver<TResolver>() where TResolver : class, Typeshift.IDefaultProviderResolver
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithFileStore(System.Action<Typeshift.FileStoreOptions>? configure = null, bool replace = false)
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithMcpToolProvider<TProvider>() where TProvider : class, Typeshift.IMcpToolProvider
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithOptions(System.Action<Typeshift.TypeshiftOptions> configure)

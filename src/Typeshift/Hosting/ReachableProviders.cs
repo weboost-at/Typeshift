@@ -2,7 +2,7 @@ namespace Typeshift;
 
 // D87: the providers of the agents a run may call as sub-agents or hand off to, each as its own run would resolve it
 // without the call site: from its stored settings under the run's settings id where they may name one, else its code,
-// else the default provider. A run checks they are served before it stores anything, so a sub-agent nobody serves
+// else the run's default (D92). A run checks they are served before it stores anything, so a sub-agent nobody serves
 // fails the run at its start, and not each of its calls while the run goes on. D89: so are the providers their own
 // model policies fall back to, which a policy the call site handed the run replaces
 internal static class ReachableProviders
@@ -14,6 +14,7 @@ internal static class ReachableProviders
         StoreId? settingsId,
         ProviderId? handedProvider,
         ModelPolicy? handedPolicy,
+        RunDefaultProvider defaults,
         CancellationToken ct)
     {
         foreach (var reached in Reach(agent, services))
@@ -22,7 +23,8 @@ internal static class ReachableProviders
 
             if (handedProvider is null)
             {
-                var options = await ResolveAsync(reached, services, store, settingsId, ct).ConfigureAwait(false);
+                var options = await ResolveAsync(reached, services, store, settingsId, defaults, ct)
+                    .ConfigureAwait(false);
                 ChatClients.EnsureServed(services, $"the agent '{reached.Name}'", options.Provider, options.ModelId);
                 model = options.ModelId;
             }
@@ -65,6 +67,7 @@ internal static class ReachableProviders
         IServiceProvider services,
         StoreAccess store,
         StoreId? settingsId,
+        RunDefaultProvider defaults,
         CancellationToken ct)
     {
         var declaration = agent.GeneratedDeclaration;
@@ -80,7 +83,7 @@ internal static class ReachableProviders
             }
         }
 
-        options.Provider ??= ChatClients.DefaultProvider(services);
+        options.Provider ??= await defaults.GetAsync(services, ct).ConfigureAwait(false);
         return options;
     }
 }

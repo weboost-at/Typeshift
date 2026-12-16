@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `IDefaultProviderResolver`, registered with `AddTypeshift().WithDefaultProviderResolver<TResolver>()`, names the
+  provider document of each run that names no provider, such as the account of the customer a request is for, so a
+  call site no longer hands it in with `host.WithProvider(document)`. Typeshift asks it once for a run, from the run's
+  scope, with the agent and the run's settings id (`DefaultProviderRequest`); the run's sub-agents, the agents it
+  hands off to and its summary take the same document where they name no provider, and null leaves the run to the
+  default provider.
+
 ## [0.1.0-alpha.8] - 2026-11-21
 
 The last alpha: from here on every release only adds, as

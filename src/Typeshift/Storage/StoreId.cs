@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Typeshift;
 
 // D72: an id with its type, which picks the store of that type, so ids of several types serve one app. Equal when
@@ -37,6 +39,13 @@ internal abstract record StoreId
     public abstract bool KeepsDecisions(StoreAccess stores);
 
     public sealed override string ToString() => Value.ToString() ?? "";
+
+    // D72: an id is read typed, as the host was given it, and an id of another type is none
+    public static bool TryRead<TId>(StoreId? stored, [MaybeNullWhen(false)] out TId id) where TId : notnull
+    {
+        id = stored is StoreId<TId> typed ? typed.Id : default;
+        return stored is StoreId<TId>;
+    }
 }
 
 internal sealed record StoreId<TId>(TId Id) : StoreId where TId : notnull
