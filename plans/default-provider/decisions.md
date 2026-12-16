@@ -87,3 +87,24 @@ Range `17d9b82..fa411b8` without `plans/`, reviewer on sonnet: no high or medium
     Fix: the first row keeps the no-resolver cause and fix only; the second carries the resolver case. Both rows keep
     quoting words their messages always hold, so `RunTimeErrorTests` stays the proof. Rides at the front of DP2.
 15. **Rejected (low): one `<exception>` docs change in two commits** (`53abbb0`, `fa411b8`). History is not rewritten.
+
+## DP2 review (ruled 2026-12-16, phase 1 session)
+
+Range `20a9498..d3bdaea` without `plans/`, reviewer on sonnet: nothing high. The accepted items ride at the front of
+DP4.
+
+16. **Rejected (medium): three subjects over 72 characters** (`abd1e4e` 81, `0cdd713` 77, `0188e7c` 73). They are
+    pushed on the session branch, and history is not rewritten. From DP4 on, every builder brief says a subject over 72
+    characters is never committed: the `git-commit` lint must pass.
+17. **Rejected (low): the summary test's `Connections.Single()`.** The test's proof is `Models` empty and
+    `Request(2)`; no default `IChatClient` is registered in these bases, so a summary off the document would throw.
+18. **Accepted (low): `SubAgentTests.cs` ~line 136** awaits `ChatClient.RequestedAsync(3)` without `.WaitAsync(Ct)`.
+    Fix: add `.WaitAsync(Ct)` there (only the new test; the older lines 508 and 855 stay, they predate the build).
+19. **Accepted (low): the literal `"scripted"`** in `Given_A_Resolver_A_Sub_Agent_That_Names_A_Provider_Keeps_It`
+    becomes the agent's constant (`KeyedTenantLeadAgent.ModelProvider` or what the fixture names). `CompactionTests`'
+    use of `Data.Agent.CompanyName` as a key is rejected: cosmetic.
+20. **Accepted (low): R12 for entries.** A new test in `TelemetryTests` or the class that reads stored entries,
+    `Given_A_Resolved_Document_Its_Response_Entries_Name_It`, asserts a run on a resolved document stores response
+    entries carrying the document's `Name ?? Kind` (plan §3.1 R12), not its key.
+21. **Rejected (low): one run that combines the three "ask once" paths.** The plan does not ask for it; each path is
+    pinned, and the holder is one per run by construction (DP1a review).
