@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="../../build/UseGenerator.props" />
+
+  <!-- Run by hand, outside Typeshift.slnx and its tests: what a run of Typeshift costs over a model's own call,
+       against a loopback provider in process, and a smoke of the library against a real provider within a budget.
+       check.sh runs its offline self-check. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <!-- A collection on another thread would count toward the CPU time of the run it interrupts. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
+  </ItemGroup>
+
+</Project>

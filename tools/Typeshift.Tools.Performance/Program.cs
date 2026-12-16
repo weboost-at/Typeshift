@@ -1,0 +1,74 @@
+using System.Reflection;
+using Typeshift;
+using Typeshift.Tools.Performance.Budget;
+using Typeshift.Tools.Performance.Checks;
+using Typeshift.Tools.Performance.Configuration;
+
+// The tool's one clock: it paces the loopback, bounds a live invocation and dates the ledger, which a fake clock
+// cannot do, and every type takes it from here
+#pragma warning disable RS0030
+var time = TimeProvider.System;
+#pragma warning restore RS0030
+
+return args switch
+{
+    ["check"] => await new SelfCheck(time).RunAsync(),
+    ["dry-run", "smoke"] => DryRun(Plan.Smoke),
+    ["dry-run", "measure", "live"] => DryRun(Plan.MeasureLive),
+    _ => Usage()
+};
+
+// The plan of a live command from the environment, with the caps and the ledger's balance; it sends nothing, and
+// prints neither the endpoint nor the key
+static int DryRun(Plan plan)
+{
+    try
+    {
+        var target = LiveTarget.Read(Environment.GetEnvironmentVariable);
+        var caps = Caps.Read(Environment.GetEnvironmentVariable);
+        var ledger = Ledger.Read(Environment.GetEnvironmentVariable("TYPESHIFT_LIVE_LEDGER") is { Length: > 0 } path
+            ? path
+            : Ledger.DefaultPath);
+        var before = ledger.Before;
+        var version = typeof(ChatProvider).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+
+        Console.WriteLine($"Typeshift {version}, dry-run {plan.Command}: spends nothing");
+        Console.WriteLine($"Target: {target.Describe()}");
+        Console.WriteLine(plan.Describe(caps.Prices)
+            + (plan.Estimated ? " The numbers are the plan's estimate until its checks are built." : ""));
+        Console.WriteLine($"Caps: {caps.Describe()}");
+        Console.WriteLine(FormattableString.Invariant(
+            $"Ledger: {ledger.Entries.Count} entries, {before.Requests:N0} requests, {before.InputTokens:N0} input ")
+            + FormattableString.Invariant(
+                $"and {before.OutputTokens:N0} output tokens, {before.Eur:0.0000} EUR at known prices"));
+
+        return 0;
+    }
+    catch (ConfigurationException exception)
+    {
+        Console.Error.WriteLine(exception.Message);
+        Console.Error.WriteLine();
+        Console.Error.WriteLine("Variables:");
+        foreach (var (name, meaning) in LiveTarget.Variables)
+            Console.Error.WriteLine($"  {name}: {meaning}");
+
+        return 2;
+    }
+}
+
+static int Usage()
+{
+    Console.Error.WriteLine(
+        """
+        Usage: dotnet run --project tools/Typeshift.Tools.Performance -c Release -- <command>
+
+          check
+              The tool's own guards, budget, ledger and loopback provider, offline
+          dry-run smoke|measure live
+              The plan of a live command from TYPESHIFT_LIVE_*: its requests, worst-case tokens and EUR, the caps and
+              the ledger's balance; spends nothing and prints neither the endpoint nor the key
+        """);
+
+    return 2;
+}

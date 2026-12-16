@@ -31,8 +31,9 @@
   </ItemGroup>
 
   <!-- The code style of AGENTS.md as far as the build can hold it, for src, samples, tests, tools and demos: the style
-       rules .editorconfig sets to warning, an error with TreatWarningsAsErrors. The tools measure CPU time and the
-       compiler's own count, which the clock rule leaves alone. -->
+       rules .editorconfig sets to warning, an error with TreatWarningsAsErrors. The generator's tool measures CPU time
+       and the compiler's own count, which the clock rule leaves alone; the performance tool reads the real clock once,
+       in Program.cs, under the pragma. -->
   <PropertyGroup>
     <PathFromRepository>$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').Replace('\', '/'))</PathFromRepository>
     <IsApp>false</IsApp>

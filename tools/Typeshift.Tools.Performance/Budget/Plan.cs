@@ -1,0 +1,68 @@
+using System.Globalization;
+using Microsoft.Extensions.AI;
+using Typeshift.Tools.Performance.Configuration;
+
+namespace Typeshift.Tools.Performance.Budget;
+
+// What a command may spend at worst: its requests, their worst input and their output caps. A command whose checks
+// or scenarios are not built yet plans from the estimate of the plan, marked as such
+internal sealed record Plan(string Command, int Requests, long InputTokens, long OutputTokens, bool Estimated)
+{
+    private const int CharactersPerToken = 3;
+    private const int Overhead = 100;
+
+    public static Plan Smoke { get; } = new("smoke", 36, 21_100, 3_700, Estimated: true);
+
+    public static Plan MeasureLive { get; } = new("measure live", 81, 41_000, 7_300, Estimated: true);
+
+    // Three characters per token, where English runs near four: the estimate errs toward a higher reservation
+    public static long WorstInput(IEnumerable<ChatMessage> messages, ChatOptions? options)
+    {
+        var characters = messages.Sum(message => message.Contents.Sum(Length)) + Length(options);
+
+        return (characters + CharactersPerToken - 1) / CharactersPerToken + Overhead;
+    }
+
+    public string Describe(Prices? prices)
+    {
+        var eur = prices?.Cost(InputTokens, 0, OutputTokens) is { } cost
+            ? string.Create(CultureInfo.InvariantCulture, $" and {cost:0.0000} EUR")
+            : "";
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"This plan calls the provider {Requests:N0} times and may use up to {InputTokens:N0} input and "
+            + $"{OutputTokens:N0} output tokens{eur}.");
+    }
+
+    private static long Length(AIContent content) =>
+        content switch
+        {
+            TextContent text => text.Text.Length,
+            TextReasoningContent reasoning => reasoning.Text.Length,
+            FunctionCallContent call => call.Name.Length + Length(call.Arguments),
+            FunctionResultContent result => result.Result?.ToString()?.Length ?? 0,
+            _ => 0
+        };
+
+    private static long Length(IDictionary<string, object?>? arguments) =>
+        arguments?.Sum(argument => argument.Key.Length + (argument.Value?.ToString()?.Length ?? 0)) ?? 0;
+
+    private static long Length(ChatOptions? options) =>
+        options is null
+            ? 0
+            : (options.Instructions?.Length ?? 0)
+                + (options.Tools?.Sum(Length) ?? 0)
+                + (options.ResponseFormat is ChatResponseFormatJson { Schema: { } schema }
+                    ? schema.GetRawText().Length
+                    : 0);
+
+    private static long Length(AITool tool) =>
+        tool switch
+        {
+            AIFunctionDeclaration function => function.Name.Length
+                + function.Description.Length
+                + function.JsonSchema.GetRawText().Length,
+            _ => tool.Name.Length
+        };
+}
