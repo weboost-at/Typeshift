@@ -91,3 +91,15 @@ public partial class TenantBackgroundLeadAgent : Agent
 {
     public TenantBackgroundLeadAgent() => UseAgent<TenantHelperAgent>().InBackground();
 }
+
+// D89: names no provider and declares a fallback to one, so a run on a resolved document meets that rule
+#pragma warning disable TYPESHIFT001 // the agent declares a model policy, which is experimental
+public partial class TenantFallbackAgent : Agent
+{
+    public const string FallbackProvider = "fallback-provider";
+
+    public TenantFallbackAgent() =>
+        WithRunOptions()
+            .WithModelPolicy(ModelPolicy.Handle(ModelFailure.Unavailable).FallbackToProvider(FallbackProvider));
+}
+#pragma warning restore TYPESHIFT001
