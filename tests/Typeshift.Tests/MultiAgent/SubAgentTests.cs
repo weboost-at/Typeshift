@@ -93,7 +93,7 @@ public class SubAgentTests : MultiAgentTestBase
         await Host<TenantKeyedHelperLeadAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
 
         // Assert
-        Models.Should().Contain(new ProvidedModel("scripted", HelperAgent.Model));
+        Models.Should().Contain(new ProvidedModel(HelperAgent.ModelProvider, HelperAgent.Model));
         Connections.Single().Provider.Should().Be(ResolvedProviders.DocumentOf(Data.Agent.Provider));
     }
 
@@ -133,7 +133,7 @@ public class SubAgentTests : MultiAgentTestBase
 
         // Act
         var running = Host<TenantBackgroundLeadAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
-        await ChatClient.RequestedAsync(3);
+        await ChatClient.RequestedAsync(3).WaitAsync(Ct);
         gate.SetResult();
         await running.WaitAsync(Ct);
 
