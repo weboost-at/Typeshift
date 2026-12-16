@@ -284,7 +284,7 @@ Your app implements a few interfaces when it needs the feature that uses them:
 
 | Interface | Needed for | Read |
 |---|---|---|
-| `IChatProviderConnector` | Providers your customers bring, as `ChatProvider` documents your app hands its runs. | [Providers your customers bring](./models.md#providers-your-customers-bring) |
+| `IChatProviderConnector` | Clients built at run time from the `ChatProvider` documents your app hands its runs. | [The connector](./models.md#the-connector) |
 | `ITypeshiftStore<TId>`, or `ISettingsStore<TId>`, `IConversationStore<TId>` and `IDecisionStore<TId>` | Settings, conversations and their decisions under ids of your type `TId`; `IAgentSettingsStore` for each agent's own settings. A singleton; `InMemoryTypeshiftStore<TId>` serves tests and samples. | [Implementing a store](./implementing-a-store.md) |
 | `IContextProvider` | Memory, documents or other data added to every run of an agent. | [Context providers](./middleware.md#context-providers) |
 | `IToolApprovalRule`, `IRunMiddleware`, `IToolMiddleware`, `IMcpToolProvider` | Approval rules, middleware and MCP servers. | [The chain](./registration.md#the-chain) |
@@ -315,7 +315,7 @@ at hand. Add `llms-full.txt` to the context of one that cannot fetch. `llms.txt`
 - [Tool settings](./tool-settings.md): what a settings record may hold and what may change it.
 - [Agents](./defining-agents.md): everything an agent's constructor can declare.
 - [Using an agent](./using-an-agent.md): the host in a controller, an endpoint or a background job.
-- [Models and providers](./models.md): real chat clients, local servers and a client per customer.
+- [Models and providers](./models.md): real chat clients, local servers and clients built from provider documents.
 - [Settings and stores](./settings-and-stores.md): the settings layers and the store behind them.
 - [Running an agent](./running-agents.md): typed runs and streaming.
 - [Conversations](./conversations.md): resuming, steering and watching runs.
