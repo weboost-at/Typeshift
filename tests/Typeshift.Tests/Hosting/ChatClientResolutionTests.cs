@@ -335,15 +335,17 @@ public class ChatClientResolutionTests : HostTestBase
         ChatClient.Reply(Text(Data.Tool.Answer));
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
+        var probe = new Probe();
         var cancelled = Host<ModelOnlyAgent>()
-            .WithProvider(Document(Data.Agent.Provider))
+            .WithProvider(Probed(Data.Agent.Provider, new Probe()))
             .RunAsync(Data.Tool.Question, cancellationToken: cancel.Token);
         await Connections.Entered(0).WaitAsync(Ct);
 
         var waiting = Host<ModelOnlyAgent>()
-            .WithProvider(Document(Data.Agent.Provider))
+            .WithProvider(Probed(Data.Agent.Provider, probe))
             .RunAsync(Data.Tool.Question, cancellationToken: Ct);
-        waiting.IsCompleted.Should().BeFalse();
+        await probe.Hashed.WaitAsync(Ct);
+        Connections.Should().ContainSingle();
         await cancel.CancelAsync();
         var failure = await Record.ExceptionAsync(() => cancelled);
         await Connections.Entered(1).WaitAsync(Ct);
@@ -833,6 +835,9 @@ public class ChatClientResolutionTests : HostTestBase
 
     // A document of the scripted kind, told apart from another by its key
     private static ChatProvider Document(string key) => new() { Kind = "scripted", ApiKey = key };
+
+    private static ProbedProvider Probed(string key, Probe probe) =>
+        new(probe) { Kind = "scripted", ApiKey = key };
 
     // The connector that turns each document into a client of the scripted one
     private void Connected(IServiceCollection services)

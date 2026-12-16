@@ -11,8 +11,7 @@ public sealed class CountingConnector(ScriptedChatClient client, Connections con
     public async ValueTask<IChatClient> ConnectAsync(ChatProvider provider, CancellationToken cancellationToken)
     {
         var connected = new ConnectedClient(client, provider);
-        connections.Add(connected);
-        connections.Enter();
+        connections.Enter(connected);
 
         await connections.Gate.Task.WaitAsync(cancellationToken);
         return connected;
@@ -29,7 +28,18 @@ public sealed class Connections : List<ConnectedClient>
     // Completes once the connection of that index, counted from 0, is under way
     public Task Entered(int index) => Signal(index).Task;
 
-    public void Enter() => Signal(Count - 1).TrySetResult();
+    public void Enter(ConnectedClient connected)
+    {
+        int index;
+
+        lock (_entered)
+        {
+            Add(connected);
+            index = Count - 1;
+        }
+
+        Signal(index).TrySetResult();
+    }
 
     private TaskCompletionSource Signal(int index)
     {
@@ -77,3 +87,22 @@ public sealed class NullConnector : IChatProviderConnector
 
 // A provider document of the app's own, with a member the base record lacks
 public sealed record CustomerProvider(Guid Customer) : ChatProvider;
+
+// A document that tells when the runtime looks it up among the clients it keeps, which is when a run joins or starts
+// a connection: the hash of its probe completes the probe's task. Two probes are equal, so documents of one key are
+public sealed record ProbedProvider(Probe Probe) : ChatProvider;
+
+public sealed class Probe
+{
+    private readonly TaskCompletionSource _hashed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task Hashed => _hashed.Task;
+
+    public override bool Equals(object? other) => other is Probe;
+
+    public override int GetHashCode()
+    {
+        _hashed.TrySetResult();
+        return 0;
+    }
+}
