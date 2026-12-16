@@ -1109,7 +1109,7 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
     /// <exception cref="InvalidOperationException">
     /// No chat client serves the options, the client runs a tool loop of its own, or something the options need is
     /// not registered: a store for the type of the host's settings id, or an <see cref="IMcpToolProvider"/> for the
-    /// agent's MCP servers.
+    /// agent's MCP servers. Or your <see cref="IDefaultProviderResolver"/> named a document without a <c>Kind</c>.
     /// </exception>
     /// <exception cref="System.Text.Json.JsonException">
     /// The stored settings were written under a newer schema version than this code's.
