@@ -108,3 +108,26 @@ DP4.
     entries carrying the document's `Name ?? Kind` (plan §3.1 R12), not its key.
 21. **Rejected (low): one run that combines the three "ask once" paths.** The plan does not ask for it; each path is
     pinned, and the holder is one per run by construction (DP1a review).
+
+## Review of DP4 (ruled 2026-12-16, phase 2 session; reviewer sonnet, range `957ac21..be1aa6a`)
+
+22. **Accepted (medium): the lead and the intro of `### The default provider` contradict the resolver.** MP1, which
+    rewrites models.md, writes both so a run without a provider takes the resolver's document first, then the
+    registered default, linking `#a-default-provider-per-run`. Proof: the docs check, and the reviewer of MP1 reads
+    the lead against the glossary row "Default provider".
+23. **Accepted (medium): the scenario cannot tell the document's client from the default.** MP1 (which renames the
+    sample files, models-page ruling 6) first gives `Scenarios/DefaultProviders.cs` a connector-returned client the
+    scenario tells apart (a second scripted client with its own answer), asserts the run on the resolved document
+    answered from it, and adds a non-Business customer that runs on the default client.
+24. **Accepted (low): the `Kind` arm of R12 for entries is unpinned.** MP1's first step adds
+    `Given_A_Resolved_Document_Without_A_Name_Its_Response_Entries_Name_Its_Kind` beside the test of ruling 20.
+    Verified: no test reads `Kind` from a stored entry.
+25. **Accepted (low): broken grammar in `multi-agent.md`'s handover sentence and prose lines over 120 columns** in
+    `multi-agent.md`, `architecture.md`, `registration.md`, `settings-and-stores.md`, `how-a-run-works.md`. MP1's
+    first step rewrites the sentence and rewraps those lines at 120.
+26. **Accepted (low): models.md does not state the resolver's lifetime and the one-per-app rule.** MP1 states both in
+    `### A default provider per run`, from plan §5.1's first fact, linking registration.md's row for the table.
+27. **Rejected (low): the section's level.** `### A default provider per run` is the sibling H3 the outline of
+    models-page plan §2.5 gives; ruling 5's anchor holds. MP1's outline decides the final level.
+28. **Accepted (low): documents used before they are defined.** MP1's outline (plan §2.5) orders the page; its
+    builder makes sure `### A default provider per run` links "Provider documents" on first use of the term.
