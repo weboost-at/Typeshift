@@ -43,3 +43,27 @@ answers; every rejection says why.
    registration region sits in DP4's own `Scenarios/DefaultProviders.cs`, never in `Scenarios/Models.cs`, whose
    `openai-chat-client` region README.md shows. Plan 5.1's "Strict bring-your-own-key" reads "an app that must never
    fall back to its own account registers no static default" on the page.
+
+## DP1a review (ruled 2026-12-16, phase 1 session)
+
+Range `3425c6e..3407f91`, reviewer on opus: no high or medium findings. Four low; the accepted ones ride at the front
+of DP1b.
+
+7. **Accepted (low): a waiter never inherits the starter's cancellation.** `RunDefaultProvider.GetAsync` (~line 34):
+   a waiter awaits `resolving.WaitAsync(ct)` on a task the starter's token cancels, so a waiter with a live token gets
+   `OperationCanceledException`. Unreachable today (the start check asks once, before any sub-agent), but sub-agents
+   run concurrently in S2's paths. Fix: when the awaited task ends cancelled and the waiter's own `ct` is not
+   cancelled, the waiter asks again (`GetAsync` once more, which starts a new resolution since a cancelled task is not
+   kept). Test in `RunDefaultProviderTests`:
+   `Given_A_Waiter_Whose_Starter_Was_Cancelled_It_Asks_Again`, gated with `TaskCompletionSource`, asserting the
+   waiter gets the provider and the resolver was asked twice.
+8. **Accepted (low): `DefaultProviderRequest.Agent` on the raw path.** On the raw path the holder is built in
+   `ResolveOptionsAsync` with the raw host's agent before the conversation's answering agent (D34) is known, so the
+   XML doc's promise "the one that answers its conversation in its place" does not hold there. Fix: the doc sentence
+   names the raw path (the raw host's agent), and DP1b's `Given_A_Resolver_It_Is_Asked_With_The_Agent_Of_The_Run`
+   pins the host path; no behavior change.
+9. **Accepted (low): `CreateChatClientAsync`'s `<exception cref="InvalidOperationException">`** (`AgentHost.cs`
+   ~line 1140) adds the clause "or your resolver named a document without a Kind", as `ResolveOptionsAsync`'s does
+   (~line 942). No test: `PublicApiDocumentationTests` already holds for the type.
+10. **Noted: C1 ruling 1 was moot.** `SyntaxNode.ToString()` already leaves trivia out, so `8a82f70`'s `.Trim()`
+    changes nothing. Kept: harmless, and reverting is a commit for nothing.

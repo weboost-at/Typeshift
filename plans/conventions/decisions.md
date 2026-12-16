@@ -15,3 +15,6 @@ Range `f4ef857..770c404`, reviewer on sonnet: no high or medium findings.
 3. **Rejected (low): no planted-violation proof in the commit.** Plan §4 asks for the proof in the report, not the
    commit; `plans/reports/C1.md` and the hand-back state it (a planted `#region` and a wrong namespace in
    `TrackingNames.cs` each failed with a path:line message).
+
+Later note (DP1a review): item 1's premise does not hold, since `SyntaxNode.ToString()` leaves trivia out; `8a82f70`
+is kept as harmless (`default-provider/decisions.md` 10).
