@@ -103,10 +103,18 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-16, phase 1 session)
+## Latest state (2026-12-16, end of the phase 1 session)
 
 - The build's branch: `claude/exciting-edison-ez1nds`.
-- The endpoint: answered, credential saved, probe 200, environment variables saved (`TYPESHIFT_LIVE_ENDPOINT`,
-  `_API`, `_MODEL`, `_MODEL_2`). Prices still open. See `live-provider/decisions.md` "Endpoint".
-- The owner asked the build to run autonomously from here: take defaults, ask nothing.
-- Landed: C1 (`770c404`), DP1a (`8a82f70..3407f91`), DP1b (`f1da7ff..fa411b8`), all reviewed; DP2 (`abd1e4e..d3bdaea`). Running: DP2 review, DP4. Next: phase 2 (MP0).
+- Phase 1 is done: C1 (`770c404`), DP1a (`8a82f70..3407f91`), DP1b (`f1da7ff..fa411b8`), DP2 (`abd1e4e..d3bdaea`),
+  DP4 (`b775974..be1aa6a`), each FULL GREEN; 2648 tests. All reviewed and ruled except DP4.
+- **Open review: DP4**, range `957ac21..be1aa6a` without `plans/` (three commits, docs and samples; its first commit
+  holds DP2 review fixes 18-20). Run its reviewer beside MP0's builder; spec `default-provider/plan.md` §5.1, §5.2,
+  §6.4, rulings 6 and 18-20, `models-page/decisions.md` 5.
+- Next: phase 2, MP0. Rulings so far: `conventions/decisions.md`, `default-provider/decisions.md` 7-21.
+- Builders keep committing subjects over 72 characters despite the lint (`f1da7ff`, `abd1e4e`, `0cdd713`, `0188e7c`,
+  `0f0fb9e`; history not rewritten, ruling 16). Every brief says: a subject over 72 characters is never committed.
+- The endpoint: answered, credential saved, probe 200 (2026-12-16), environment variables `TYPESHIFT_LIVE_ENDPOINT`,
+  `_API`, `_MODEL`, `_MODEL_2` saved (a new session reads them). Prices still open (owner); LP5 records tokens without
+  cost. The owner pasted the key in chat and was advised to rotate it. Phase 4 is unblocked once LP4 has landed.
+- The owner asked the build to run autonomously: take defaults, ask nothing.
