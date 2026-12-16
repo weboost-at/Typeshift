@@ -109,4 +109,4 @@ The successor's prompt:
 - The endpoint: answered, credential saved, probe 200, environment variables saved (`TYPESHIFT_LIVE_ENDPOINT`,
   `_API`, `_MODEL`, `_MODEL_2`). Prices still open. See `live-provider/decisions.md` "Endpoint".
 - The owner asked the build to run autonomously from here: take defaults, ask nothing.
-- Landed: C1 (`770c404`), reviewed; DP1a (`8a82f70..3407f91`). Running: DP1a review, DP1b. Next: DP2.
+- Landed: C1 (`770c404`), DP1a (`8a82f70..3407f91`), both reviewed; DP1b (`f1da7ff..fa411b8`). Running: DP1b review, DP2. Next: DP4.

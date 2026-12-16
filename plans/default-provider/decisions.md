@@ -67,3 +67,11 @@ of DP1b.
    (~line 942). No test: `PublicApiDocumentationTests` already holds for the type.
 10. **Noted: C1 ruling 1 was moot.** `SyntaxNode.ToString()` already leaves trivia out, so `8a82f70`'s `.Trim()`
     changes nothing. Kept: harmless, and reverting is a commit for nothing.
+
+## DP1b hand-back (ruled 2026-12-16, phase 1 session)
+
+11. **Rejected: the Kind clause in the generated host members' `<exception>` tags.** The builder left `RunAsync` and
+    the other generated members with their generic `InvalidOperationException` tag. Their tag already names the type,
+    and the row of `diagnostics.md#errors-at-run-time` carries the message; adding one clause would change every
+    agent snapshot for a tooltip. Not built.
+12. **Noted: `f1da7ff`'s subject is 73 characters**, one over the limit. History is not rewritten for it.
