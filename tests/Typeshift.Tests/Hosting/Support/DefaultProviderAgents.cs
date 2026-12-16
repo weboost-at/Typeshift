@@ -71,7 +71,8 @@ public partial class TenantCompactingAgent : Agent
     {
         WithRunOptions()
             .Configurable(r => r.MaxInputTokens)
-            .Configurable(r => r.TargetInputTokens);
+            .Configurable(r => r.TargetInputTokens)
+            .Configurable(r => r.SummaryModel);
 
         UseToolset<ReadingToolset>();
     }
