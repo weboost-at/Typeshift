@@ -7,7 +7,7 @@ every hand-back: the commits, the test count, the model it ran on, the review's 
 | # | Slice | Plan | Model | Status |
 |---|---|---|---|---|
 | **1** | **Phase 1: the loop's dry run, then the default provider** | | | |
-| 1 | C1 two convention tests: no `#region`, the generator's namespaces follow its folders | conventions §2-4 | sonnet | landed `770c404` (1 commit), 2596 tests green x3 + da-DK, FULL GREEN; sonnet; review running |
+| 1 | C1 two convention tests: no `#region`, the generator's namespaces follow its folders | conventions §2-4 | sonnet | landed `770c404` (1 commit), 2596 tests green x3 + da-DK, FULL GREEN; sonnet; reviewed (sonnet): 0 high/medium, 1 low accepted, rides in DP1a |
 | 2 | DP1a the resolver API and per-run resolution: `IDefaultProviderResolver`, `DefaultProviderRequest`, `WithDefaultProviderResolver`, `RunDefaultProvider`, the handovers, the start-of-run check, D92, the changelog line; 4.2's first fourteen tests | default-provider §2, §3, §4.1-4.3, §4.4 (registration only), §5.3, §5.5 (Added only), §6.1; decisions 5 | strongest | |
 | 2b | DP1b the other twelve resolver tests and the run-time error rows | default-provider §4.2, §5.2 (slice-1 rows); decisions 5 | strongest | |
 | 3 | DP2 multi-agent, summary, telemetry and `TypeshiftRuntime.Create` coverage, plus the test of ruling 2 (a declared fallback applies on a document) | default-provider §4.4, §6.2; decisions 2 | sonnet | |
