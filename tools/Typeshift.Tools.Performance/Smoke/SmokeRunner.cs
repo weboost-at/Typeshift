@@ -6,7 +6,7 @@ namespace Typeshift.Tools.Performance.Smoke;
 
 internal sealed record SmokeRow(string Name, SmokeOutcome Outcome, int Attempts);
 
-internal sealed record SmokeReport(IReadOnlyList<SmokeRow> Rows, IReadOnlyList<string> Overruns)
+internal sealed record SmokeReport(IReadOnlyList<SmokeRow> Rows, IReadOnlyList<string> Overruns, bool OutOfTime = false)
 {
     public int Count(SmokeStatus status) => Rows.Count(row => row.Outcome.Status == status);
 
@@ -30,7 +30,7 @@ internal sealed class SmokeRunner(SmokeEnvironment env, LiveTarget? target, Text
             output.WriteLine(Row(check.Name, outcome, attempts));
         }
 
-        return new SmokeReport(rows, overruns);
+        return new SmokeReport(rows, overruns, ct.IsCancellationRequested);
     }
 
     private async Task<(SmokeOutcome Outcome, int Attempts)> RunOneAsync(

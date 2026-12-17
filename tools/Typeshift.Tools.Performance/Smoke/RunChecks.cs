@@ -25,7 +25,7 @@ internal static class RunChecks
         var entries = await host.LoadConversationAsync(run.Ct);
 
         var findings = new Findings();
-        findings.Require(response.Text.Length > 0, "the run answered");
+        findings.RequireAnswer(response.Text, response.Usage, "the run answered");
         findings.Require(entries.Any(entry => entry.Model is { Length: > 0 }), "the entry names its model");
         findings.Note(response.Usage?.InputTokenCount is null ? "usage not reported" : "usage reported");
 
@@ -40,7 +40,7 @@ internal static class RunChecks
         var chat = run.Scope.Of("chat");
 
         var findings = new Findings();
-        findings.Require(response.Text.Length > 0, "RunAsync answered");
+        findings.RequireAnswer(response.Text, response.Usage, "RunAsync answered");
         findings.Require(invoke.Count == 1 && chat.Count == 1, $"{invoke.Count} invoke_agent, {chat.Count} chat span");
         if (invoke.Count == 1) findings.RequireUsage(invoke[0], response.Usage, "the run span's");
         if (chat.Count == 1) findings.RequireUsage(chat[0], response.Usage, "the chat span's");
@@ -66,7 +66,8 @@ internal static class RunChecks
         }
 
         var findings = new Findings();
-        findings.Require(updates > 1, $"{updates} updates with text");
+        if (updates == 0) findings.RequireAnswer("", stream.Response.Usage, "the stream yielded text");
+        else findings.Require(updates > 1, $"{updates} updates with text");
         findings.Require(stream.Response.Text == text.ToString(), "Response equals the concatenated updates");
         findings.Note(FormattableString.Invariant($"first update after {first?.TotalMilliseconds:0} ms"));
 
@@ -104,7 +105,7 @@ internal static class RunChecks
         var response = await client.GetResponseAsync(SmokeSupport.OneWord, cancellationToken: run.Ct);
 
         var findings = new Findings();
-        findings.Require(response.Text.Length > 0, "CreateChatClientAsync's client answered");
+        findings.RequireAnswer(response.Text, response.Usage, "CreateChatClientAsync's client answered");
 
         return findings.ToOutcome();
     }

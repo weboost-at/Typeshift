@@ -47,8 +47,8 @@ internal sealed class SmokeCommand(TimeProvider time)
     }
 
     // The end of a run: what the plan did not cover, the guard's count against the budget's, the spend, and the ledger
-    // write the budget could not make. Offline every row must pass; spending, only a failed check, a mismatch of the
-    // counts or a ledger that could not be written fail the command
+    // write the budget could not make. Offline every row must pass; spending, a failed check, no check passed, the wall
+    // time ran out, a mismatch of the counts or a ledger that could not be written fail the command
     public static int Finish(
         SmokeReport report,
         SmokeEnvironment env,
@@ -81,20 +81,25 @@ internal sealed class SmokeCommand(TimeProvider time)
             return 1;
         }
 
+        // Spending, a run where nothing passed or the wall time cut checks short shows nothing about the library
         var passed = spend
-            ? report.Count(SmokeStatus.Fail) == 0
+            ? report.Count(SmokeStatus.Fail) == 0 && report.Count(SmokeStatus.Pass) > 0 && !report.OutOfTime
             : report.AllPass && report.Overruns.Count == 0;
 
         return passed && !mismatch ? 0 : 1;
     }
 
     // The requests the guard let through to the target against the ones the budget counted: a client that bypassed the
-    // budget would show here
+    // budget would show here. A request cancelled after its slot and before the guard, as a short timeout can, is
+    // counted by the budget alone
+    public static bool Reconciles(int sent, int counted, int cancelled) =>
+        sent <= counted && sent >= counted - cancelled;
+
     private static bool Reconcile(SmokeEnvironment env, TextWriter output)
     {
         var sent = env.LiveSent;
         var counted = env.Account.Sent;
-        if (sent == counted) return false;
+        if (Reconciles(sent, counted, env.Account.Cancelled)) return false;
 
         output.WriteLine($"the guard let {sent} requests through and the budget counted {counted}");
 

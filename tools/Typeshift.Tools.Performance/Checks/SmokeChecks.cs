@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using Typeshift.Tools.Performance.Budget;
 using Typeshift.Tools.Performance.Configuration;
 using Typeshift.Tools.Performance.Smoke;
@@ -23,8 +24,119 @@ internal sealed partial class SelfCheck
         (nameof(Given_A_Ledger_Write_That_Failed_The_Smoke_Reports_It_And_Exits_Non_Zero),
             Given_A_Ledger_Write_That_Failed_The_Smoke_Reports_It_And_Exits_Non_Zero),
         (nameof(Given_A_Check_Over_Its_Plan_The_Offline_Smoke_Exits_Non_Zero),
-            Given_A_Check_Over_Its_Plan_The_Offline_Smoke_Exits_Non_Zero)
+            Given_A_Check_Over_Its_Plan_The_Offline_Smoke_Exits_Non_Zero),
+        (nameof(Given_A_Request_Cancelled_Before_The_Guard_The_Counts_Still_Reconcile),
+            Given_A_Request_Cancelled_Before_The_Guard_The_Counts_Still_Reconcile),
+        (nameof(Given_An_Empty_Answer_That_Spent_Output_Tokens_The_Check_Is_Inconclusive),
+            Given_An_Empty_Answer_That_Spent_Output_Tokens_The_Check_Is_Inconclusive),
+        (nameof(Given_An_Empty_Answer_That_Spent_Nothing_The_Check_Fails),
+            Given_An_Empty_Answer_That_Spent_Nothing_The_Check_Fails),
+        (nameof(Given_A_Condition_The_Model_Decides_The_Check_Is_Inconclusive_Not_Failed),
+            Given_A_Condition_The_Model_Decides_The_Check_Is_Inconclusive_Not_Failed),
+        (nameof(Given_A_Spend_Where_No_Check_Passed_It_Exits_Non_Zero),
+            Given_A_Spend_Where_No_Check_Passed_It_Exits_Non_Zero),
+        (nameof(Given_A_Spend_Whose_Wall_Time_Ran_Out_It_Exits_Non_Zero),
+            Given_A_Spend_Whose_Wall_Time_Ran_Out_It_Exits_Non_Zero)
     ];
+
+    // The inner client cancels as a short timeout does after the slot and before the guard: nothing reached the
+    // network, and the budget counted the request
+    private async Task Given_A_Request_Cancelled_Before_The_Guard_The_Counts_Still_Reconcile()
+    {
+        var account = new BudgetAccount(new Caps(), LedgerTotals.None);
+        using var timeout = new CancellationTokenSource();
+        using var client = new BudgetChatClient(new CancelledBeforeSending(timeout), account);
+
+        await Throws<OperationCanceledException>(() =>
+            client.GetResponseAsync("hello", cancellationToken: timeout.Token));
+
+        Expect(account.Sent == 1, $"the budget counted {account.Sent} requests");
+        Expect(account.Cancelled == 1, $"the budget counted {account.Cancelled} cancelled requests");
+        Expect(SmokeCommand.Reconciles(sent: 0, account.Sent, account.Cancelled), "the counts did not reconcile");
+        Expect(!SmokeCommand.Reconciles(sent: 1, counted: 0, cancelled: 0), "a request past the budget reconciled");
+    }
+
+    private Task Given_An_Empty_Answer_That_Spent_Output_Tokens_The_Check_Is_Inconclusive()
+    {
+        var findings = new Findings();
+
+        findings.RequireAnswer("", new UsageDetails { OutputTokenCount = 16, ReasoningTokenCount = 16 }, "answered");
+
+        var status = findings.ToOutcome().Status;
+        Expect(status == SmokeStatus.Inconclusive, $"the check reads {status}");
+
+        return Task.CompletedTask;
+    }
+
+    private Task Given_An_Empty_Answer_That_Spent_Nothing_The_Check_Fails()
+    {
+        var findings = new Findings();
+
+        findings.RequireAnswer("", new UsageDetails { OutputTokenCount = 0 }, "answered");
+
+        var status = findings.ToOutcome().Status;
+        Expect(status == SmokeStatus.Fail, $"the check reads {status}");
+
+        return Task.CompletedTask;
+    }
+
+    private Task Given_A_Condition_The_Model_Decides_The_Check_Is_Inconclusive_Not_Failed()
+    {
+        var findings = new Findings();
+        findings.Require(true, "the library did its part");
+
+        findings.Expect(false, "two model calls");
+
+        var status = findings.ToOutcome().Status;
+        Expect(status == SmokeStatus.Inconclusive, $"the check reads {status}");
+
+        return Task.CompletedTask;
+    }
+
+    private async Task Given_A_Spend_Where_No_Check_Passed_It_Exits_Non_Zero()
+    {
+        SmokeCheck[] checks =
+        [
+            new("blocked", 0, 0, 0, false, _ => Task.FromResult(SmokeOutcome.Blocked("400"))),
+            new("model", 0, 0, 0, false, _ => Task.FromResult(SmokeOutcome.Inconclusive("did not")))
+        ];
+
+        var exit = await FinishSpendAsync(checks, default);
+
+        Expect(exit == 1, $"the command exited {exit}");
+    }
+
+    private async Task Given_A_Spend_Whose_Wall_Time_Ran_Out_It_Exits_Non_Zero()
+    {
+        using var wall = new CancellationTokenSource();
+        SmokeCheck[] checks =
+        [
+            new("first", 0, 0, 0, false, async _ =>
+            {
+                await wall.CancelAsync();
+                return SmokeOutcome.Pass("done");
+            }),
+            new("second", 0, 0, 0, false, run => Task.FromResult(
+                run.Ct.IsCancellationRequested ? SmokeOutcome.Skipped("out of time") : SmokeOutcome.Pass("done")))
+        ];
+
+        var exit = await FinishSpendAsync(checks, wall.Token);
+
+        Expect(exit == 1, $"the command exited {exit}");
+    }
+
+    private async Task<int> FinishSpendAsync(IReadOnlyList<SmokeCheck> checks, CancellationToken wall)
+    {
+        using var output = new StringWriter();
+        await using var env = await SmokeEnvironment.CreateAsync(
+            time,
+            target: null,
+            new BudgetAccount(new Caps(), LedgerTotals.None));
+
+        var report = await new SmokeRunner(env, target: null, output).RunAsync(checks, wall);
+
+        return SmokeCommand.Finish(report, env, Target(), spend: true, output, output);
+    }
 
     private async Task Given_The_Scripted_Loopback_Every_Smoke_Check_Passes()
     {

@@ -27,6 +27,11 @@ internal sealed class BudgetChatClient(IChatClient inner, BudgetAccount account)
 
             return response;
         }
+        catch (OperationCanceledException)
+        {
+            account.Cancel(reservation, usage);
+            throw;
+        }
         finally
         {
             account.Settle(reservation, usage);
@@ -62,7 +67,8 @@ internal sealed class BudgetChatClient(IChatClient inner, BudgetAccount account)
         }
         finally
         {
-            account.Settle(reservation, completed ? usage : null);
+            if (!completed && cancellationToken.IsCancellationRequested) account.Cancel(reservation, null);
+            else account.Settle(reservation, completed ? usage : null);
         }
     }
 

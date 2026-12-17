@@ -17,6 +17,7 @@ internal sealed class BudgetAccount(Caps caps, LedgerTotals lifetime, Action<Bud
     private int _reservedRequests;
     private BudgetTotals _spent = new(0, 0, 0, 0, 0, caps.Prices is null ? null : 0m);
     private int _sent;
+    private int _cancelled;
     private Exception? _recordFailure;
 
     public Caps Caps => caps;
@@ -25,6 +26,9 @@ internal sealed class BudgetAccount(Caps caps, LedgerTotals lifetime, Action<Bud
 
     // The requests that got a slot and went to the client, which the guards' count must equal at the end
     public int Sent => Volatile.Read(ref _sent);
+
+    // Requests that held a slot and were cancelled before an answer: some never reached the network
+    public int Cancelled => Volatile.Read(ref _cancelled);
 
     public BudgetTotals Spent
     {
@@ -74,6 +78,12 @@ internal sealed class BudgetAccount(Caps caps, LedgerTotals lifetime, Action<Bud
 
     // Charges the usage when the provider reported it, else the whole reservation: a request that failed, timed out,
     // was cancelled or abandoned may still be billed. A second settle of the same reservation does nothing
+    public void Cancel(Reservation reservation, UsageDetails? usage)
+    {
+        Interlocked.Increment(ref _cancelled);
+        Settle(reservation, usage);
+    }
+
     public void Settle(Reservation reservation, UsageDetails? usage)
     {
         lock (_gate)

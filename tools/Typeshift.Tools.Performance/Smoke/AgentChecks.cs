@@ -26,7 +26,7 @@ internal static class AgentChecks
         if (agents.Count < 2) return SmokeOutcome.Inconclusive("the model did not call the sub-agent");
 
         var findings = new Findings();
-        findings.Require(agents.Count == 2, "two invoke_agent spans");
+        findings.Expect(agents.Count == 2, "two invoke_agent spans");
 
         var (caller, sub) = Nested(agents, spans);
         findings.Require(sub is not null, "the sub-agent's span is under the caller's");

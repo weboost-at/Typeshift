@@ -37,6 +37,19 @@ internal static class SmokeSupport
 
     extension(Findings findings)
     {
+        // An empty answer is the library's failure unless the model spent output tokens on no text, such as reasoning
+        // that took the whole output cap: then the model decided it
+        public void RequireAnswer(string text, UsageDetails? usage, string fact)
+        {
+            if (text.Length == 0 && (usage?.OutputTokenCount > 0 || usage?.ReasoningTokenCount > 0))
+                findings.Expect(
+                    false,
+                    FormattableString.Invariant($"{fact}: {usage.OutputTokenCount} output tokens, ")
+                    + FormattableString.Invariant($"{usage.ReasoningTokenCount} of them reasoning, and no text"));
+            else
+                findings.Require(text.Length > 0, fact);
+        }
+
         // The span's usage tags against the response's usage; both missing is reported, not failed
         public void RequireUsage(Observed span, UsageDetails? usage, string what)
         {

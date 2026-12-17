@@ -40,7 +40,7 @@ internal static class ToolChecks
 
         var findings = new Findings();
         findings.Require(entries.Results(Tool) == 1, "the entries hold the call and its result");
-        findings.Require(run.Scope.Of("chat").Count == 2, "two model calls");
+        findings.Expect(run.Scope.Of("chat").Count == 2, "two model calls");
         findings.Require(run.Scope.Of("execute_tool").Count == 1, "one execute_tool span");
         findings.Require(response.Text.Length > 0, "the answer arrived after the result");
 
@@ -59,8 +59,9 @@ internal static class ToolChecks
             run.Prompt("Refund order A-1001.", $"Call the {Tool} tool with orderId A-1001 now."),
             run.Ct);
 
-        if (first.Decisions.OfType<ApprovalDecision>().SingleOrDefault() is not { } decision)
-            return SmokeOutcome.Inconclusive($"the model did not call {Tool}");
+        var decisions = first.Decisions.OfType<ApprovalDecision>().ToList();
+        if (decisions is not [var decision])
+            return SmokeOutcome.Inconclusive($"the model called {Tool} {decisions.Count} times, not once");
 
         var findings = new Findings();
         findings.Require(decision.Tool == Tool, "the run ended with a decision for the tool");
@@ -94,8 +95,9 @@ internal static class ToolChecks
                 "Call ask_user now with one question about what is wrong with my dishwasher, with two options."),
             run.Ct);
 
-        if (first.Decisions.OfType<QuestionDecision>().SingleOrDefault() is not { } asked)
-            return SmokeOutcome.Inconclusive("the model asked no question");
+        var questions = first.Decisions.OfType<QuestionDecision>().ToList();
+        if (questions is not [var asked])
+            return SmokeOutcome.Inconclusive($"the model called ask_user {questions.Count} times, not once");
 
         var findings = new Findings();
         findings.Require(asked.Questions.Count > 0, "the run ended with a QuestionDecision");

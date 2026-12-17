@@ -37,6 +37,8 @@ internal static class ConversationChecks
         if (chats.Count == 2 && chats[0].Tokens("gen_ai.usage.input_tokens") is { } one
             && chats[1].Tokens("gen_ai.usage.input_tokens") is { } two)
             findings.Require(two > one, "the second request carried the first run's history");
+        else
+            findings.Note($"{chats.Count} chat spans with usage, so the history's tokens were not compared");
 
         if (findings.Any) return findings.ToOutcome();
 

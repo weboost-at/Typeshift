@@ -132,8 +132,10 @@ internal static class ProviderChecks
 
     private static async Task<SmokeOutcome> TimeoutAsync(SmokeRun run)
     {
-        var host = run.Env.Fresh<SmokeAgent>().WithModelPolicy(ModelPolicy.None.Timeout(TimeSpan.FromMilliseconds(1)));
+        // 20 ms: no provider answers that fast, and the request has its slot and reached the guard by then
+        var host = run.Env.Fresh<SmokeAgent>().WithModelPolicy(ModelPolicy.None.Timeout(TimeSpan.FromMilliseconds(20)));
         var charged = run.Env.Account.Spent.ChargedAtWorstCase;
+        var sent = run.Env.Account.Sent;
         if (run.Env.Loopback is { } loopback) loopback.Delay = TimeSpan.FromMilliseconds(200);
 
         TimeoutException? timedOut = null;
@@ -141,7 +143,7 @@ internal static class ProviderChecks
         {
             await host.RunAsync(SmokeSupport.OneWord, run.Ct);
 
-            return SmokeOutcome.Inconclusive("the provider answered within 1 ms");
+            return SmokeOutcome.Inconclusive("the provider answered within 20 ms");
         }
         catch (TimeoutException exception)
         {
@@ -160,9 +162,12 @@ internal static class ProviderChecks
         findings.Require(
             entries.Last().Messages.SelectMany(message => message.Contents).OfType<ErrorContent>().Any(),
             "the conversation ends with an ErrorContent entry");
-        findings.Require(
-            run.Env.Account.Spent.ChargedAtWorstCase > charged,
-            "the timed out request was charged its worst case");
+        if (run.Env.Account.Sent > sent)
+            findings.Require(
+                run.Env.Account.Spent.ChargedAtWorstCase > charged,
+                "the timed out request was charged its worst case");
+        else
+            findings.Note("the timeout came before the request had its slot");
         findings.Require(retried.Text.Length > 0, "RetryAsync answered");
 
         return findings.ToOutcome();
@@ -173,6 +178,7 @@ internal static class ProviderChecks
         var host = run.Env.Fresh<SmokeAgent>();
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(run.Ct);
         var cancelled = false;
+        var charged = run.Env.Account.Spent.ChargedAtWorstCase;
 
         try
         {
@@ -186,10 +192,18 @@ internal static class ProviderChecks
         }
         catch (OperationCanceledException)
         {
+            // The cancelled stream gave its slot back, so the next run starts without waiting for one
+            var free = run.Env.Account.FreeSlots;
             var next = await host.RunAsync(SmokeSupport.OneWord, run.Ct);
 
             var findings = new Findings();
             findings.Require(cancelled, "the stream was cancelled after its first update");
+            findings.Require(
+                run.Env.Account.Spent.ChargedAtWorstCase > charged,
+                "the cancelled stream was charged its worst case");
+            findings.Require(
+                free == run.Env.Account.Caps.Concurrency,
+                $"{free} of {run.Env.Account.Caps.Concurrency} slots free when the next run started");
             findings.Require(run.Scope.Events("typeshift.model.retry").Count == 0, "no retry event");
             findings.Require(next.Text.Length > 0, "the next run on the conversation answered");
 
