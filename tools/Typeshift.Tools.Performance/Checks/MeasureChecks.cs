@@ -154,12 +154,22 @@ internal sealed partial class SelfCheck
         {
             await using var host = rig.Host<CompactingAgent>();
             var cleared = Guid.CreateVersion7();
-            await Seeds.StoreToolResultsAsync(rig.Store, cleared, CompactionScenario.ClearedEntries, time, CancellationToken.None);
+            await Seeds.StoreToolResultsAsync(
+                rig.Store,
+                cleared,
+                CompactionScenario.ClearedEntries,
+                time,
+                CancellationToken.None);
             await host.WithConversationId(cleared).RunAsync(ScenarioContext.Prompt);
             Expect(rig.Loopback.Requests == 1, $"compaction by clearing made {rig.Loopback.Requests} model calls");
 
             var summarized = Guid.CreateVersion7();
-            await Seeds.StoreAsync(rig.Store, summarized, CompactionScenario.SummarizedEntries, time, CancellationToken.None);
+            await Seeds.StoreAsync(
+                rig.Store,
+                summarized,
+                CompactionScenario.SummarizedEntries,
+                time,
+                CancellationToken.None);
             await host.WithConversationId(summarized).RunAsync(ScenarioContext.Prompt);
             Expect(rig.Loopback.Requests == 3, $"compaction by summary made {rig.Loopback.Requests - 1} model calls");
         }
