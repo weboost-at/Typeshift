@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0-beta.1] - 2026-12-17
+
+The first beta. From this release on, every release only adds, as
+[Compatibility from the first beta](https://weboost-at.github.io/Typeshift/contributing/releasing#compatibility-from-the-first-beta)
+says: no public member of 0.1.0-alpha.8 is removed or changed, module stamps stay at version 25, so a referenced
+project built with alpha.8 keeps working, and everything alpha.8 stored still reads. Members marked experimental,
+the model policy among them, may still change, each with a line under Changed.
+
 ### Added
 
 - `AddTypeshift().WithConsoleTrace()` writes each run's steps to the console while you develop, one line each: the
