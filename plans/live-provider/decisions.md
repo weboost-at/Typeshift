@@ -103,3 +103,31 @@ in front of LP3.
     Default: the tool and its criterion stay as planned; LP3 records the numbers of its own run with the `unstable`
     flags shown, leads with B minus A within a run, and says they come from a shared 4-core cloud VM. Owner call 15.
     LP3 runs `measure` once more with nothing else running and records that run.
+
+## Review of LP2 (ruled 2026-12-17, phase 3 session)
+
+Reviewer (sonnet) on `6fbd0017~1..6f551430`: 0 high, 6 medium, 6 low. Verified: `ConcurrencyScenario.cs:60` reads
+`mostInFlight` and line 109 passes the lifetime `loopback.MostInFlight` instead. Rulings 17-18 of models-page,
+statistics, ABBA order, span grouping, the clock and the network checked clean. All ride in front of LP3, before it
+records any number.
+
+23. **Accepted (medium): M9's in-flight peak is a lifetime maximum.** Reset it per level (or record per-level
+    peaks) and pass that to `Verdict`; a self-check holds the loopback at 1 in flight and expects the verdict at c=16
+    (also covers finding 12).
+24. **Accepted (medium): M9 is not interleaved, repeated or warmed per level.** Warm each level, interleave raw and
+    Typeshift per level, at least 3 repetitions with the median; concurrency rows count in `AnyUnstable`.
+25. **Accepted (medium): `PeakThreads` sampled when the pool is idle.** Sample on a timer of the injected
+    `TimeProvider` during the run.
+26. **Accepted (medium): `Limited` drops the 5 s warm-up for M3, M5, M6.** Keep `WarmupTime` in `Limited`; where a
+    rig is rebuilt per length, warm each.
+27. **Accepted (medium): the same-bytes check covers only the last body of one shape.** Capture every body and
+    compare for the M2, M4 (4 rounds), M5 shapes and the first request of a tool run; fix what it finds.
+28. **Accepted (low): span listener allocations inflate B's bytes.** Read `bytesAfter` before `run.Stop()`.
+29. **Accepted (low): traces without `perf.run` never leave `SpanClock`.** Drop them when they stop.
+30. **Accepted (low): `measure M2` runs nothing and exits 0.** Map M2 to M1; an unknown id exits 2.
+31. **Accepted (low): M10 counts the 50 ms wait in self time.** Say so in its note, or null its self time.
+32. **Accepted, no code (low): quick rows are not CI-grade.** LP3's docs say `--quick` is a smoke of the tool, not a
+    measurement.
+33. **Rejected (low): the join proof relies on the hash order in `ProviderClients.Take`.** The order holds today
+    (the reviewer read it), a change that hashes earlier makes the test weaker, not wrong, and guarding it needs a
+    seam in `src`. Recorded here so a later change to `ProviderClients` rereads the test.
