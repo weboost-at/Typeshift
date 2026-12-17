@@ -42,13 +42,12 @@ internal sealed record Effort(
     // Three runs of each scenario without warm-up, for the self-check
     public static Effort Smoke { get; } = new("smoke", 0, TimeSpan.Zero, TimeSpan.Zero, 3, 3, 3, Strict: false);
 
-    // A scenario whose runs take long, or seed a conversation that the store keeps, takes fewer pairs and a warm-up
-    // counted in runs alone
+    // A scenario whose runs take long, or seed a conversation that the store keeps, takes fewer pairs and fewer warm-up runs,
+    // and warms for as long as any other row
     public Effort Limited(int pairs, int warmup) =>
         this with
         {
             Warmup = Math.Min(Warmup, warmup),
-            WarmupTime = TimeSpan.Zero,
             MeasureTime = TimeSpan.Zero,
             MinPairs = Math.Min(MinPairs, pairs),
             MaxPairs = Math.Min(MaxPairs, pairs),

@@ -90,7 +90,7 @@ internal static class PolicyScenarios
             name,
             "Typeshift",
             result with { Samples = added },
-            note: configured == TimeSpan.Zero ? "time of the path" : "time beyond the configured wait of 50 ms");
+            note: configured == TimeSpan.Zero ? "time of the path" : "time beyond the configured wait of 50 ms; its self time still holds that wait");
     }
 }
 

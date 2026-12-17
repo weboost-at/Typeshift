@@ -25,6 +25,12 @@ internal sealed partial class SelfCheck
             Given_A_Tool_That_Holds_An_Agent_Only_The_Agents_Model_Calls_Are_Subtracted),
         (nameof(Given_Runs_At_The_Same_Time_Their_Spans_Stay_In_Their_Own_Trace),
             Given_Runs_At_The_Same_Time_Their_Spans_Stay_In_Their_Own_Trace),
+        (nameof(Given_A_Limited_Effort_It_Keeps_The_Warmup_Time), Given_A_Limited_Effort_It_Keeps_The_Warmup_Time),
+        (nameof(Given_A_Listener_That_Allocates_On_Stop_The_Bytes_Of_A_Run_Do_Not_Hold_It),
+            Given_A_Listener_That_Allocates_On_Stop_The_Bytes_Of_A_Run_Do_Not_Hold_It),
+        (nameof(Given_A_Trace_Without_A_Run_The_Clock_Drops_It), Given_A_Trace_Without_A_Run_The_Clock_Drops_It),
+        (nameof(Given_An_Id_Of_M2_It_Runs_M1_And_An_Unknown_Id_Exits_2),
+            Given_An_Id_Of_M2_It_Runs_M1_And_An_Unknown_Id_Exits_2),
         (nameof(Given_A_And_B_The_Request_Bodies_Are_The_Same), Given_A_And_B_The_Request_Bodies_Are_The_Same),
         (nameof(Given_Each_Scenario_Its_Runs_Make_The_Model_Calls_It_Names),
             Given_Each_Scenario_Its_Runs_Make_The_Model_Calls_It_Names),
@@ -110,6 +116,66 @@ internal sealed partial class SelfCheck
         Expect(
             both.All(result => result.Self is >= 2_000 and < 30_000),
             $"the self times {both[0].Self}, {both[1].Self} us");
+    }
+
+    private Task Given_A_Limited_Effort_It_Keeps_The_Warmup_Time()
+    {
+        var limited = Effort.Full.Limited(pairs: 100, warmup: 20);
+
+        Expect(limited.WarmupTime == Effort.Full.WarmupTime, $"the warm-up lasts {limited.WarmupTime}");
+        Expect(limited.Warmup == 20, $"the warm-up is {limited.Warmup} runs");
+        return Task.CompletedTask;
+    }
+
+    private async Task Given_A_Listener_That_Allocates_On_Stop_The_Bytes_Of_A_Run_Do_Not_Hold_It()
+    {
+        using var spans = new SpanClock();
+        var sink = new List<byte[]>();
+        using var allocating = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == SpanClock.RunSource,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = _ =>
+            {
+                lock (sink) sink.Add(new byte[200_000]);
+            }
+        };
+
+        ActivitySource.AddActivityListener(allocating);
+        var variant = Variant.Of("nothing", _ => Task.CompletedTask);
+
+        var result = await new Sampler(time, spans, Effort.Smoke).PairAsync(variant, variant, CancellationToken.None);
+
+        var bytes = Statistics.Median([.. result.B.Select(sample => sample.Bytes)]);
+        Expect(bytes < 100_000, $"a run that allocates nothing is charged {bytes:N0} bytes");
+    }
+
+    private Task Given_A_Trace_Without_A_Run_The_Clock_Drops_It()
+    {
+        using var clock = new SpanClock();
+        using var raw = new ActivitySource(SpanClock.RawSource);
+        using var runs = new ActivitySource(SpanClock.RunSource);
+
+        raw.StartActivity("chat", ActivityKind.Internal, parentContext: default)!.Dispose();
+        var heldBeforeRun = clock.Traces;
+        var run = runs.StartActivity("perf.run", ActivityKind.Internal, parentContext: default)!;
+        run.Stop();
+
+        Expect(heldBeforeRun == 0, $"the clock holds {heldBeforeRun} traces of no run");
+        Expect(clock.Traces == 1, $"the clock holds {clock.Traces} traces after one run");
+        Expect(!double.IsNaN(clock.TakeSelfTime(run.TraceId)), "the run's trace has no self time");
+        return Task.CompletedTask;
+    }
+
+    private async Task Given_An_Id_Of_M2_It_Runs_M1_And_An_Unknown_Id_Exits_2()
+    {
+        var selected = ScenarioList.Select("M2").Select(scenario => scenario.Id);
+
+        var exit = await new MeasureCommand(time).RunAsync(Effort.Smoke, "M99");
+
+        Expect(selected.SequenceEqual(["M1"]), $"M2 selects {string.Join(", ", selected)}");
+        Expect(ScenarioList.Select("M99").Count == 0, "an unknown id selects a scenario");
+        Expect(exit == 2, $"an unknown id exits {exit}");
     }
 
     private async Task Given_A_And_B_The_Request_Bodies_Are_The_Same()

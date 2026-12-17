@@ -74,7 +74,7 @@ static int Usage()
           measure [--quick | <id>]
               M0 to M11 against the loopback provider: the table on the console and the JSON under
               artifacts/performance. --quick takes fewer runs and fails only on an error; an id such as M1 runs that
-              scenario alone and writes no file
+              scenario alone and writes no file (M2 is part of M1); an unknown id exits 2
           dry-run smoke|measure live
               The plan of a live command from TYPESHIFT_LIVE_*: its requests, worst-case tokens and EUR, the caps and
               the ledger's balance; spends nothing and prints neither the endpoint nor the key

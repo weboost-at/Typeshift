@@ -98,10 +98,11 @@ internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort)
         var started = time.GetTimestamp();
         var first = await variant.Run(ct);
         var wall = time.GetElapsedTime(started);
-        run?.Stop();
 
+        // Read before the span stops, since what a listener allocates for a stopped span is not the variant's
         var cpu = Environment.CpuUsage.TotalTime - cpuBefore;
         var bytes = GC.GetTotalAllocatedBytes(precise: true) - bytesBefore;
+        run?.Stop();
         var self = run is null ? double.NaN : spans.TakeSelfTime(run.TraceId);
 
         return new Sample(

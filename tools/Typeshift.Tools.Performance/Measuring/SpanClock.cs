@@ -26,6 +26,8 @@ internal sealed class SpanClock : IDisposable
         ActivitySource.AddActivityListener(_listener);
     }
 
+    public int Traces => _spans.Count;
+
     public void Dispose() => _listener.Dispose();
 
     // The spans of one trace, removed from the clock; the self time of the run that trace holds, in microseconds
@@ -88,6 +90,13 @@ internal sealed class SpanClock : IDisposable
     {
         var operation = activity.GetTagItem("gen_ai.operation.name") as string
             ?? (activity.OperationName == "perf.run" ? "perf.run" : activity.DisplayName.Split(' ')[0]);
+
+        // A trace whose root stops without being a run is not a measurement: nothing would ever take it
+        if (operation != "perf.run" && activity.Parent is null && activity.ParentSpanId == default)
+        {
+            _spans.TryRemove(activity.TraceId, out _);
+            return;
+        }
 
         var start = activity.StartTimeUtc.Ticks;
         var span = new Span(activity.SpanId, activity.ParentSpanId, operation, start, start + activity.Duration.Ticks);

@@ -16,7 +16,14 @@ internal sealed class MeasureCommand(TimeProvider time)
         var report = new Report(version, effort);
         var context = new ScenarioContext(time, new Sampler(time, spans, effort), report, spans);
 
-        foreach (var (id, run) in ScenarioList.All.Where(scenario => only is null || scenario.Id == only))
+        var chosen = only is null ? ScenarioList.All : ScenarioList.Select(only);
+        if (chosen.Count == 0)
+        {
+            Console.Error.WriteLine($"No scenario {only}: the ids are M0 to M11.");
+            return 2;
+        }
+
+        foreach (var (id, run) in chosen)
         {
             var started = time.GetTimestamp();
             await run(context, CancellationToken.None);

@@ -17,4 +17,8 @@ internal static class ScenarioList
         ("M10", PolicyScenarios.PoliciesAsync),
         ("M11", PolicyScenarios.CancellationAsync)
     ];
+
+    // The scenarios an id asks for, in order: none for an id that is no scenario, and M2, which M1 measures, as M1
+    public static IReadOnlyList<(string Id, Func<ScenarioContext, CancellationToken, Task> Run)> Select(string id) =>
+        [.. All.Where(scenario => scenario.Id == (id == "M2" ? "M1" : id))];
 }
