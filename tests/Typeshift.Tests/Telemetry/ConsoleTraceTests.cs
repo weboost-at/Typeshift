@@ -135,6 +135,21 @@ public sealed class ConsoleTraceTests : MultiAgentTestBase
     }
 
     [Fact]
+    public async Task Given_A_Tool_That_Throws_A_Message_Of_Two_Lines_Every_Line_Is_Tagged()
+    {
+        // Arrange
+        ChatClient
+            .Reply(Call(Data.Tool.CallId, "crash", ("message", $"{Data.Agent.Reason}\r\n{Data.Agent.Reason}")))
+            .Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<FailingAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Trace.Lines.Should().OnlyContain(line => TraceLines.IsWhole(line));
+    }
+
+    [Fact]
     public async Task Given_A_Run_That_Asks_It_Writes_The_Decision_And_Ends_Waiting()
     {
         // Arrange
@@ -162,6 +177,19 @@ public sealed class ConsoleTraceTests : MultiAgentTestBase
 
         // Assert
         Trace.Steps[^1].Should().MatchRegex($"^run failed, {Duration}, {failed}$");
+    }
+
+    [Fact]
+    public async Task Given_A_Run_That_Fails_With_A_Message_Of_Two_Lines_Every_Line_Is_Tagged()
+    {
+        // Arrange
+        ChatClient.Reply(new InvalidOperationException($"{Data.Agent.Reason}\r\n{Data.Agent.Reason}"));
+
+        // Act
+        await Record.ExceptionAsync(RunAsync);
+
+        // Assert
+        Trace.Lines.Should().OnlyContain(line => TraceLines.IsWhole(line));
     }
 
     [Fact]

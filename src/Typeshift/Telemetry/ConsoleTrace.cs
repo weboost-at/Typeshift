@@ -158,7 +158,7 @@ internal sealed class ConsoleTrace : IDisposable
         var line = $"tool {span.GetTagItem("gen_ai.tool.name")}, {Seconds(span)}";
 
         if (span.Status is ActivityStatusCode.Error)
-            line += $", failed: {span.GetTagItem("error.type")}: {span.StatusDescription}";
+            line += $", failed: {span.GetTagItem("error.type")}: {OneLine(span.StatusDescription)}";
 
         return line + Content(span, "arguments", "gen_ai.tool.call.arguments")
             + Content(span, "result", "gen_ai.tool.call.result");
@@ -167,7 +167,7 @@ internal sealed class ConsoleTrace : IDisposable
     private static string EndOf(Activity run)
     {
         if (run.Status is ActivityStatusCode.Error)
-            return $"run failed, {Seconds(run)}, {run.GetTagItem("error.type")}: {run.StatusDescription}";
+            return $"run failed, {Seconds(run)}, {run.GetTagItem("error.type")}: {OneLine(run.StatusDescription)}";
 
         var waiting = run.GetTagItem("typeshift.decisions.asked") switch
         {
@@ -244,10 +244,10 @@ internal sealed class ConsoleTrace : IDisposable
     // Content only where the span carries it, which is where message capture is on (D36), on one line
     private static string Cut(string name, object value)
     {
-        var text = Convert.ToString(value, CultureInfo.InvariantCulture)!
-            .Replace('\r', ' ')
-            .Replace('\n', ' ');
+        var text = OneLine(Convert.ToString(value, CultureInfo.InvariantCulture));
 
         return text.Length > MaxContent ? $", {name} {text[..MaxContent]}..." : $", {name} {text}";
     }
+
+    private static string OneLine(string? text) => (text ?? "").Replace('\r', ' ').Replace('\n', ' ');
 }
