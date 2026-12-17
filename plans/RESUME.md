@@ -105,22 +105,13 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-17, end of the phase 4 session)
+## Latest state (2026-12-17, phase 5 session, running)
 
 - The build's branch: `claude/exciting-edison-ez1nds`.
-- Phase 4 is done: LP5 (`fa020f7..fbc31b5`, opus; `measure live` built, L1-L5) and LP5b (`cd4ea72..951c71d`, opus,
-  the smoke rerun), each FULL GREEN; 2652 tests; tool `check` 67. Live smoke observed: 18 pass, 1 blocked
-  (`fallback-unknown-model`: the provider answers 401 for an unknown model, ruling 58), 0 fail. Ledger: 4 entries,
-  248 requests, 53,589 input and 21,381 output tokens; EUR unknown (no prices, owner call 16). LP4 and LP5 reviews
-  ruled (`live-provider/decisions.md` 49-66).
-- **Open review: LP5b**, range `cd4ea722~1..951c71d0` without `plans/` (9 commits). Spec: rulings 56-65; plan §6.5.
-  Look hardest at: no host, URL, key, `Bearer` or `sk-` in the diff; the observed table matches the ledger entry of
-  d42c443f; ruling 60's narrowing; ruling 63's AsyncLocal guard flag (a send from a fresh execution context
-  miscounts). Run its reviewer beside E1's builder.
-- **E1's builder does first:** `live-provider/decisions.md` 66 (ruling 45's note in the column header, ruling 46's
-  check proven to fail without the timer).
-- Next: phase 5, E1 (strongest), then E2, E3 (strongest), E4. `measure live` was not rerun after ruling 64.
+- Phase 4 done; LP5b reviewed (live-provider decisions 67-71; 67, 69, 71 ride in E2).
+- Phase 5: E1 landed (`438ba1c..d41028d`, opus, FULL GREEN, 2668 tests, D94). Running: E1's reviewer beside E2's
+  builder. Next: E3 (strongest), E4.
 - The offline numbers are unstable on this VM (ruling 22, owner call 15). M5 growth is a known gap (ruling 39).
-- Builders commit subjects over 72 characters at times (ruling 16); every brief says never. No slip in phase 4.
+- Builders commit subjects over 72 characters at times (ruling 16); every brief says never.
 - The endpoint: credential and environment variables saved; prices open (owner calls 16, 17, 18).
 - The owner asked the build to run autonomously: take defaults, ask nothing.

@@ -245,3 +245,18 @@ true. 59-65 sent to LP5b's builder before its `--spend`.
     `tool-approval.md#asking-the-user` instead.
 66. **Accepted (low): ruling 45's note is prose, not the column header; ruling 46's check does not prove a failure
     without the timer.** Rides in the next builder (E1).
+
+## Review of LP5b (sonnet, 2026-12-17, phase 5 session): 0 high, 0 medium, 5 low
+
+67. **Accepted (low): ruling 63's AsyncLocal flag assumes the guard sends on the budget call's flow.** A send from a
+    fresh execution context over-counts `Cancelled` and fails reconciliation (a false alarm, never a hidden bypass);
+    no live path does it today. Fix: one comment at `HostGuard`'s flag naming the flow assumption. Rides in E2.
+68. **Rejected (low): `Reconciles` is stricter than before.** That is what ruling 63 asked for; a pre-send failure
+    that is not a cancel should fail the run.
+69. **Accepted (low): `CancellingClient` holds the literal `http://127.0.0.1/v1/models`.** Loopback, no leak, but
+    the review's "no `://`" check trips on it. Fix: build the URI from `HostGuard.Loopback`. Rides in E2.
+70. **No code (low): `measure live`'s table in status.md predates ruling 59.** Ruling 59 changed only the stop
+    message, not the numbers; the table stays until a rerun. Listed under owner call 15's numbers in the release
+    checklist as "measure live not rerun after rulings 59 and 64".
+71. **Accepted (low): the L4 self-check proves the tool call by an absent text.** Fix: assert a positive tool-call
+    count in `Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row`. Rides in E2.

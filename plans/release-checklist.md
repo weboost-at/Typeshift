@@ -55,3 +55,7 @@ slice, fills in its numbers. The owner pushes the tag; no agent does.
 When a key is at hand and its ledger leaves at least 1 EUR, run the smoke against the tagged build before or after
 the tag (`live-provider/plan.md` 2.5, `smoke --spend`); it is required only before an `[Experimental]` mark is lifted
 (`live-provider/decisions.md` 8). E5 spends nothing.
+
+`measure live`'s table in `docs/contributing/status.md` is from 0.1.0-alpha.8.100 and was not rerun after
+`live-provider/decisions.md` 59 and 64 (stop message, L4 marking; no numbers changed). Rerun it with the smoke when
+a fresh table is wanted. The smoke itself was observed on alpha.8.113: 18 pass, 1 blocked, 0 fail.
