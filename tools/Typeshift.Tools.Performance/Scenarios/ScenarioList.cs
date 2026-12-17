@@ -15,7 +15,8 @@ internal static class ScenarioList
         ("M8", AgentScenarios.HandoffAsync),
         ("M9", ConcurrencyScenario.RunAsync),
         ("M10", PolicyScenarios.PoliciesAsync),
-        ("M11", PolicyScenarios.CancellationAsync)
+        ("M11", PolicyScenarios.CancellationAsync),
+        ("M12", StructuredScenario.RunAsync)
     ];
 
     // The scenarios an id asks for, in order: none for an id that is no scenario, and M2, which M1 measures, as M1

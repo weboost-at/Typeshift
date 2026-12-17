@@ -66,8 +66,11 @@ internal sealed class Rig : IAsyncDisposable
     public AgentHost<TAgent> Host<TAgent>() where TAgent : Agent => Runtime.CreateHost<TAgent>();
 
     // A over the same client, with the model the offline agents name; live, the client's own model, as the agents use
-    public PlainPipeline Plain(string instructions, IEnumerable<AITool>? tools = null) =>
-        new(Client, instructions, Traffic is null ? null : LoopbackProvider.DefaultModel, tools);
+    public PlainPipeline Plain(
+        string instructions,
+        IEnumerable<AITool>? tools = null,
+        Func<IChatClient, IChatReducer>? reducer = null) =>
+        new(Client, instructions, Traffic is null ? null : LoopbackProvider.DefaultModel, tools, reducer);
 
     public async ValueTask DisposeAsync()
     {

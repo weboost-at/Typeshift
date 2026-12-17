@@ -20,7 +20,7 @@ internal sealed class MeasureCommand(TimeProvider time)
         var chosen = only is null ? ScenarioList.All : ScenarioList.Select(only);
         if (chosen.Count == 0)
         {
-            Console.Error.WriteLine($"No scenario {only}: the ids are M0 to M11.");
+            Console.Error.WriteLine($"No scenario {only}: the ids are M0 to M12.");
             return 2;
         }
 

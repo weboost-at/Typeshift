@@ -10,6 +10,7 @@ using Typeshift.Tools.Performance.Loopback;
 using Typeshift.Tools.Performance.Measuring;
 using Typeshift.Tools.Performance.Plain;
 using Typeshift.Tools.Performance.Scenarios;
+using Typeshift.Tools.Performance.Smoke;
 using ScenarioRig = Typeshift.Tools.Performance.Scenarios.Rig;
 
 namespace Typeshift.Tools.Performance.Checks;
@@ -18,12 +19,21 @@ namespace Typeshift.Tools.Performance.Checks;
 // Typeshift adds to the plain request, that each scenario makes the model calls it says, and that every scenario runs
 internal sealed partial class SelfCheck
 {
-    // What Typeshift sends beyond the plain request, by path with an array's index read as [n], and the value it adds:
-    // the agent's name as the author of each answer of the agent that a later request of the run carries
-    private static readonly Dictionary<string, Func<string, string>> WhatTypeshiftAdds = new(StringComparer.Ordinal)
-    {
-        ["$.messages[n].name"] = agent => JsonSerializer.Serialize(agent)
-    };
+    // Where the requests of the plain side and of Typeshift may differ, by path with an array's index read as [n], and
+    // how: the agent's name as the author of each answer of the agent that a later request of the run carries; a
+    // sub-agent's answer that the plain function returns as a string, which Microsoft.Extensions.AI sends as JSON text
+    // in quotes while Typeshift sends the text; the `$schema` key that Microsoft.Extensions.AI writes in a response
+    // schema and Typeshift leaves out
+    private static readonly Dictionary<string, Func<JsonDifference, string, bool>> AllowedDifferences =
+        new(StringComparer.Ordinal)
+        {
+            ["$.messages[n].name"] = (difference, agent) =>
+                difference.A == "absent" && difference.B == JsonSerializer.Serialize(agent),
+            ["$.messages[n].content"] = (difference, _) =>
+                difference.B != "absent" && JsonSerializer.Deserialize<string>(difference.A) == difference.B,
+            ["$.response_format.json_schema.schema.$schema"] = (difference, _) =>
+                difference.A.StartsWith('"') && difference.B == "absent"
+        };
 
     private (string Name, Func<Task> Check)[] MeasureChecks() =>
     [
@@ -330,9 +340,8 @@ internal sealed partial class SelfCheck
         new("plain", 4, 40, throughput, 20, 200, 210, 0.1, 8, 0, 0, 0, 0, 0, 0, null, 4, Unstable: false, Note: null);
 
     // Every request of A and of B, for each shape a scenario compares with a plain side: a run, a stream, a stored
-    // history against the same history the app keeps, and tool runs of one and four rounds. The bodies, read as JSON,
-    // may differ only where Typeshift adds a value the plain request lacks, at a path of WhatTypeshiftAdds, and every
-    // difference found is printed
+    // history against the same history the app keeps, tool runs of one and four rounds, a sub-agent and a typed answer.
+    // The bodies, read as JSON, may differ only at a path of AllowedDifferences, and every difference found is printed
     private async Task Given_Plain_And_Typeshift_The_Requests_Differ_Only_By_What_Typeshift_Adds()
     {
         var none = CancellationToken.None;
@@ -389,6 +398,50 @@ internal sealed partial class SelfCheck
                 () => toolHost.RunAsync(ScenarioContext.Prompt)));
         }
 
+        var asking = new LoopbackProvider(time)
+        {
+            DefaultToolArguments = """{"input":"Where is order A-1001?"}""",
+            CaptureBodies = true
+        };
+
+        await using (var callers = await ScenarioRig.CreateAsync(asking))
+        {
+            await using var caller = callers.Host<CallerAgent>();
+            var callerPlain = callers.Plain(
+                "Ask the order agent about the customer's order, then answer in one short sentence.",
+                [PlainSubAgent.Order(callers.Plain(PlainAgent.Instruction))]);
+
+            found.AddRange(await DifferencesAsync(
+                "M7",
+                caller.Agent.Name,
+                asking,
+                () => callerPlain.AskAsync(ScenarioContext.Prompt, none),
+                () => caller.RunAsync(ScenarioContext.Prompt)));
+        }
+
+        var structured = new LoopbackProvider(time) { CaptureBodies = true };
+        await using (var typed = await ScenarioRig.CreateAsync(structured))
+        {
+            await using var typedHost = typed.Host<PlainAgent>();
+            var typedPlain = typed.Plain(PlainAgent.Instruction);
+            var summary = LoopbackReply.Answer("""{"orderId":"A-1001","status":"shipped"}""");
+
+            found.AddRange(await DifferencesAsync(
+                "M12",
+                typedHost.Agent.Name,
+                structured,
+                () =>
+                {
+                    structured.Enqueue(summary);
+                    return typedPlain.AskAsync<OrderSummary>(ScenarioContext.Prompt, none);
+                },
+                () =>
+                {
+                    structured.Enqueue(summary);
+                    return typedHost.RunAsync<OrderSummary>(ScenarioContext.Prompt);
+                }));
+        }
+
         foreach (var (shape, _, difference) in found)
             Console.WriteLine($"      {shape}: {difference.Path}: plain {difference.A}, Typeshift {difference.B}");
 
@@ -400,9 +453,8 @@ internal sealed partial class SelfCheck
     }
 
     private static bool Added(JsonDifference difference, string agent) =>
-        difference.A == "absent"
-        && WhatTypeshiftAdds.TryGetValue(Regex.Replace(difference.Path, "\\[[0-9]+\\]", "[n]"), out var added)
-        && difference.B == added(agent);
+        AllowedDifferences.TryGetValue(Regex.Replace(difference.Path, "\\[[0-9]+\\]", "[n]"), out var allowed)
+        && allowed(difference, agent);
 
     private async Task<IReadOnlyList<(string Shape, string Agent, JsonDifference Difference)>> DifferencesAsync(
         string shape,
@@ -487,6 +539,13 @@ internal sealed partial class SelfCheck
                 CancellationToken.None);
             await host.WithConversationId(summarized).RunAsync(ScenarioContext.Prompt);
             Expect(rig.Loopback.Requests == 3, $"compaction by summary made {rig.Loopback.Requests - 1} model calls");
+
+            var reducing = rig.Plain(PlainAgent.Instruction, reducer: PlainReducer.Summarizing);
+            await reducing.ConverseAsync(
+                [.. Seeds.Messages(CompactionScenario.SummarizedEntries)],
+                ScenarioContext.Prompt,
+                CancellationToken.None);
+            Expect(rig.Loopback.Requests == 5, $"plain compaction made {rig.Loopback.Requests - 3} model calls");
         }
 
         var asking = new LoopbackProvider(time) { DefaultToolArguments = """{"input":"A-1001"}""" };
@@ -495,6 +554,18 @@ internal sealed partial class SelfCheck
             await using var caller = rig.Host<CallerAgent>();
             await caller.RunAsync(ScenarioContext.Prompt);
             Expect(rig.Loopback.Requests == 3, $"a sub-agent run made {rig.Loopback.Requests} model calls");
+
+            await rig.Plain("Ask the order agent.", [PlainSubAgent.Order(rig.Plain(PlainAgent.Instruction))])
+                .AskAsync(ScenarioContext.Prompt, CancellationToken.None);
+            Expect(rig.Loopback.Requests == 6, $"a plain sub-agent run made {rig.Loopback.Requests - 3} model calls");
+        }
+
+        await using (var rig = await context.RigAsync())
+        {
+            rig.Loopback.Enqueue(LoopbackReply.Answer("""{"orderId":"A-1001","status":"shipped"}"""));
+            await rig.Plain(PlainAgent.Instruction)
+                .AskAsync<OrderSummary>(ScenarioContext.Prompt, CancellationToken.None);
+            Expect(rig.Loopback.Requests == 1, $"a plain structured run made {rig.Loopback.Requests} model calls");
         }
 
         await using (var rig = await context.RigAsync())
@@ -525,9 +596,9 @@ internal sealed partial class SelfCheck
         foreach (var (id, run) in ScenarioList.All) await run(context, CancellationToken.None);
 
         var ids = report.Rows.Select(row => row.Id).ToHashSet();
-        string[] expected = ["M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M10", "M11"];
+        string[] expected = ["M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M10", "M11", "M12"];
 
-        Expect(expected.All(ids.Contains), $"the report holds rows {string.Join(", ", ids)} of M0 to M11");
+        Expect(expected.All(ids.Contains), $"the report holds rows {string.Join(", ", ids)} of M0 to M12");
         Expect(report.Concurrency.Count > 0, "no row for the concurrency scenario");
         Expect(report.Concurrency.All(row => row.CpuUtilisation > 0), "a concurrency row without CPU utilisation");
         Expect(
@@ -535,12 +606,17 @@ internal sealed partial class SelfCheck
                 && pair[0].Concurrency == pair[1].Concurrency),
             "a level does not hold plain and Typeshift side by side");
         Expect(report.Rows.All(row => row.Pairs == 3), "a scenario took other than three runs of a variant");
-        var plain = report.Rows.Where(row => row.Variants is "plain / Typeshift" or "FICC / toolset").ToList();
-        Expect(plain.Count == 9, $"{plain.Count} rows compare a plain side, not the nine of M1, M3, M4 and M5");
+        var pairs = report.Rows.Where(row => row.B is not null).ToList();
+        Expect(pairs.Count == 14, $"{pairs.Count} rows compare a plain side, not the 14 of M1 to M7, M11 and M12");
         Expect(
-            plain.All(row => row.Parity is { Holds: true }),
+            pairs.All(row => row.Parity is { Holds: true }),
             "a plain pair without parity: "
-            + string.Join("; ", plain.Select(row => $"{row.Id} {row.Name} {row.Note}")));
+            + string.Join("; ", pairs.Select(row => $"{row.Id} {row.Name} {row.Note}")));
+        var single = report.Rows.Where(row => row.B is null && row.Id != "M0").ToList();
+        Expect(
+            single.All(row => row.Variants.StartsWith("Typeshift only", StringComparison.Ordinal)),
+            "a row without a plain side that does not say so: "
+            + string.Join("; ", single.Select(row => $"{row.Id} {row.Variants}")));
     }
 
     // The loopback numbers the id of each tool call it makes, which differs between two runs of the same request

@@ -99,7 +99,7 @@ static int Usage()
           check
               The tool's own guards, budget, ledger and loopback provider, offline
           measure [--quick | <id>]
-              M0 to M11 against the loopback provider: the table on the console and the JSON under
+              M0 to M12 against the loopback provider: the table on the console and the JSON under
               artifacts/performance. --quick takes fewer runs and fails only on an error; an id such as M1 runs that
               scenario alone and writes no file (M2 is part of M1); an unknown id exits 2
           smoke --offline

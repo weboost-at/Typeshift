@@ -6,7 +6,8 @@ using Typeshift.Tools.Performance.Measuring;
 namespace Typeshift.Tools.Performance.Scenarios;
 
 // M10: the time each policy path adds beyond the wait it is configured with, so a timeout that fires late under load
-// shows; M11: how long a cancelled stream takes to throw, and that the conversation takes the next run at once
+// shows, with no plain counterpart; M11: how long a cancelled stream takes to throw, plain against Typeshift, and that
+// the next run follows at once
 internal static class PolicyScenarios
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromMilliseconds(50);
@@ -34,42 +35,74 @@ internal static class PolicyScenarios
     {
         await using var rig = await context.RigAsync();
         await using var host = rig.Host<PlainAgent>();
+        var plain = rig.Plain(PlainAgent.Instruction);
 
-        var run = new Variant("Typeshift", async token =>
-        {
-            var conversation = host.WithConversationId(Guid.CreateVersion7());
-            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
-            long cancelled = 0;
+        var a = Cancelling(
+            context,
+            rig,
+            cancel => plain.StreamAsync(ScenarioContext.Prompt, cancel),
+            token => plain.AskAsync(ScenarioContext.Prompt, token),
+            "plain");
 
-            try
+        var conversation = host.WithConversationId(Guid.CreateVersion7());
+        var b = Cancelling(
+            context,
+            rig,
+            cancel => conversation.RunStreamingAsync(ScenarioContext.Prompt, cancel),
+            token => conversation.RunAsync(ScenarioContext.Prompt, cancellationToken: token),
+            "Typeshift",
+            () =>
             {
-                await foreach (var update in conversation.RunStreamingAsync(ScenarioContext.Prompt, cancel.Token))
-                {
-                    if (cancelled != 0 || update.Text.Length == 0) continue;
+                conversation = host.WithConversationId(Guid.CreateVersion7());
+                return Task.CompletedTask;
+            });
 
-                    cancelled = context.Time.GetTimestamp();
-                    await cancel.CancelAsync();
-                }
-            }
-            catch (OperationCanceledException) when (cancelled != 0)
-            {
-                var thrown = context.Time.GetElapsedTime(cancelled);
-
-                // The claim is released: the next run on the conversation starts and answers at once
-                await conversation.RunAsync(ScenarioContext.Prompt, cancellationToken: token);
-                return new RunOutcome(First: thrown);
-            }
-
-            throw new InvalidOperationException("The cancelled stream did not throw.");
-        });
-
-        context.Report.Single(
+        context.Report.Pair(
             "M11",
             "Cancellation",
-            "cancel after the first update",
-            await context.Sampler.SingleAsync(run, ct),
-            note: "First is the time from Cancel() to the exception");
+            "plain / Typeshift",
+            await context.Sampler.PairAsync(a, b, ct),
+            note: "First is the time from Cancel() to the exception; the next run follows at once");
     }
+
+    // Cancels the stream at its first update and times the exception; the next run then starts and answers at once,
+    // which for a conversation shows that the cancelled run released its claim
+    private static Variant Cancelling(
+        ScenarioContext context,
+        Rig rig,
+        Func<CancellationToken, IAsyncEnumerable<ChatResponseUpdate>> stream,
+        Func<CancellationToken, Task<ChatResponse>> next,
+        string name,
+        Func<Task>? prepare = null) =>
+        new(
+            name,
+            async token =>
+            {
+                using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
+                long cancelled = 0;
+
+                try
+                {
+                    await foreach (var update in stream(cancel.Token))
+                    {
+                        if (cancelled != 0 || update.Text.Length == 0) continue;
+
+                        cancelled = context.Time.GetTimestamp();
+                        await cancel.CancelAsync();
+                    }
+                }
+                catch (OperationCanceledException) when (cancelled != 0)
+                {
+                    var thrown = context.Time.GetElapsedTime(cancelled);
+                    var answer = await next(token);
+
+                    return new RunOutcome(First: thrown, Answer: answer.Text);
+                }
+
+                throw new InvalidOperationException("The cancelled stream did not throw.");
+            },
+            prepare,
+            rig.Traffic);
 
     private static async Task PathAsync(
         ScenarioContext context,
@@ -88,7 +121,7 @@ internal static class PolicyScenarios
         context.Report.Single(
             "M10",
             name,
-            "Typeshift",
+            "Typeshift only: no plain counterpart",
             result with { Samples = added },
             note: configured == TimeSpan.Zero
                 ? "time of the path"

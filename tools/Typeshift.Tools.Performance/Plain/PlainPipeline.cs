@@ -14,12 +14,16 @@ internal sealed class PlainPipeline
         IChatClient client,
         string instructions,
         string? model = null,
-        IEnumerable<AITool>? tools = null)
+        IEnumerable<AITool>? tools = null,
+        Func<IChatClient, IChatReducer>? reducer = null)
     {
-        _client = new ChatClientBuilder(client)
-            .UseFunctionInvocation()
-            .UseOpenTelemetry(sourceName: SpanSource)
-            .Build();
+        var observed = new ChatClientBuilder(client).UseOpenTelemetry(sourceName: SpanSource).Build();
+        var builder = new ChatClientBuilder(client).UseFunctionInvocation();
+
+        // The reducer runs before each model call, and summarizes through the client that records its spans too
+        if (reducer is not null) builder.UseChatReducer(reducer(observed));
+
+        _client = builder.UseOpenTelemetry(sourceName: SpanSource).Build();
 
         Options = new ChatOptions
         {
