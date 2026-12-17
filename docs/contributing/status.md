@@ -280,8 +280,70 @@ comparable with these.
 
 ### Against a real provider
 
-No run against a real provider is recorded yet. Its table goes here with the date, version, API shape and model id,
-and no endpoint.
+Against a real provider the tool runs the smoke, which checks each call path once, and `measure live`, which reads
+the tokens Typeshift adds to a request and times runs in pairs beside the same pairs on the loopback. A model call
+here takes about a second and varies by as much from one call to the next, so the difference of B and A is the
+provider's noise, and the self time is what Typeshift adds.
+
+- **Version:** 0.1.0-alpha.8.95 for the smoke and 0.1.0-alpha.8.100 for `measure live`, whose tool is at commit
+  `3c68bd9b`.
+- **Date:** 2026-12-17.
+- **Target:** the OpenAI-compatible Chat Completions shape, model `qwen/qwen4-35b-a3b`, with `z-ai/glm-5.3-flash` as
+  the second model. The model reasons before it answers and reports those tokens as output.
+- **Commands:** `smoke --spend` and `measure live --spend`, each after its `dry-run`. Prices were not given, so the
+  ledger holds tokens without a cost: three invocations, 214 requests, 47,946 input and 17,108 output tokens.
+
+The smoke passed 9 of its 19 checks. Every other row comes from the model or the provider, none from Typeshift:
+
+| Check | Verdict | Why |
+|---|---|---|
+| `structured-output`, `tool-call`, `approval`, `compaction`, `sub-agent`, `handoff`, `connector`, `resolved-default-provider`, `timeout-fallback` | pass | |
+| `probe`, `run`, `raw-path` | inconclusive | The model spent the check's 16 or 64 output tokens on reasoning and wrote no text. |
+| `question` | inconclusive | The model never called `ask_user`, also with the blunter prompt. |
+| `resume` | inconclusive | The second answer did not repeat the number; the entries counted two runs. |
+| `cancellation` | inconclusive | The stream ended before its first text, so nothing was left to cancel. |
+| `stream` | fail, now inconclusive | One text update after the reasoning: too short to show streaming. The tool read it as a failure. |
+| `timeout`, `burst` | fail, now inconclusive | The timeout and the four runs at once behaved; the retried and the burst runs answered with reasoning and no text. |
+| `fallback-unknown-model` | fail, now blocked | The provider answers an unknown model with 401, which the policy reads as `Auth` and rightly does not fall back on. |
+
+The rows marked "now" are those the tool classified wrongly in that run; it was fixed after it, and the run was not
+repeated. A model that does not reason, or larger output caps for the one-word checks, would turn most inconclusive
+rows into a verdict.
+
+The tokens of a run's first request, against the same instructions and question sent by hand:
+
+| First request of a run | Input tokens | Added |
+|---|---|---|
+| The request written by hand | 46 | 0 |
+| An agent with the same instructions | 46 | 0 |
+| The same with a toolset of three tools | 759 | 713 |
+| The same with `UseQuestions()`, on a conversation | 591 | 545 |
+| The same with a sub-agent | 512 | 466 |
+| The same with structured output | 46 | 0 |
+
+The provider counts the JSON schema of structured output as no input tokens. A seeded conversation of 16 entries
+took 858 input tokens without compaction; over the compacting agent's maximum of 400 it took a summary call of 614
+input and 384 output tokens, and the answer then took 504 input tokens.
+
+Ten pairs after one warm-up pair, or five for the tool round trip, in milliseconds except the self time:
+
+| Row | A median | B median | B - A median [95% CI] | Self A / B µs | First A / B |
+|---|---|---|---|---|---|
+| L2 A run, live | 982.7 | 899.5 | -232.1 [-428.4, 300.3] | 143.7 / 733.3 | |
+| L2 A run, loopback | 0.34 | 0.57 | 0.22 [0.06, 0.28] | 32.9 / 192.4 | |
+| L3 Streaming, live | 1,096.8 | 1,339.2 | 246.0 [-417.9, 1,476.7] | 99.2 / 677.4 | 776.9 / 1,016.9 |
+| L3 Streaming, loopback | 67.8 | 67.9 | -0.25 [-1.5, 1.9] | 100.5 / 420.5 | 0.77 / 1.03 |
+| L4 Tool round trip, live | 1,879.1 | 1,260.0 | -225.5 [-2,099.7, 1,052.3] | 252.6 / 1,077.4 | |
+| L4 Tool round trip, loopback | 0.75 | 0.94 | 0.19 [0.01, 0.25] | 73.3 / 285.1 | |
+
+- **B - A live** swings by hundreds of milliseconds either way, and each interval holds zero: the provider's
+  variation hides whatever Typeshift adds. An earlier run of the same command gave +19, -204 and +68 ms.
+- **The self time** is the overhead to read: about 0.6 ms more for a run through Typeshift and 0.8 ms more for a tool
+  round trip, with the provider's responses to parse. The loopback's rows of the same run give 0.16 and 0.21 ms, and
+  the [offline table](#offline), warmed far longer, about a tenth of a millisecond; one warm-up pair leaves first
+  calls in these samples.
+- **The first update** of a stream arrives with the provider's first token, which here comes after the model's
+  reasoning.
 
 ## Related
 
