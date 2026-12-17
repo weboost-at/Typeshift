@@ -7,7 +7,8 @@ namespace Typeshift.Tools.Performance.Plain;
 // rest in one model call once more than the target and the threshold are held
 internal static class PlainReducer
 {
-    private const int KeptMessages = 10;
+    // Chosen so that the request after the summary holds about the 2,000 tokens Typeshift compacts to (M6 prints both)
+    private const int KeptMessages = 104;
     private const int Threshold = 5;
 
     public static IChatReducer Summarizing(IChatClient summarizer) =>

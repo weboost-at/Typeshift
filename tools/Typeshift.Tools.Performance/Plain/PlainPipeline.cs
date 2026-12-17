@@ -20,7 +20,8 @@ internal sealed class PlainPipeline
         var observed = new ChatClientBuilder(client).UseOpenTelemetry(sourceName: SpanSource).Build();
         var builder = new ChatClientBuilder(client).UseFunctionInvocation();
 
-        // The reducer runs before each model call, and summarizes through the client that records its spans too
+        // The reducer runs before each model call of the loop, a tool round's included, and summarizes through the
+        // client that records its spans too
         if (reducer is not null) builder.UseChatReducer(reducer(observed));
 
         _client = builder.UseOpenTelemetry(sourceName: SpanSource).Build();
@@ -43,6 +44,18 @@ internal sealed class PlainPipeline
 
     public IAsyncEnumerable<ChatResponseUpdate> StreamAsync(string prompt, CancellationToken ct) =>
         _client.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, prompt)], Options, ct);
+
+    // The stream of a conversation the app keeps itself: the question is appended before the first update, so a
+    // cancelled turn stays in the messages
+    public IAsyncEnumerable<ChatResponseUpdate> ConverseStreamingAsync(
+        List<ChatMessage> messages,
+        string prompt,
+        CancellationToken ct)
+    {
+        messages.Add(new ChatMessage(ChatRole.User, prompt));
+
+        return _client.GetStreamingResponseAsync(messages, Options, ct);
+    }
 
     // A conversation the app keeps itself: the question and the answer are appended to its messages
     public async Task<ChatResponse> ConverseAsync(List<ChatMessage> messages, string prompt, CancellationToken ct)

@@ -35,7 +35,8 @@ internal static class StructuredScenario
             "M12",
             "Structured output",
             "GetResponseAsync<T> / RunAsync<T>",
-            await context.Sampler.PairAsync(a, b, ct));
+            await context.Sampler.PairAsync(a, b, ct),
+            note: "plain builds its schema and parses the answer by reflection on each call, as GetResponseAsync<T> does");
 
         Task Prepare()
         {

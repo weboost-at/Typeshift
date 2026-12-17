@@ -25,17 +25,33 @@ internal sealed partial class SelfCheck
     // of its answers that a later request of the run carries; a sub-agent's answer in a tool message, which the plain
     // function returns as a string that Microsoft.Extensions.AI sends as JSON text in quotes while Typeshift sends the
     // text; the `$schema` key that Microsoft.Extensions.AI writes in a response schema and Typeshift leaves out
-    private static readonly Dictionary<string, Func<JsonDifference, string, string?, bool>> AllowedDifferences =
+    private static readonly Dictionary<string, Func<JsonDifference, DifferenceSite, bool>> AllowedDifferences =
         new(StringComparer.Ordinal)
         {
-            ["$.messages[n].name"] = (difference, agent, role) =>
-                role == "assistant" && difference.A == "absent" && difference.B == JsonSerializer.Serialize(agent),
-            ["$.messages[n].content"] = (difference, _, role) =>
-                role == "tool" && difference.A.StartsWith('"') && difference.B != "absent"
-                && JsonSerializer.Deserialize<string>(difference.A) == difference.B,
-            ["$.response_format.json_schema.schema.$schema"] = (difference, _, _) =>
-                difference.A.StartsWith('"') && difference.B == "absent"
+            ["$.messages[n].name"] = (difference, site) =>
+                site.Role == "assistant" && difference.A == "absent"
+                && difference.B == JsonSerializer.Serialize(site.Agent),
+            ["$.messages[n].content"] = (difference, site) =>
+                site.Shape.StartsWith("M7,", StringComparison.Ordinal) && site.Role == "tool"
+                && QuotedAs(difference.A, difference.B),
+            ["$.response_format.json_schema.schema.$schema"] = (difference, _) =>
+                difference.A == SchemaDraft && difference.B == "absent"
         };
+
+    // The draft Microsoft.Extensions.AI writes as the `$schema` of a response schema, as raw JSON text
+    private const string SchemaDraft = "\"https://json-schema.org/draft/2020-12/schema\"";
+
+    private static bool QuotedAs(string quoted, string text)
+    {
+        try
+        {
+            return quoted.StartsWith('"') && text != "absent" && JsonSerializer.Deserialize<string>(quoted) == text;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 
     private (string Name, Func<Task> Check)[] MeasureChecks() =>
     [
@@ -65,6 +81,8 @@ internal sealed partial class SelfCheck
             Given_Repetitions_Of_A_Level_Each_Variant_Goes_First_In_Turn),
         (nameof(Given_Plain_And_Typeshift_The_Requests_Differ_Only_By_What_Typeshift_Adds),
             Given_Plain_And_Typeshift_The_Requests_Differ_Only_By_What_Typeshift_Adds),
+        (nameof(Given_A_Content_Difference_Outside_The_Tool_Messages_Of_M7_Or_Not_Quoted_Text_It_Is_Not_Allowed),
+            Given_A_Content_Difference_Outside_The_Tool_Messages_Of_M7_Or_Not_Quoted_Text_It_Is_Not_Allowed),
         (nameof(Given_Each_Scenario_Its_Runs_Make_The_Model_Calls_It_Names),
             Given_Each_Scenario_Its_Runs_Make_The_Model_Calls_It_Names),
         (nameof(Given_A_Provider_Document_The_Live_Connector_Builds_The_Client_Of_The_Target),
@@ -411,7 +429,7 @@ internal sealed partial class SelfCheck
         {
             await using var caller = callers.Host<CallerAgent>();
             var callerPlain = callers.Plain(
-                "Ask the order agent about the customer's order, then answer in one short sentence.",
+                CallerAgent.Instruction,
                 [PlainSubAgent.Order(callers.Plain(PlainAgent.Instruction))]);
 
             found.AddRange(await DifferencesAsync(
@@ -448,16 +466,18 @@ internal sealed partial class SelfCheck
         foreach (var (shape, _, _, difference) in found)
             Console.WriteLine($"      {shape}: {difference.Path}: plain {difference.A}, Typeshift {difference.B}");
 
-        var unexplained = found.Where(item => !Added(item.Difference, item.Agent, item.Role)).ToList();
+        var unexplained = found
+            .Where(item => !Added(item.Difference, new DifferenceSite(item.Shape, item.Agent, item.Role)))
+            .ToList();
         Expect(
             unexplained.Count == 0,
             "the requests differ where Typeshift adds nothing: "
             + string.Join("; ", unexplained.Select(item => $"{item.Shape} {item.Difference.Path}")));
     }
 
-    private static bool Added(JsonDifference difference, string agent, string? role) =>
+    private static bool Added(JsonDifference difference, DifferenceSite site) =>
         AllowedDifferences.TryGetValue(Regex.Replace(difference.Path, "\\[[0-9]+\\]", "[n]"), out var allowed)
-        && allowed(difference, agent, role);
+        && allowed(difference, site);
 
     // The role of the message a path of a request body points into, or null for a path outside the messages
     private static string? Role(JsonElement body, string path) =>
@@ -502,6 +522,28 @@ internal sealed partial class SelfCheck
         }
 
         return found;
+    }
+
+    // C1's content allowance holds for the tool messages of M7 and for text that was quoted; any other content, and
+    // content that is not JSON text, is a difference rather than a crash
+    private Task Given_A_Content_Difference_Outside_The_Tool_Messages_Of_M7_Or_Not_Quoted_Text_It_Is_Not_Allowed()
+    {
+        var quoted = new JsonDifference(
+            "$.messages[2].content",
+            "\"Order A-1 has shipped.\"",
+            "Order A-1 has shipped.");
+        var unquoted = quoted with { A = "Order A-1 has shipped." };
+        var broken = quoted with { A = "\"Order A-1 has shipped." };
+        var other = quoted with { B = "Order A-2 has shipped." };
+
+        Expect(Added(quoted, new("M7, request 3", "CallerAgent", "tool")), "quoted text in an M7 tool message");
+        Expect(!Added(quoted, new("M4 of 8, request 3", "ToolAgent", "tool")), "a tool message outside M7");
+        Expect(!Added(quoted, new("M7, request 3", "CallerAgent", "user")), "a message of the user in M7");
+        Expect(!Added(unquoted, new("M7, request 3", "CallerAgent", "tool")), "text that was not quoted");
+        Expect(!Added(broken, new("M7, request 3", "CallerAgent", "tool")), "a quote that never closes");
+        Expect(!Added(other, new("M7, request 3", "CallerAgent", "tool")), "other text inside the quotes");
+
+        return Task.CompletedTask;
     }
 
     private async Task Given_Each_Scenario_Its_Runs_Make_The_Model_Calls_It_Names()
@@ -573,7 +615,7 @@ internal sealed partial class SelfCheck
             await caller.RunAsync(ScenarioContext.Prompt);
             Expect(rig.Loopback.Requests == 3, $"a sub-agent run made {rig.Loopback.Requests} model calls");
 
-            await rig.Plain("Ask the order agent.", [PlainSubAgent.Order(rig.Plain(PlainAgent.Instruction))])
+            await rig.Plain(CallerAgent.Instruction, [PlainSubAgent.Order(rig.Plain(PlainAgent.Instruction))])
                 .AskAsync(ScenarioContext.Prompt, CancellationToken.None);
             Expect(rig.Loopback.Requests == 6, $"a plain sub-agent run made {rig.Loopback.Requests - 3} model calls");
         }

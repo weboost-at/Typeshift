@@ -20,9 +20,7 @@ internal static class AgentScenarios
         await using var host = rig.Host<CallerAgent>();
 
         var sub = rig.Plain(PlainAgent.Instruction);
-        var plain = rig.Plain(
-            "Ask the order agent about the customer's order, then answer in one short sentence.",
-            [PlainSubAgent.Order(sub)]);
+        var plain = rig.Plain(CallerAgent.Instruction, [PlainSubAgent.Order(sub)]);
 
         var a = Variant.Answering("plain", token => plain.AskAsync(ScenarioContext.Prompt, token), rig.Traffic);
         var b = Variant.Answering(

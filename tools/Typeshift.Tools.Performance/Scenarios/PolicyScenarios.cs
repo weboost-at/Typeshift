@@ -37,12 +37,19 @@ internal static class PolicyScenarios
         await using var host = rig.Host<PlainAgent>();
         var plain = rig.Plain(PlainAgent.Instruction);
 
+        // An app that keeps its history keeps the cancelled turn too, and asks the next question on it
+        List<ChatMessage> messages = [];
         var a = Cancelling(
             context,
             rig,
-            cancel => plain.StreamAsync(ScenarioContext.Prompt, cancel),
-            token => plain.AskAsync(ScenarioContext.Prompt, token),
-            "plain");
+            cancel => plain.ConverseStreamingAsync(messages, ScenarioContext.Prompt, cancel),
+            token => plain.ConverseAsync(messages, ScenarioContext.Prompt, token),
+            "plain",
+            () =>
+            {
+                messages = [];
+                return Task.CompletedTask;
+            });
 
         var conversation = host.WithConversationId(Guid.CreateVersion7());
         var b = Cancelling(
@@ -62,7 +69,8 @@ internal static class PolicyScenarios
             "Cancellation",
             "plain / Typeshift",
             await context.Sampler.PairAsync(a, b, ct),
-            note: "First is the time from Cancel() to the exception; the next run follows at once");
+            note: "First is the time from Cancel() to the exception; the next run follows at once, plain on a list "
+                + "of messages that holds the cancelled turn, Typeshift on its conversation");
     }
 
     // Cancels the stream at its first update and times the exception; the next run then starts and answers at once,

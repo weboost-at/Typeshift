@@ -53,3 +53,6 @@ internal static class JsonDifferences
 }
 
 internal sealed record JsonDifference(string Path, string A, string B);
+
+// Where a difference was found: the comparison it belongs to, the agent that ran, and the role of the message it is in
+internal sealed record DifferenceSite(string Shape, string Agent, string? Role);
