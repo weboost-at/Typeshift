@@ -125,8 +125,9 @@ tokens are the part you can change.
 - **Tools.** Each tool the agent offers sends its name, description and parameter schema with every request, so the
   tokens grow with the number of tools and the words you give them. An agent that offers only the tools it needs, with
   short descriptions, costs less on every call, and [designing your toolsets](./toolsets.md#design-your-toolsets)
-  shows how to pick them. An app that writes the same tools with Microsoft.Extensions.AI alone pays the same, since
-  the schema is what the provider needs; Typeshift sends the same names, descriptions and parameters.
+  shows how to pick them. An app that writes the same tools with Microsoft.Extensions.AI alone sends the same names,
+  descriptions and parameters, and the measured requests of a tool round trip differ only by the agent's name on the
+  answer of the assistant, as [Performance](./performance.md#on-a-loopback-provider) shows.
 - **Built-in tools.** `UseQuestions()` adds the tool `ask_user`, which
   [asks the user](./tool-approval.md#asking-the-user), and a [sub-agent or a handoff](./multi-agent.md) is a tool of
   its own as well. Each is one more schema in every request of the agents that offer it, and an app that wrote the

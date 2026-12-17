@@ -195,27 +195,25 @@ ledger's balance. The generator's own table is under [Known gaps](#known-gaps).
 
 ### Against a real provider
 
-- **Version:** 0.1.0-alpha.8.113 for the smoke.
+- **Version:** 0.1.0-alpha.8.181 for the smoke.
 - **Date:** 2026-12-17.
 - **Target:** the OpenAI-compatible Chat Completions shape, model `qwen/qwen4-35b-a3b`, with `z-ai/glm-5.3-flash` as
   the second model.
 - **Command:** `smoke --spend`, after its `dry-run`.
 
-The smoke passed 18 of its 19 checks, with 256 output tokens for each check that asks for a word or a sentence. It
-sent 34 requests, with 5,643 input and 4,273 output tokens.
+The smoke passed 17 of its 19 checks. It sent 34 requests, with 5,664 input and 3,707 output tokens, for 0.0019 EUR.
 
 | Check | Verdict | Why |
 |---|---|---|
-| `probe`, `run`, `stream`, `structured-output`, `raw-path`, `tool-call`, `approval`, `question`, `resume`, `compaction`, `sub-agent`, `handoff`, `connector`, `resolved-default-provider`, `timeout-fallback`, `timeout`, `cancellation`, `burst` | pass | |
+| `probe`, `run`, `stream`, `structured-output`, `raw-path`, `tool-call`, `approval`, `question`, `resume`, `compaction`, `sub-agent`, `handoff`, `connector`, `resolved-default-provider`, `timeout-fallback`, `timeout`, `burst` | pass | |
+| `cancellation` | fail | The run after the cancelled stream answered with no text. Its other findings held: the stream was cancelled, charged its worst case and gave its slot back. The model answers some runs with no text, as the parity of the live rows on [Performance](../guide/performance.md#against-a-real-provider) shows, and the smoke of 0.1.0-alpha.8.113 passed the check. |
 | `fallback-unknown-model` | blocked | The provider answers an unknown model with 401, which the policy reads as `Auth` and rightly does not fall back on. |
 
-An earlier run, with 16 or 64 output tokens for those checks, passed 9: the model spent them on reasoning and wrote
-no text.
-
-The ledger, `tools/Typeshift.Tools.Performance/ledger.json`, holds four invocations, 248 requests, 53,589 input and
-21,381 output tokens. Prices were not set for them, so it holds tokens without a cost. The live rows of
-[Performance](../guide/performance.md#against-a-real-provider) are from an earlier version of the tool and are taken
-again, with prices, within the ledger's caps.
+The ledger, `tools/Typeshift.Tools.Performance/ledger.json`, holds 11 invocations, 7,817 requests, 32,707,463 input
+tokens (27,491,584 of them cached) and 975,214 output tokens. Phase 7 spent 1.4563 EUR at the dated prices of
+[Performance](../guide/performance.md#against-a-real-provider): 0.0019 EUR for the smoke and 1.4544 EUR for six
+`measure live` invocations, three per model, none above 0.32 EUR. The four earlier entries carry no prices, and the
+tool charges them at the dearer model's, so it reads the whole ledger as 1.4730 EUR of its 21.00 EUR cap.
 
 ## Related
 

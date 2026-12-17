@@ -5,11 +5,12 @@ description: What a run through Typeshift costs beside the model, measured again
 
 # Performance
 
-A run through Typeshift takes about 130 µs longer than the same call written with Microsoft.Extensions.AI alone, on a
-loopback provider, and it sends the model the same tools, messages and options but for three small details. A model
-call takes hundreds of milliseconds, so a provider's variation hides that difference. Read this page to see what the
-numbers compare, to measure on your own machine and to judge how far they carry: every table names the machine, the
-version and the date it was taken on.
+A run without tools through Typeshift takes about 130 µs longer than the same call written with
+Microsoft.Extensions.AI alone, on a loopback provider, and more with a stored history or compaction
+([M5 and M6](#on-a-loopback-provider)). Against real providers it sends the same input tokens as the plain call but
+for a few in a sub-agent's request, and a model call varies by hundreds of milliseconds, which hides the time
+Typeshift adds. Every table names the machine, the version and the date it was taken on, so you can judge how far its
+numbers carry, and the last sections show how to measure on your own machine.
 
 ## What is compared
 
@@ -44,7 +45,7 @@ A model call varies as much as what Typeshift adds, so the tool measures against
 tool that answers like an OpenAI-compatible Chat Completions provider, after a fixed delay where a row says so. No
 number in this section includes a network or a model.
 
-- **Version:** 0.1.0-alpha.8.172, with the tool at commit `7004b6c2`.
+- **Version:** 0.1.0-alpha.8.172+52df114d, as the run printed it.
 - **Date:** 2026-12-17.
 - **Machine:** 4 cores, Ubuntu 24.04.5 LTS, .NET 11.0.0, a shared cloud VM with nothing else running.
 - **Command:** `dotnet run --project tools/Typeshift.Tools.Performance -c Release -- measure`, which took about three
@@ -75,15 +76,20 @@ between them drifts much less. Times are microseconds of wall time.
 
 Rows that need a word:
 
+- **M0:** the time of one HTTP POST of 1 KB to the loopback, with no pipeline on top. It is the floor under every
+  other row, not a plain run, and it is flagged `unstable`.
 - **M1 and M2:** a run adds about 128 µs to the plain call. M2 is the same run with the app keeping its messages in a
-  list and Typeshift keeping its conversation, and adds about 108 µs. The self time is about 133 µs against 48 µs.
+  list and Typeshift keeping its conversation, and adds about 108 µs, a row flagged `unstable`. The self time is about
+  133 µs against 48 µs.
 - **M3:** the whole stream takes as long as the loopback's pacing, and its interval for B - A holds 0. The first
   update arrives at 530.5 µs for plain and 708.8 µs for Typeshift.
-- **M4:** the first tool round adds about 146 µs, and each further round about 31 µs. Typeshift's requests are a
-  few bytes longer, the agent's name on each answer of the assistant, which is the first difference above.
+- **M4:** the first tool round adds about 146 µs, and each further round 25 to 34 µs, from rows flagged `unstable`.
+  Typeshift's requests are a few bytes longer, 2,597 against 2,577 for one round: the 20 bytes are the agent's name
+  on the answer of the assistant, the first difference above. The tools themselves cost the same bytes on both sides.
 - **M5:** B - A grows with the stored history, from about 97 µs for an empty conversation to about 7.5 ms for 1,600
-  entries, a slope of about 6 µs for each entry. Plain sends the same history from memory, so the difference includes
-  loading and mapping the stored entries, and the request bytes are equal.
+  entries, a slope of about 4.6 µs for each entry; Typeshift's own median grows by about 6 µs for each. Three of the
+  four lengths are flagged `unstable`. Plain sends the same history from memory, so the difference includes loading
+  and mapping the stored entries, and the request bytes are equal.
 - **M6:** both sides summarize the history in one model call, with different algorithms and the same job: plain with
   Microsoft.Extensions.AI's `SummarizingChatReducer`, Typeshift with its compacting agent. B - A is the summary call's
   client-side cost, and the final requests are about the same size, 11,740 bytes (about 2,935 tokens) for plain and
@@ -91,11 +97,11 @@ Rows that need a word:
   and clones the history on each run, which counts as harness cost on the plain side.
 - **M7:** the sub-agent costs about 202 µs more as a tool of an agent than as a function that runs a second plain
   pipeline.
-- **M11:** after the cancel, plain keeps a message list that holds the cancelled turn and sends the next ask on it, as
-  an app that keeps history would, and Typeshift continues its conversation. The time from `Cancel()` to the
-  exception is 74.6 µs for plain and 575.1 µs for Typeshift.
+- **M11:** after the cancel, plain keeps a message list that holds the cancelled user turn and sends the next ask on
+  it, as an app that keeps history would, and Typeshift continues its conversation. The time from `Cancel()` to the
+  exception is 74.6 µs for plain and 575.1 µs for Typeshift, in a row flagged `unstable`.
 - **M12:** plain builds the schema and parses the answer by reflection on each call, as `GetResponseAsync<T>` does,
-  and the row measures that path. Typeshift's typed run is faster here, by about 30 µs.
+  and the row measures that path. Typeshift's typed run is no slower here, in a row flagged `unstable`.
 
 Under concurrency the loopback holds each answer for 200 ms, and each of c workers makes its runs one after the other,
 so c runs are in flight. Each level is warmed per variant and taken three times, and a row is the median of the three.
@@ -122,62 +128,90 @@ comparable with these.
 
 ## Against a real provider
 
-A real provider shows what the loopback cannot: the tokens Typeshift adds to a request, and that its self time holds
-when responses come from a network. A model call takes about a second and varies by as much from one call to the
-next, so B - A is the provider's noise and the self time is the part to read.
+A real provider shows what the loopback cannot: the tokens and the EUR of each row, and whether Typeshift's self time
+holds when responses come from a network. A model call takes one to several seconds and varies by as much from one
+call to the next, so B - A is mostly the provider's noise, and the tokens and the self time are the parts to read.
 
-::: warning These numbers come from an earlier version of the tool
-They were taken when side A was a raw pipeline shaped like Typeshift's, built to send the same request, and not the
-plain pipeline an app writes. The tokens and times of a pair are therefore closer than a comparison with plain
-Microsoft.Extensions.AI would show, and the prices were not set, so the tables hold tokens and no EUR.
-:::
-
-- **Version:** 0.1.0-alpha.8.113 for the smoke and 0.1.0-alpha.8.100 for `measure live`.
+- **Version:** 0.1.0-alpha.8.181+16ff6cde, as the runs printed it.
 - **Date:** 2026-12-17.
-- **Target:** the OpenAI-compatible Chat Completions shape, model `qwen/qwen4-35b-a3b`, with `z-ai/glm-5.3-flash` as
-  the second model. The model reasons before it answers and reports those tokens as output.
-- **Commands:** `smoke --spend` and `measure live --spend`, each after its `dry-run`.
+- **Target:** the OpenAI-compatible Chat Completions shape, models `qwen/qwen4-35b-a3b` and `z-ai/glm-5.3-flash`. Both
+  report a context of 1,048,576 tokens, so the longest stored history keeps its 1,600 entries. Both reason before
+  they answer and report those tokens as output.
+- **Prices on that date,** in EUR per million tokens of input, cached input and output: 0.066, 0.012 and 0.396 for
+  `qwen/qwen4-35b-a3b`, and 0.12, 0.03 and 0.48 for `z-ai/glm-5.3-flash`.
+- **Commands:** `measure live --spend` and `measure live --spend --model 2`, each after its `dry-run`,
+  run three times for each model on the same day. The tables show the first.
 
 The tokens of a run's first request, against the same instructions and question sent by hand:
 
-| First request of a run | Input tokens | Added |
+| First request of a run | `qwen/qwen4-35b-a3b` plain / Typeshift | `z-ai/glm-5.3-flash` plain / Typeshift |
 |---|---|---|
-| The request written by hand | 46 | 0 |
-| An agent with the same instructions | 46 | 0 |
-| The same with a toolset of three tools | 759 | 713 |
-| The same with `UseQuestions()`, on a conversation | 591 | 545 |
-| The same with a sub-agent | 512 | 466 |
-| The same with structured output | 46 | 0 |
+| No tools | 46 / 46 | 30 / 30 |
+| A toolset of three tools | 759 / 759 | 659 / 659 |
+| A sub-agent | 518 / 527 | 457 / 469 |
+| Structured output | 46 / 46 | 30 / 30 |
+| `UseQuestions()`, Typeshift only | - / 591 | - / 574 |
 
-The tools are what the model needs, so an app that writes them by hand pays the same tokens. The provider counts the
-JSON schema of structured output as no input tokens. A seeded conversation of 16 entries took 858 input tokens without
-compaction; over the compacting agent's maximum of 400 it took a summary call of 614 input and 384 output tokens, and
-the answer then took 504 input tokens.
+Typeshift sends the same input tokens as the plain call, its three tools included. The sub-agent's first request is 9
+or 12 tokens longer, and the provider counts the JSON schema of structured output as no input tokens.
 
-Ten pairs after one warm-up pair, or five for the tool round trip, in milliseconds except the self time:
+Each row below is the median per run. Times are milliseconds, the self time microseconds, and EUR are per 1,000 runs
+at the prices above.
 
-| Row | A median | B median | B - A median [95% CI] | Self A / B µs | First A / B |
-|---|---|---|---|---|---|
-| L2 A run, live | 982.7 | 899.5 | -232.1 [-428.4, 300.3] | 143.7 / 733.3 | |
-| L2 A run, loopback | 0.34 | 0.57 | 0.22 [0.06, 0.28] | 32.9 / 192.4 | |
-| L3 Streaming, live | 1,096.8 | 1,339.2 | 246.0 [-417.9, 1,476.7] | 99.2 / 677.4 | 776.9 / 1,016.9 |
-| L3 Streaming, loopback | 67.8 | 67.9 | -0.25 [-1.5, 1.9] | 100.5 / 420.5 | 0.77 / 1.03 |
-| L4 Tool round trip, live | 1,879.1 | 1,260.0 | -225.5 [-2,099.7, 1,052.3] | 252.6 / 1,077.4 | |
-| L4 Tool round trip, loopback | 0.75 | 0.94 | 0.19 [0.01, 0.25] | 73.3 / 285.1 | |
+On `qwen/qwen4-35b-a3b`:
 
-- **B - A live** swings by hundreds of milliseconds either way, and each interval holds zero: the provider's
-  variation hides whatever Typeshift adds. An earlier run of the same command gave +19, -204 and +68 ms.
-- **The self time** is the overhead to read: about 0.6 ms more for a run through Typeshift and 0.8 ms more for a tool
-  round trip, with the provider's responses to parse. The loopback's rows of the same run give 0.16 and 0.21 ms, and
-  the table above, warmed far longer, about a tenth of a millisecond; one warm-up pair leaves first calls in these
-  samples.
-- **The first update** of a stream arrives with the provider's first token, which here comes after the model's
-  reasoning.
+| Row | Pairs | Median plain / Typeshift | B - A median [95% CI] | Self plain / Typeshift µs | Input | Cached | Output | EUR per 1,000 runs | Typeshift's input, EUR per 1,000 runs | Parity |
+|---|---|---|---|---|---|---|---|---|---|---|
+| M1 A run | 60 | 1,162 / 1,231 | 95 [-210, 195] | 72.8 / 373.7 | 52 / 52 | 0 / 0 | 120 / 117 | 0.0510 / 0.0498 | 0.0000 | 60 of 60 |
+| M3 Streaming | 60 | 980 / 1,024 | 48 [-80, 155] | 86.2 / 446.5 | 52 / 52 | 0 / 0 | 113 / 126 | 0.0482 / 0.0533 | 0.0000 | 60 of 60 |
+| M4 Tool round trip, 1 round | 40 | 1,277 / 1,219 | -10 [-117, 91] | 169.1 / 570.3 | 781 / 781 | 0 / 0 | 79 / 83 | 0.0828 / 0.0844 | 0.0000 | 39 of 40 |
+| M4 Tool round trip, 8 rounds | 20 | 5,192 / 4,981 | -749 [-1,827, 63] | 472.5 / 1,477 | 4,416 / 4,416 | 0 / 0 | 392 / 398 | 0.4467 / 0.4491 | 0.0000 | 14 of 20 diverged |
+| M5 Stored history of 100 entries | 20 | 2,225 / 2,323 | -83 [-338, 668] | 96.5 / 1,090 | 5,232 / 5,232 | 4,352 / 4,352 | 274 / 258 | 0.2188 / 0.2125 | 0.0000 | 19 of 20 |
+| M5 Stored history of 400 entries | 20 | 2,720 / 2,562 | -108 [-323, 352] | 127.1 / 2,069 | 21,432 / 21,432 | 19,584 / 19,584 | 273 / 298 | 0.4651 / 0.4750 | 0.0000 | 19 of 20 |
+| M5 Stored history of 1,600 entries | 20 | 2,850 / 2,958 | -275 [-740, 690] | 233.5 / 7,722 | 87,432 / 87,432 | 87,040 / 87,040 | 231 / 243 | 1.1618 / 1.1666 | 0.0000 | 18 of 20 |
+| M6 Compaction by summary | 15 | 5,184 / 6,344 | 636 [-458, 2,429] | 216.1 / 4,036 | 21,734 / 19,743 | 17,408 / 15,232 | 582 / 790 | 0.7249 / 0.7934 | -0.1314 | 15 of 15 |
+| M7 Sub-agent | 30 | 2,182 / 2,316 | 23 [-153, 195] | 267.4 / 938.9 | 592 / 588 | 0 / 0 | 228 / 204 | 0.1294 / 0.1196 | -0.0003 | 29 of 30 |
+| M12 Structured output | 40 | 1,004 / 1,094 | 107 [14, 214] | 448.2 / 441.2 | 52 / 52 | 0 / 0 | 112 / 123 | 0.0478 / 0.0521 | 0.0000 | 40 of 40 |
+
+On `z-ai/glm-5.3-flash`:
+
+| Row | Pairs | Median plain / Typeshift | B - A median [95% CI] | Self plain / Typeshift µs | Input | Cached | Output | EUR per 1,000 runs | Typeshift's input, EUR per 1,000 runs | Parity |
+|---|---|---|---|---|---|---|---|---|---|---|
+| M1 A run | 60 | 2,996 / 2,767 | -24 [-563, 440] | 79.2 / 365.7 | 35 / 35 | 0 / 0 | 208 / 203 | 0.1040 / 0.1016 | 0.0000 | 57 of 60 |
+| M3 Streaming | 60 | 3,335 / 3,000 | -487 [-879, -41] | 83.8 / 544.5 | 35 / 35 | 0 / 0 | 234 / 220 | 0.1165 / 0.1098 | 0.0000 | 59 of 60 |
+| M4 Tool round trip, 1 round | 40 | 1,661 / 1,645 | -32 [-201, 196] | 157.5 / 549.2 | 679 / 679 | 0 / 0 | 75 / 82 | 0.1175 / 0.1208 | 0.0000 | 40 of 40 |
+| M4 Tool round trip, 8 rounds | 20 | 5,837 / 5,736 | 135 [-453, 433] | 466.7 / 1,432 | 3,248 / 3,248 | 0 / 0 | 235 / 224 | 0.5026 / 0.4973 | 0.0000 | 20 of 20 |
+| M5 Stored history of 100 entries | 20 | 5,418 / 5,249 | 45 [-2,288, 1,334] | 103.6 / 1,177 | 4,235 / 4,235 | 0 / 0 | 423 / 366 | 0.7112 / 0.6839 | 0.0000 | 9 of 20 diverged |
+| M5 Stored history of 400 entries | 20 | 4,753 / 5,380 | -21 [-343, 688] | 119.7 / 2,046 | 17,135 / 17,135 | 13,056 / 13,056 | 425 / 456 | 1.0852 / 1.1000 | 0.0000 | 10 of 20 diverged |
+| M5 Stored history of 1,600 entries | 20 | 2,674 / 2,299 | -648 [-1,521, 1,396] | 236.7 / 7,453 | 69,891 / 69,891 | 69,632 / 69,632 | 182 / 153 | 2.2074 / 2.1935 | 0.0000 | 17 of 20 |
+| M6 Compaction by summary | 15 | 10,304 / 11,968 | 2,334 [-4,340, 6,473] | 204.5 / 3,950 | 17,281 / 17,231 | 13,056 / 13,056 | 672 / 819 | 1.2212 / 1.2858 | -0.0060 | 9 of 15 diverged |
+| M7 Sub-agent | 30 | 6,465 / 6,113 | -513 [-1,838, 1,632] | 246.9 / 779.4 | 515 / 518 | 0 / 0 | 373 / 366 | 0.2408 / 0.2378 | 0.0004 | 30 of 30 |
+
+- **B - A** swings by hundreds of milliseconds either way, and its interval holds zero in all but two rows of the two
+  models, one of each sign: the provider's variation hides whatever Typeshift adds.
+- **The self time** is the overhead to read: about 0.3 ms more for a run through Typeshift, about 0.4 ms more for a
+  tool round trip, and in step with the stored history, about 7.2 to 7.5 ms more at 1,600 entries, as on the
+  loopback.
+- **Input tokens** are the same on both sides in every row but two. The sub-agent's run differs by a few tokens, and
+  compaction's summary keeps a shorter history than the reducer's, so Typeshift's input costs less there. The
+  output tokens and the EUR move with the model's choices, not with Typeshift.
+- **Cached input:** the provider reported cached tokens where a request repeats a long prefix, in the stored
+  histories and compaction, though none for `z-ai/glm-5.3-flash`'s history of 100 entries. It reported none for the
+  short rows, so their EUR are at the full input price.
+- **Parity** counts the pairs that ended alike. A pair that differs does so by the model's choice: an empty answer, or
+  another number of tool calls. `z-ai/glm-5.3-flash` answered one structured-output run without JSON, which fails the
+  whole row, so M12 has no numbers for it.
+- **The first update** of a stream arrives with the provider's first token, which comes after the model's reasoning.
+- **Two more invocations of each model** on the same day agreed in most rows. Their B - A fell outside the first
+  invocation's interval in 4 of 20 rows for `qwen/qwen4-35b-a3b` and 3 of 18 for `z-ai/glm-5.3-flash`, which noise
+  this large allows. The input tokens per row stayed within 2%, moving only where the model's own answers go into
+  the next request, the EUR per 1,000 runs moved by at most 12%, and M12 failed on `z-ai/glm-5.3-flash` in each of
+  the three.
 
 ## Features without a counterpart
 
 Some rows have no plain side, because a hand-written equivalent would reimplement Typeshift and not measure it. They
-report one variant, labelled "Typeshift only", from the same run as the table above:
+report one variant, labelled "Typeshift only", from the same loopback run as the first table:
 
 | Row | Pairs | Median | Self | Bytes | Flag and note |
 |---|---|---|---|---|---|
@@ -234,9 +268,8 @@ without them.
 
 A number of this page is the number of one run on one machine, and several things move it:
 
-- **The machine and its load.** A shared VM drifts from run to run, and the medians of both sides move together. An
-  earlier run on the same VM put the slope of the stored history at about 9.4 µs for each entry, where this run gave
-  6.05.
+- **The machine and its load.** A shared VM drifts from run to run, and the medians of both sides move together,
+  while their difference moves much less.
 - **The provider and the model.** A model that reasons spends a different number of output tokens on every call,
   far more than anything Typeshift changes. Its prices and its caching change with the date.
 - **The library.** A change to the run pipeline moves its rows, and a release records the table again.
