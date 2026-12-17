@@ -30,9 +30,11 @@ static int DryRun(Plan plan)
     {
         var target = LiveTarget.Read(Environment.GetEnvironmentVariable);
         var caps = Caps.Read(Environment.GetEnvironmentVariable);
-        var ledger = Ledger.Read(Environment.GetEnvironmentVariable("TYPESHIFT_LIVE_LEDGER") is { Length: > 0 } path
-            ? path
-            : Ledger.DefaultPath);
+        var ledger = Ledger.Read(
+            Environment.GetEnvironmentVariable("TYPESHIFT_LIVE_LEDGER") is { Length: > 0 } path
+                ? path
+                : Ledger.DefaultPath,
+            caps.Prices);
         var before = ledger.Before;
         var version = typeof(ChatProvider).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;

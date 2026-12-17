@@ -24,11 +24,11 @@ internal sealed class ClientFactory : IDisposable
     public ClientFactory(LiveTarget? target = null)
     {
         _target = target;
-        _liveGuard = new HostGuard(target?.Endpoint)
+        _liveGuard = new HostGuard(target?.Endpoint, allowLoopback: false)
         {
             InnerHandler = new SocketsHttpHandler { AllowAutoRedirect = false }
         };
-        _loopbackGuard = new HostGuard(endpoint: null)
+        _loopbackGuard = new HostGuard(endpoint: null, allowLoopback: true)
         {
             InnerHandler = new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false }
         };

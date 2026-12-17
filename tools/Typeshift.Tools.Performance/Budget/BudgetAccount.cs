@@ -17,8 +17,11 @@ internal sealed class BudgetAccount(Caps caps, LedgerTotals lifetime, Action<Bud
     private int _reservedRequests;
     private BudgetTotals _spent = new(0, 0, 0, 0, 0, caps.Prices is null ? null : 0m);
     private int _sent;
+    private Exception? _recordFailure;
 
     public Caps Caps => caps;
+
+    public int FreeSlots => _inFlight.CurrentCount;
 
     // The requests that got a slot and went to the client, which the guards' count must equal at the end
     public int Sent => Volatile.Read(ref _sent);
@@ -28,6 +31,16 @@ internal sealed class BudgetAccount(Caps caps, LedgerTotals lifetime, Action<Bud
         get
         {
             lock (_gate) return _spent;
+        }
+    }
+
+    // A failed write of the ledger never hides the outcome of the request that settled it; it stops every later request,
+    // since spending that nothing records would lift the lifetime caps, and the command reports it at its end
+    public Exception? RecordFailure
+    {
+        get
+        {
+            lock (_gate) return _recordFailure;
         }
     }
 
@@ -83,7 +96,15 @@ internal sealed class BudgetAccount(Caps caps, LedgerTotals lifetime, Action<Bud
                 ChargedAtWorstCase = _spent.ChargedAtWorstCase + (reported ? 0 : 1),
                 Eur = _spent.Eur + caps.Prices?.Cost(inputTokens, cachedTokens, outputTokens)
             };
-            onSettled?.Invoke(_spent);
+
+            try
+            {
+                onSettled?.Invoke(_spent);
+            }
+            catch (Exception exception)
+            {
+                _recordFailure ??= exception;
+            }
         }
 
         if (reservation.Entered) _inFlight.Release();
@@ -95,6 +116,10 @@ internal sealed class BudgetAccount(Caps caps, LedgerTotals lifetime, Action<Bud
 
         lock (_gate)
         {
+            if (_recordFailure is not null)
+                throw new BudgetExhaustedException(
+                    "The budget stops here: the ledger could not be written, so nothing more is spent.");
+
             var requests = _spent.Requests + _reservedRequests;
             if (requests + 1 > caps.Requests)
                 throw new BudgetExhaustedException(

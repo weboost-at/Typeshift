@@ -56,6 +56,16 @@ internal sealed partial class SelfCheck(TimeProvider time)
             (nameof(Given_A_Server_Error_The_Sdk_Sends_One_Request), Given_A_Server_Error_The_Sdk_Sends_One_Request),
             (nameof(Given_A_Ledger_It_Round_Trips), Given_A_Ledger_It_Round_Trips),
             (nameof(Given_A_Corrupt_Ledger_Live_Commands_Refuse), Given_A_Corrupt_Ledger_Live_Commands_Refuse),
+            (nameof(Given_A_Missing_Ledger_Live_Commands_Refuse), Given_A_Missing_Ledger_Live_Commands_Refuse),
+            (nameof(Given_An_Entry_Without_Eur_It_Is_Priced_From_Its_Tokens),
+                Given_An_Entry_Without_Eur_It_Is_Priced_From_Its_Tokens),
+            (nameof(Given_A_Ledger_Write_That_Throws_The_Request_Slot_Comes_Back),
+                Given_A_Ledger_Write_That_Throws_The_Request_Slot_Comes_Back),
+            (nameof(Given_A_Cancelled_Wait_For_A_Slot_Its_Reservation_Is_Released),
+                Given_A_Cancelled_Wait_For_A_Slot_Its_Reservation_Is_Released),
+            (nameof(Given_A_Temporary_Name_Already_Taken_The_Ledger_Is_Still_Written),
+                Given_A_Temporary_Name_Already_Taken_The_Ledger_Is_Still_Written),
+            (nameof(Given_The_Loopback_The_Live_Guard_Refuses_It), Given_The_Loopback_The_Live_Guard_Refuses_It),
             (nameof(Given_Missing_Configuration_Each_Variable_Is_Named),
                 Given_Missing_Configuration_Each_Variable_Is_Named),
             (nameof(Given_An_Endpoint_Without_Https_The_Configuration_Is_Refused),
@@ -310,7 +320,7 @@ internal sealed partial class SelfCheck(TimeProvider time)
         var path = Path.Combine(Path.GetTempPath(), $"typeshift-ledger-{Guid.NewGuid():N}.json");
         try
         {
-            var ledger = Ledger.Read(path);
+            var ledger = Ledger.Empty(path);
             ledger.Record(Entry(requests: 1));
             ledger.Record(Entry(requests: 2));
 
@@ -352,6 +362,114 @@ internal sealed partial class SelfCheck(TimeProvider time)
         }
 
         return Task.CompletedTask;
+    }
+
+    private Task Given_A_Missing_Ledger_Live_Commands_Refuse()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"typeshift-ledger-{Guid.NewGuid():N}.json");
+
+        var refused = Throws<ConfigurationException>(() => Ledger.Read(path));
+
+        Expect(
+            refused.Message == $"The ledger at {path} is missing. Restore it from git before spending more.",
+            refused.Message);
+
+        return Task.CompletedTask;
+    }
+
+    private Task Given_An_Entry_Without_Eur_It_Is_Priced_From_Its_Tokens()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"typeshift-ledger-{Guid.NewGuid():N}.json");
+        var prices = new Prices(Input: 2m, Output: 10m, Cached: 1m);
+        try
+        {
+            File.WriteAllText(path, Json([Entry(requests: 1) with { Eur = null }]));
+
+            var priced = Ledger.Read(path, prices);
+            var unpriced = Ledger.Read(path);
+
+            Expect(priced.Before.Eur == 0.003m, $"the entry counts {priced.Before.Eur} EUR, not 0.003");
+            Expect(unpriced.Before.Eur == 0m, $"without prices the entry counts {unpriced.Before.Eur} EUR");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task Given_A_Ledger_Write_That_Throws_The_Request_Slot_Comes_Back()
+    {
+        var failure = new IOException("disk full");
+        var account = new BudgetAccount(new Caps(Concurrency: 1), LedgerTotals.None, _ => throw failure);
+        var reservation = await account.EnterAsync(100, 10, CancellationToken.None);
+
+        account.Settle(reservation, usage: null);
+
+        Expect(account.FreeSlots == 1, $"{account.FreeSlots} slots are free");
+        Expect(account.Reserved == (0, 0), $"{account.Reserved} stays reserved");
+        Expect(account.RecordFailure == failure, "the failed write was not kept");
+
+        var refused = await Throws<BudgetExhaustedException>(
+            () => account.EnterAsync(100, 10, CancellationToken.None));
+
+        Expect(refused.Message.Contains("ledger could not be written", StringComparison.Ordinal), refused.Message);
+    }
+
+    private async Task Given_A_Cancelled_Wait_For_A_Slot_Its_Reservation_Is_Released()
+    {
+        var account = new BudgetAccount(new Caps(Concurrency: 1), LedgerTotals.None);
+        var first = await account.EnterAsync(100, 10, CancellationToken.None);
+        using var leaving = new CancellationTokenSource();
+        var waiting = account.EnterAsync(100, 10, leaving.Token);
+        leaving.Cancel();
+
+        await Throws<OperationCanceledException>(() => waiting);
+
+        Expect(account.Reserved == (100, 10), $"{account.Reserved} is reserved, not the first request's alone");
+        Expect(account.Sent == 1, $"{account.Sent} requests were sent");
+        Expect(account.Spent.Requests == 0, $"{account.Spent.Requests} requests were charged");
+
+        account.Settle(first, usage: null);
+
+        Expect(account.Reserved == (0, 0), $"{account.Reserved} stays reserved");
+        Expect(account.FreeSlots == 1, $"{account.FreeSlots} slots are free");
+    }
+
+    private Task Given_A_Temporary_Name_Already_Taken_The_Ledger_Is_Still_Written()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"typeshift-ledger-{Guid.NewGuid():N}.json");
+        Directory.CreateDirectory(path + ".tmp");
+        try
+        {
+            var ledger = Ledger.Empty(path);
+
+            ledger.Record(Entry(requests: 1));
+
+            Expect(File.Exists(path), "the ledger was not written");
+            Expect(Directory.Exists(path + ".tmp"), "the name the old code used was touched");
+            Expect(Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + ".*.tmp").Length == 0,
+                "a temporary file stayed");
+        }
+        finally
+        {
+            File.Delete(path);
+            Directory.Delete(path + ".tmp");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task Given_The_Loopback_The_Live_Guard_Refuses_It()
+    {
+        using var factory = new ClientFactory(Target());
+
+        var refused = await Throws<InvalidOperationException>(
+            () => factory.Live.GetAsync(new Uri("https://127.0.0.1/v1/models")));
+
+        Expect(refused.Message.StartsWith("Refused a request", StringComparison.Ordinal), refused.Message);
+        Expect(factory.Sent == 0, $"the guard let {factory.Sent} requests through");
     }
 
     private Task Given_Missing_Configuration_Each_Variable_Is_Named()
