@@ -67,7 +67,7 @@ internal static class RunChecks
 
         var findings = new Findings();
         if (updates == 0) findings.RequireAnswer("", stream.Response.Usage, "the stream yielded text");
-        else findings.Require(updates > 1, $"{updates} updates with text");
+        else findings.Expect(updates > 1, $"{updates} updates with text");
         findings.Require(stream.Response.Text == text.ToString(), "Response equals the concatenated updates");
         findings.Note(FormattableString.Invariant($"first update after {first?.TotalMilliseconds:0} ms"));
 

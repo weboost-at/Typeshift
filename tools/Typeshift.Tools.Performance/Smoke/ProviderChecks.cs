@@ -1,3 +1,4 @@
+using System.ClientModel;
 #pragma warning disable TYPESHIFT001 // the model policy is experimental, and these checks are about it
 using Microsoft.Extensions.AI;
 using Typeshift.Tools.Performance.Agents;
@@ -85,7 +86,17 @@ internal static class ProviderChecks
         var policy = ModelPolicy.Handle(ModelFailure.Rejected).FallbackToModel(run.Env.Model);
         var host = run.Env.Fresh<SmokeAgent>().WithModel(SmokeEnvironment.UnknownModel).WithModelPolicy(policy);
 
-        await host.RunAsync(SmokeSupport.OneWord, run.Ct);
+        // A provider that answers an unknown model as a refused key gives the policy Auth, which it rightly does not
+        // fall back on
+        try
+        {
+            await host.RunAsync(SmokeSupport.OneWord, run.Ct);
+        }
+        catch (ClientResultException refused) when (refused.Status is 401 or 403)
+        {
+            return SmokeOutcome.Blocked(
+                $"the provider answered the unknown model with status {refused.Status}, which reads as Auth");
+        }
 
         var fallbacks = run.Scope.Events("typeshift.model.fallback");
         var model = (await Answer(host, run.Ct))?.Model;
@@ -168,7 +179,7 @@ internal static class ProviderChecks
                 "the timed out request was charged its worst case");
         else
             findings.Note("the timeout came before the request had its slot");
-        findings.Require(retried.Text.Length > 0, "RetryAsync answered");
+        findings.RequireAnswer(retried.Text, retried.Usage, "RetryAsync answered");
 
         return findings.ToOutcome();
     }
@@ -224,7 +235,7 @@ internal static class ProviderChecks
         var answers = await Task.WhenAll(hosts.Select(host => host.RunAsync(SmokeSupport.OneWord, run.Ct)));
 
         var findings = new Findings();
-        findings.Require(answers.All(answer => answer.Text.Length > 0), "four runs at once all answered");
+        foreach (var answer in answers) findings.RequireAnswer(answer.Text, answer.Usage, "each of four runs answered");
 
         var ends = new List<int>();
         foreach (var host in hosts)
