@@ -28,16 +28,46 @@ internal static partial class ChatEndpoints
         return json;
     }
 
-    // A decision ends the run as an interrupt with the decision's id, and the decision's JSON as its metadata
-    private static AGUIInterrupt? Interrupt(AIContent content) =>
-        content is DecisionRequestContent { Decision: var decision }
-            ? new AGUIInterrupt
-            {
-                Id = decision.Id,
-                Reason = "decision",
-                Metadata = JsonSerializer.SerializeToElement(decision, AgUiJson)
-            }
-            : null;
+    private static readonly JsonElement ApprovalSchema = JsonElement.Parse(
+        """{"type":"object","properties":{"approved":{"type":"boolean"}},"required":["approved"]}""");
+
+    private static readonly JsonElement AnswersSchema = JsonElement.Parse(
+        """
+        {"type":"object","properties":{"answers":{"type":"array","items":{"type":"object","properties":
+        {"selected":{"type":"array","items":{"type":"string"}},"text":{"type":"string"}}}}},"required":["answers"]}
+        """);
+
+    // An approval or a plan ends the run as AG-UI's own tool approval, bound to the model's call, and questions as
+    // an input request. The id is the decision's, and the decision's JSON is the metadata
+    private static AGUIInterrupt? Interrupt(AIContent content)
+    {
+        if (content is not DecisionRequestContent { Decision: var decision, CallId: { } callId })
+            return null;
+
+        var (reason, message, schema) = decision switch
+        {
+            ApprovalDecision approval => (
+                "tool_call",
+                $"Approval required for tool call: {approval.Tool}",
+                ApprovalSchema),
+            PlanDecision => ("tool_call", "Approval required for the plan", ApprovalSchema),
+            QuestionDecision questions => (
+                "input_required",
+                string.Join('\n', questions.Questions.Select(question => question.Text)),
+                AnswersSchema),
+            _ => ("input_required", decision.Id, AnswersSchema)
+        };
+
+        return new AGUIInterrupt
+        {
+            Id = decision.Id,
+            Reason = reason,
+            ToolCallId = callId,
+            Message = message,
+            ResponseSchema = schema,
+            Metadata = JsonSerializer.SerializeToElement(decision, AgUiJson)
+        };
+    }
     // end-snippet
 
     private static void MapAgUi(RouteGroupBuilder chat)

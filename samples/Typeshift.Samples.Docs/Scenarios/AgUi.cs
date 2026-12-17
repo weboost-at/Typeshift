@@ -30,6 +30,12 @@ internal static class AgUi
             throw new InvalidOperationException("Expected the call of close_ticket, then a run that waits.");
 
         var interrupt = asked[^1].GetProperty("outcome").GetProperty("interrupts")[0];
+        if (Text(interrupt, "reason") != "tool_call"
+            || Text(interrupt, "toolCallId") != Text(call, "toolCallId")
+            || Text(interrupt, "message") != "Approval required for tool call: close_ticket"
+            || interrupt.GetProperty("responseSchema").GetProperty("required")[0].GetString() != "approved")
+            throw new InvalidOperationException("Expected AG-UI's tool approval, bound to the stream's call.");
+
         var decision = interrupt.GetProperty("metadata");
         if (Text(decision, "kind") != "approval" || Text(decision, "tool") != "close_ticket"
             || Text(decision, "id") != Text(interrupt, "id"))
@@ -42,7 +48,8 @@ internal static class AgUi
             {
                 InterruptId = interrupt.GetProperty("id").GetString()!,
                 Status = ResumeStatus.Resolved,
-                Payload = JsonElement.Parse("""{"approved":true}""")
+                Payload = JsonElement.Parse(
+                    """{"approved":true,"toolCall":{"callId":"call","name":"close_ticket"}}""")
             }
         ];
 
@@ -58,8 +65,10 @@ internal static class AgUi
 
         var questions = await RunAsync(http, Input("Open a ticket for my dishwasher."));
         var asking = questions[^1].GetProperty("outcome").GetProperty("interrupts")[0];
-        if (Text(asking.GetProperty("metadata"), "kind") != "question")
-            throw new InvalidOperationException("Expected the questions as the interrupt.");
+        if (Text(asking.GetProperty("metadata"), "kind") != "question" || Text(asking, "reason") != "input_required"
+            || string.IsNullOrEmpty(Text(asking, "toolCallId")) || !asking.GetProperty("responseSchema").TryGetProperty(
+                "properties", out var shape) || !shape.TryGetProperty("answers", out _))
+            throw new InvalidOperationException("Expected the questions as an input request with the answers schema.");
 
         var answers = Input("Open a ticket for my dishwasher.");
         answers.Resume =

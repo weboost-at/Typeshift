@@ -519,7 +519,7 @@ chat.MapPost("/ag-ui", async Task<IResult> (
     }
 });
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.AgUi.cs#L45-L76' title='Snippet source file'>snippet source</a> | <a href='#snippet-ag-ui-endpoint' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.AgUi.cs#L75-L106' title='Snippet source file'>snippet source</a> | <a href='#snippet-ag-ui-endpoint' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 - The endpoint sits on the chat group, so the owner filter checks the chat and the busy filter answers a second run
@@ -550,18 +550,48 @@ private static JsonSerializerOptions CreateAgUiJson()
     return json;
 }
 
-// A decision ends the run as an interrupt with the decision's id, and the decision's JSON as its metadata
-private static AGUIInterrupt? Interrupt(AIContent content) =>
-    content is DecisionRequestContent { Decision: var decision }
-        ? new AGUIInterrupt
-        {
-            Id = decision.Id,
-            Reason = "decision",
-            Metadata = JsonSerializer.SerializeToElement(decision, AgUiJson)
-        }
-        : null;
+private static readonly JsonElement ApprovalSchema = JsonElement.Parse(
+    """{"type":"object","properties":{"approved":{"type":"boolean"}},"required":["approved"]}""");
+
+private static readonly JsonElement AnswersSchema = JsonElement.Parse(
+    """
+    {"type":"object","properties":{"answers":{"type":"array","items":{"type":"object","properties":
+    {"selected":{"type":"array","items":{"type":"string"}},"text":{"type":"string"}}}}},"required":["answers"]}
+    """);
+
+// An approval or a plan ends the run as AG-UI's own tool approval, bound to the model's call, and questions as
+// an input request. The id is the decision's, and the decision's JSON is the metadata
+private static AGUIInterrupt? Interrupt(AIContent content)
+{
+    if (content is not DecisionRequestContent { Decision: var decision, CallId: { } callId })
+        return null;
+
+    var (reason, message, schema) = decision switch
+    {
+        ApprovalDecision approval => (
+            "tool_call",
+            $"Approval required for tool call: {approval.Tool}",
+            ApprovalSchema),
+        PlanDecision => ("tool_call", "Approval required for the plan", ApprovalSchema),
+        QuestionDecision questions => (
+            "input_required",
+            string.Join('\n', questions.Questions.Select(question => question.Text)),
+            AnswersSchema),
+        _ => ("input_required", decision.Id, AnswersSchema)
+    };
+
+    return new AGUIInterrupt
+    {
+        Id = decision.Id,
+        Reason = reason,
+        ToolCallId = callId,
+        Message = message,
+        ResponseSchema = schema,
+        Metadata = JsonSerializer.SerializeToElement(decision, AgUiJson)
+    };
+}
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.AgUi.cs#L16-L41' title='Snippet source file'>snippet source</a> | <a href='#snippet-ag-ui-options' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.AgUi.cs#L16-L71' title='Snippet source file'>snippet source</a> | <a href='#snippet-ag-ui-options' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 - Each event carries the update it came from as its raw event, and a tool call's events carry its arguments and
@@ -571,8 +601,33 @@ private static AGUIInterrupt? Interrupt(AIContent content) =>
   Microsoft.Extensions.AI's JSON does not know. The options add it with `AddTypeshiftContentTypes()`, or that run
   ends in `RUN_ERROR` too.
 - `MapInterrupt` turns each decision into an AG-UI interrupt, so the run ends with `RUN_FINISHED` and the outcome
-  `interrupt`. The interrupt's metadata is the decision's JSON as the [reply](#return-the-answer) holds it, so the UI
-  shows the same prompt as the chat UI.
+  `interrupt`. An approval becomes AG-UI's own tool approval: the reason is `tool_call`, the `toolCallId` is
+  the id of the `TOOL_CALL_START` the stream carried (the decision's `CallId`), and the response schema is
+  `{"approved": boolean}`, so a generic AG-UI frontend shows the prompt beside the call. Questions become
+  `input_required` with a call id and a schema of the answers.
+- The interrupt's `id` is the decision's id, and its metadata is the decision's JSON as the [reply](#return-the-answer)
+  holds it, so a UI that knows Typeshift shows the same prompt as the chat UI.
+
+An approval ends the run with an outcome like this:
+
+```json
+{
+  "type": "RUN_FINISHED",
+  "outcome": {
+    "type": "interrupt",
+    "interrupts": [
+      {
+        "id": "01a281fe46d077729803303a2a29c03f",
+        "reason": "tool_call",
+        "toolCallId": "call_1",
+        "message": "Approval required for tool call: close_ticket",
+        "responseSchema": { "type": "object", "properties": { "approved": { "type": "boolean" } }, "required": ["approved"] },
+        "metadata": { "kind": "approval", "tool": "close_ticket" }
+      }
+    ]
+  }
+}
+```
 
 The client answers the interrupts on its next run, in the `resume` of its input, and the endpoint turns each into a
 `DecisionAnswer`:
@@ -591,11 +646,12 @@ private static DecisionAnswer Answer(AGUIResume resume)
     return body.Deserialize<DecisionAnswer>(AgUiJson)!;
 }
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.AgUi.cs#L79-L90' title='Snippet source file'>snippet source</a> | <a href='#snippet-ag-ui-answer' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.AgUi.cs#L109-L120' title='Snippet source file'>snippet source</a> | <a href='#snippet-ag-ui-answer' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-- The payload of a resolved interrupt is the body that [Answer a decision](#answer-a-decision) takes, so questions are
-  answered with `answers` as there. A cancelled interrupt rejects the call or the plan, or declines the questions.
+- The payload of a resolved interrupt is the body that [Answer a decision](#answer-a-decision) takes. AG-UI's own
+  approval payload, `{"approved": true}`, is that body, and the fuller `{"approved": true, "toolCall": {...}}` of the
+  AG-UI client reads the same. Questions are answered with `answers` as there. A cancelled interrupt rejects the call or the plan, or declines the questions.
 - `AnswerStreamingAsync` records the answers and, once no decision of the chat is left open, streams the rest of the
   run: the approved call's result and the answer. An interrupt answered again, in another tab for example, answers
   409 Conflict.
@@ -603,8 +659,8 @@ private static DecisionAnswer Answer(AGUIResume resume)
 ::: info What the endpoint leaves out
 The agent runs with its own tools and settings, so the endpoint ignores the tools, the state and the context an AG-UI
 client sends. AG-UI's frontend tools, which the browser runs, and the state it shares with the UI are not covered.
-The interrupts carry Typeshift's decisions in their metadata rather than AG-UI's payload for a tool approval, so a
-UI reads the decision from there. A run that fails after its first update ends in `RUN_ERROR` with AG-UI's own
+The interrupts carry Typeshift's decisions in their metadata too, so a UI that knows Typeshift reads the decision
+from there. A run that fails after its first update ends in `RUN_ERROR` with AG-UI's own
 message, which leaves the exception out, and the run's span records it ([Observability](./observability.md#spans)).
 :::
 
