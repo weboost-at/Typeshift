@@ -198,8 +198,9 @@ measures against a loopback and not against a provider. The generator's own tabl
 
 - **The loopback** is a local server in `tools/Typeshift.Tools.Performance` that answers like an OpenAI-compatible
   Chat Completions provider, after a fixed delay where a row says so. No number here includes a network or a model.
-- **A and B** are two ways to make the same request, which the tool's `check` proves byte for byte. A is the raw
-  `IChatClient` with Microsoft.Extensions.AI's tool loop, B is a run through Typeshift. They run in interleaved pairs,
+- **A and B** are two ways to make the same request, and the tool's `check` proves that their values match, but for
+  the few that Typeshift sends differently. A is the raw `IChatClient` with Microsoft.Extensions.AI's tool loop, B is
+  a run through Typeshift. They run in interleaved pairs,
   so a slowdown of the machine hits both alike.
 - **Read B - A within one run first.** The medians of A and B drift together from run to run on this VM, and the
   difference between them drifts much less. A median of another machine, or of another run, is not comparable to

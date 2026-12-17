@@ -10,11 +10,18 @@ internal sealed record Parity(int Agreeing, int Pairs, string? FirstDifference)
     // Live, a row where fewer than four in five pairs agree is read with that flag
     public bool Diverged => Agreeing < 0.8 * Pairs;
 
+    // A row with a plain side holds only when its outcomes were read and every pair agreed
+    public static bool Holding(Parity? parity) => parity is { Holds: true };
+
     public static Parity? Of(IReadOnlyList<RunOutcome> a, IReadOnlyList<RunOutcome> b)
     {
         if (!a.Any(outcome => outcome.Read) && !b.Any(outcome => outcome.Read)) return null;
 
-        var differences = a.Zip(b, Difference).ToList();
+        // A side with runs the other lacks diverged in each of them
+        var unmatched = Math.Abs(a.Count - b.Count);
+        var differences = a.Zip(b, Difference)
+            .Concat(Enumerable.Repeat<string?>($"{a.Count} runs against {b.Count}", unmatched))
+            .ToList();
         return new Parity(
             differences.Count(difference => difference is null),
             differences.Count,

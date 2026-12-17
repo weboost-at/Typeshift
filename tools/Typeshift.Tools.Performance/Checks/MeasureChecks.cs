@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -20,18 +21,19 @@ namespace Typeshift.Tools.Performance.Checks;
 internal sealed partial class SelfCheck
 {
     // Where the requests of the plain side and of Typeshift may differ, by path with an array's index read as [n], and
-    // how: the agent's name as the author of each answer of the agent that a later request of the run carries; a
-    // sub-agent's answer that the plain function returns as a string, which Microsoft.Extensions.AI sends as JSON text
-    // in quotes while Typeshift sends the text; the `$schema` key that Microsoft.Extensions.AI writes in a response
-    // schema and Typeshift leaves out
-    private static readonly Dictionary<string, Func<JsonDifference, string, bool>> AllowedDifferences =
+    // how, given the role of the message at that index in Typeshift's request: the agent's name as the author of each
+    // of its answers that a later request of the run carries; a sub-agent's answer in a tool message, which the plain
+    // function returns as a string that Microsoft.Extensions.AI sends as JSON text in quotes while Typeshift sends the
+    // text; the `$schema` key that Microsoft.Extensions.AI writes in a response schema and Typeshift leaves out
+    private static readonly Dictionary<string, Func<JsonDifference, string, string?, bool>> AllowedDifferences =
         new(StringComparer.Ordinal)
         {
-            ["$.messages[n].name"] = (difference, agent) =>
-                difference.A == "absent" && difference.B == JsonSerializer.Serialize(agent),
-            ["$.messages[n].content"] = (difference, _) =>
-                difference.B != "absent" && JsonSerializer.Deserialize<string>(difference.A) == difference.B,
-            ["$.response_format.json_schema.schema.$schema"] = (difference, _) =>
+            ["$.messages[n].name"] = (difference, agent, role) =>
+                role == "assistant" && difference.A == "absent" && difference.B == JsonSerializer.Serialize(agent),
+            ["$.messages[n].content"] = (difference, _, role) =>
+                role == "tool" && difference.A.StartsWith('"') && difference.B != "absent"
+                && JsonSerializer.Deserialize<string>(difference.A) == difference.B,
+            ["$.response_format.json_schema.schema.$schema"] = (difference, _, _) =>
                 difference.A.StartsWith('"') && difference.B == "absent"
         };
 
@@ -340,12 +342,13 @@ internal sealed partial class SelfCheck
         new("plain", 4, 40, throughput, 20, 200, 210, 0.1, 8, 0, 0, 0, 0, 0, 0, null, 4, Unstable: false, Note: null);
 
     // Every request of A and of B, for each shape a scenario compares with a plain side: a run, a stream, a stored
-    // history against the same history the app keeps, tool runs of one and four rounds, a sub-agent and a typed answer.
-    // The bodies, read as JSON, may differ only at a path of AllowedDifferences, and every difference found is printed
+    // history against the same history the app keeps, tool runs of one, four and eight rounds, a sub-agent and a typed
+    // answer. The bodies, read as JSON, hold the same values but at a path of AllowedDifferences, and every difference
+    // found is printed
     private async Task Given_Plain_And_Typeshift_The_Requests_Differ_Only_By_What_Typeshift_Adds()
     {
         var none = CancellationToken.None;
-        var found = new List<(string Shape, string Agent, JsonDifference Difference)>();
+        var found = new List<(string Shape, string Agent, string? Role, JsonDifference Difference)>();
         await using var rig = await ScenarioRig.CreateAsync(new LoopbackProvider(time) { CaptureBodies = true });
         await using var host = rig.Host<PlainAgent>();
         var plain = rig.Plain(PlainAgent.Instruction);
@@ -377,7 +380,7 @@ internal sealed partial class SelfCheck
                 () => host.WithConversationId(conversation).RunAsync(ScenarioContext.Prompt)));
         }
 
-        foreach (var rounds in new[] { 1, 4 })
+        foreach (var rounds in new[] { 1, 4, 8 })
         {
             var loopback = new LoopbackProvider(time)
             {
@@ -442,21 +445,32 @@ internal sealed partial class SelfCheck
                 }));
         }
 
-        foreach (var (shape, _, difference) in found)
+        foreach (var (shape, _, _, difference) in found)
             Console.WriteLine($"      {shape}: {difference.Path}: plain {difference.A}, Typeshift {difference.B}");
 
-        var unexplained = found.Where(item => !Added(item.Difference, item.Agent)).ToList();
+        var unexplained = found.Where(item => !Added(item.Difference, item.Agent, item.Role)).ToList();
         Expect(
             unexplained.Count == 0,
             "the requests differ where Typeshift adds nothing: "
             + string.Join("; ", unexplained.Select(item => $"{item.Shape} {item.Difference.Path}")));
     }
 
-    private static bool Added(JsonDifference difference, string agent) =>
+    private static bool Added(JsonDifference difference, string agent, string? role) =>
         AllowedDifferences.TryGetValue(Regex.Replace(difference.Path, "\\[[0-9]+\\]", "[n]"), out var allowed)
-        && allowed(difference, agent);
+        && allowed(difference, agent, role);
 
-    private async Task<IReadOnlyList<(string Shape, string Agent, JsonDifference Difference)>> DifferencesAsync(
+    // The role of the message a path of a request body points into, or null for a path outside the messages
+    private static string? Role(JsonElement body, string path) =>
+        Regex.Match(path, "^\\$\\.messages\\[([0-9]+)\\]") is { Success: true } match
+        && body.TryGetProperty("messages", out var messages)
+        && int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) is var index
+        && index < messages.GetArrayLength()
+        && messages[index].TryGetProperty("role", out var role)
+            ? role.GetString()
+            : null;
+
+    private async Task<IReadOnlyList<(string Shape, string Agent, string? Role, JsonDifference Difference)>>
+        DifferencesAsync(
         string shape,
         string agent,
         LoopbackProvider loopback,
@@ -474,13 +488,17 @@ internal sealed partial class SelfCheck
             bodiesA.Count == bodiesB.Count,
             $"{shape}: plain sent {bodiesA.Count} requests, Typeshift {bodiesB.Count}");
 
-        var found = new List<(string, string, JsonDifference)>();
+        var found = new List<(string, string, string?, JsonDifference)>();
         for (var index = 0; index < bodiesA.Count; index++)
         {
             using var bodyA = JsonDocument.Parse(Normalized(bodiesA[index]));
             using var bodyB = JsonDocument.Parse(Normalized(bodiesB[index]));
             found.AddRange(JsonDifferences.Of(bodyA.RootElement, bodyB.RootElement)
-                .Select(difference => ($"{shape}, request {index + 1}", agent, difference)));
+                .Select(difference => (
+                    $"{shape}, request {index + 1}",
+                    agent,
+                    Role(bodyB.RootElement, difference.Path),
+                    difference)));
         }
 
         return found;
@@ -609,7 +627,7 @@ internal sealed partial class SelfCheck
         var pairs = report.Rows.Where(row => row.B is not null).ToList();
         Expect(pairs.Count == 14, $"{pairs.Count} rows compare a plain side, not the 14 of M1 to M7, M11 and M12");
         Expect(
-            pairs.All(row => row.Parity is { Holds: true }),
+            pairs.All(row => Parity.Holding(row.Parity)),
             "a plain pair without parity: "
             + string.Join("; ", pairs.Select(row => $"{row.Id} {row.Name} {row.Note}")));
         var single = report.Rows.Where(row => row.B is null && row.Id != "M0").ToList();
