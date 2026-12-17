@@ -98,3 +98,11 @@ Fixes 17-21 go to PC3's builder as its first step (PC2 was already running).
 31. **The reducer runs on every model call (low): noted**, no change; a comment where it is wired says so.
 
 Fixes 25-31 go to PC4's builder as its first step.
+
+## Orchestrator, PC3 hand-back (2026-12-17)
+
+32. **A missing cached price falls back to the input price** (errs high): accepted, listed in `owner-calls.md`.
+33. **A median's CI uses exact binomial ranks** (the normal approximation was off by one rank at n = 60): accepted.
+34. **`dry-run` exits 1 when a plan passes a EUR cap; smoke keeps 15 minutes of wall time, `measure live` 120**:
+    accepted.
+35. **`20809090`'s body has lines of 73 and 74 characters**: known, not rewritten (history is not amended).
