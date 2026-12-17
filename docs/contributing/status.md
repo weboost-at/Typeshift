@@ -285,30 +285,24 @@ the tokens Typeshift adds to a request and times runs in pairs beside the same p
 here takes about a second and varies by as much from one call to the next, so the difference of B and A is the
 provider's noise, and the self time is what Typeshift adds.
 
-- **Version:** 0.1.0-alpha.8.95 for the smoke and 0.1.0-alpha.8.100 for `measure live`, whose tool is at commit
+- **Version:** 0.1.0-alpha.8.113 for the smoke and 0.1.0-alpha.8.100 for `measure live`, whose tool is at commit
   `3c68bd9b`.
 - **Date:** 2026-12-17.
 - **Target:** the OpenAI-compatible Chat Completions shape, model `qwen/qwen4-35b-a3b`, with `z-ai/glm-5.3-flash` as
   the second model. The model reasons before it answers and reports those tokens as output.
 - **Commands:** `smoke --spend` and `measure live --spend`, each after its `dry-run`. Prices were not given, so the
-  ledger holds tokens without a cost: three invocations, 214 requests, 47,946 input and 17,108 output tokens.
+  ledger holds tokens without a cost: four invocations, 248 requests, 53,589 input and 21,381 output tokens.
 
-The smoke passed 9 of its 19 checks. Every other row comes from the model or the provider, none from Typeshift:
+The smoke passed 18 of its 19 checks, with 256 output tokens for each check that asks for a word or a sentence. It
+sent 34 requests, with 5,643 input and 4,273 output tokens.
 
 | Check | Verdict | Why |
 |---|---|---|
-| `structured-output`, `tool-call`, `approval`, `compaction`, `sub-agent`, `handoff`, `connector`, `resolved-default-provider`, `timeout-fallback` | pass | |
-| `probe`, `run`, `raw-path` | inconclusive | The model spent the check's 16 or 64 output tokens on reasoning and wrote no text. |
-| `question` | inconclusive | The model never called `ask_user`, also with the blunter prompt. |
-| `resume` | inconclusive | The second answer did not repeat the number; the entries counted two runs. |
-| `cancellation` | inconclusive | The stream ended before its first text, so nothing was left to cancel. |
-| `stream` | fail, now inconclusive | One text update after the reasoning: too short to show streaming. The tool read it as a failure. |
-| `timeout`, `burst` | fail, now inconclusive | The timeout and the four runs at once behaved; the retried and the burst runs answered with reasoning and no text. |
-| `fallback-unknown-model` | fail, now blocked | The provider answers an unknown model with 401, which the policy reads as `Auth` and rightly does not fall back on. |
+| `probe`, `run`, `stream`, `structured-output`, `raw-path`, `tool-call`, `approval`, `question`, `resume`, `compaction`, `sub-agent`, `handoff`, `connector`, `resolved-default-provider`, `timeout-fallback`, `timeout`, `cancellation`, `burst` | pass | |
+| `fallback-unknown-model` | blocked | The provider answers an unknown model with 401, which the policy reads as `Auth` and rightly does not fall back on. |
 
-The rows marked "now" are those the tool classified wrongly in that run; it was fixed after it, and the run was not
-repeated. A model that does not reason, or larger output caps for the one-word checks, would turn most inconclusive
-rows into a verdict.
+An earlier run, with 16 or 64 output tokens for those checks, passed 9: the model spent them on reasoning and wrote
+no text.
 
 The tokens of a run's first request, against the same instructions and question sent by hand:
 
