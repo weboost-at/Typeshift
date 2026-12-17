@@ -179,7 +179,7 @@ internal static class ProviderChecks
                 "the timed out request was charged its worst case");
         else
             findings.Note("the timeout came before the request had its slot");
-        findings.RequireAnswer(retried.Text, retried.Usage, "RetryAsync answered");
+        findings.RequireAnswer(retried.Text, retried.Usage, run.Env.OutputCap, "RetryAsync answered");
 
         return findings.ToOutcome();
     }
@@ -235,7 +235,8 @@ internal static class ProviderChecks
         var answers = await Task.WhenAll(hosts.Select(host => host.RunAsync(SmokeSupport.OneWord, run.Ct)));
 
         var findings = new Findings();
-        foreach (var answer in answers) findings.RequireAnswer(answer.Text, answer.Usage, "each of four runs answered");
+        foreach (var answer in answers)
+            findings.RequireAnswer(answer.Text, answer.Usage, run.Env.OutputCap, "each of four runs answered");
 
         var ends = new List<int>();
         foreach (var host in hosts)

@@ -27,10 +27,16 @@ internal sealed partial class SelfCheck
             Given_A_Check_Over_Its_Plan_The_Offline_Smoke_Exits_Non_Zero),
         (nameof(Given_A_Request_Cancelled_Before_The_Guard_The_Counts_Still_Reconcile),
             Given_A_Request_Cancelled_Before_The_Guard_The_Counts_Still_Reconcile),
-        (nameof(Given_An_Empty_Answer_That_Spent_Output_Tokens_The_Check_Is_Inconclusive),
-            Given_An_Empty_Answer_That_Spent_Output_Tokens_The_Check_Is_Inconclusive),
+        (nameof(Given_An_Empty_Answer_That_Reasoned_The_Check_Is_Inconclusive),
+            Given_An_Empty_Answer_That_Reasoned_The_Check_Is_Inconclusive),
         (nameof(Given_An_Empty_Answer_That_Spent_Nothing_The_Check_Fails),
             Given_An_Empty_Answer_That_Spent_Nothing_The_Check_Fails),
+        (nameof(Given_An_Empty_Answer_Without_Reasoning_Under_The_Cap_The_Check_Fails),
+            Given_An_Empty_Answer_Without_Reasoning_Under_The_Cap_The_Check_Fails),
+        (nameof(Given_An_Empty_Answer_That_Reached_The_Cap_The_Check_Is_Inconclusive),
+            Given_An_Empty_Answer_That_Reached_The_Cap_The_Check_Is_Inconclusive),
+        (nameof(Given_One_Update_Without_Reasoning_Under_The_Cap_The_Stream_Check_Fails),
+            Given_One_Update_Without_Reasoning_Under_The_Cap_The_Stream_Check_Fails),
         (nameof(Given_A_Condition_The_Model_Decides_The_Check_Is_Inconclusive_Not_Failed),
             Given_A_Condition_The_Model_Decides_The_Check_Is_Inconclusive_Not_Failed),
         (nameof(Given_A_Spend_Where_No_Check_Passed_It_Exits_Non_Zero),
@@ -56,14 +62,56 @@ internal sealed partial class SelfCheck
         Expect(!SmokeCommand.Reconciles(sent: 1, counted: 0, cancelled: 0), "a request past the budget reconciled");
     }
 
-    private Task Given_An_Empty_Answer_That_Spent_Output_Tokens_The_Check_Is_Inconclusive()
+    private Task Given_An_Empty_Answer_That_Reasoned_The_Check_Is_Inconclusive()
     {
         var findings = new Findings();
+        var usage = new UsageDetails { OutputTokenCount = 16, ReasoningTokenCount = 16 };
 
-        findings.RequireAnswer("", new UsageDetails { OutputTokenCount = 16, ReasoningTokenCount = 16 }, "answered");
+        findings.RequireAnswer("", usage, 256, "answered");
 
         var status = findings.ToOutcome().Status;
         Expect(status == SmokeStatus.Inconclusive, $"the check reads {status}");
+
+        return Task.CompletedTask;
+    }
+
+    private Task Given_An_Empty_Answer_Without_Reasoning_Under_The_Cap_The_Check_Fails()
+    {
+        var findings = new Findings();
+
+        findings.RequireAnswer("", new UsageDetails { OutputTokenCount = 5, ReasoningTokenCount = 0 }, 256, "answered");
+
+        var status = findings.ToOutcome().Status;
+        Expect(status == SmokeStatus.Fail, $"the check reads {status}");
+
+        return Task.CompletedTask;
+    }
+
+    private Task Given_An_Empty_Answer_That_Reached_The_Cap_The_Check_Is_Inconclusive()
+    {
+        var findings = new Findings();
+
+        findings.RequireAnswer("", new UsageDetails { OutputTokenCount = 256 }, 256, "answered");
+
+        var status = findings.ToOutcome().Status;
+        Expect(status == SmokeStatus.Inconclusive, $"the check reads {status}");
+
+        return Task.CompletedTask;
+    }
+
+    // As the stream check reads a stream that yielded text once
+    private Task Given_One_Update_Without_Reasoning_Under_The_Cap_The_Stream_Check_Fails()
+    {
+        var findings = new Findings();
+
+        findings.RequireUnlessDecided(
+            false,
+            new UsageDetails { OutputTokenCount = 5, ReasoningTokenCount = 0 },
+            256,
+            "1 updates with text");
+
+        var status = findings.ToOutcome().Status;
+        Expect(status == SmokeStatus.Fail, $"the check reads {status}");
 
         return Task.CompletedTask;
     }
@@ -72,7 +120,7 @@ internal sealed partial class SelfCheck
     {
         var findings = new Findings();
 
-        findings.RequireAnswer("", new UsageDetails { OutputTokenCount = 0 }, "answered");
+        findings.RequireAnswer("", new UsageDetails { OutputTokenCount = 0 }, 256, "answered");
 
         var status = findings.ToOutcome().Status;
         Expect(status == SmokeStatus.Fail, $"the check reads {status}");

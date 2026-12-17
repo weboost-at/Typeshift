@@ -135,6 +135,9 @@ internal sealed class SmokeEnvironment : IAsyncDisposable
         if (Loopback is not null) Loopback.DefaultToolArguments = arguments;
     }
 
+    // The output tokens a request of the running check may spend
+    public int OutputCap => _outputCap;
+
     public void BeginCheck(int outputCap)
     {
         _outputCap = outputCap;

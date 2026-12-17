@@ -37,17 +37,22 @@ internal static class SmokeSupport
 
     extension(Findings findings)
     {
-        // An empty answer is the library's failure unless the model spent output tokens on no text, such as reasoning
-        // that took the whole output cap: then the model decided it
-        public void RequireAnswer(string text, UsageDetails? usage, string fact)
+        // An empty answer is the library's failure unless the model decided it: it reported reasoning tokens, or its
+        // output reached the cap of the check
+        public void RequireAnswer(string text, UsageDetails? usage, int outputCap, string fact) =>
+            findings.RequireUnlessDecided(text.Length > 0, usage, outputCap, fact);
+
+        // A condition the model's output decides: inconclusive when the model reasoned or ran into the output cap,
+        // since the text it left is then not what the prompt asked for; else the library's failure
+        public void RequireUnlessDecided(bool condition, UsageDetails? usage, int outputCap, string fact)
         {
-            if (text.Length == 0 && (usage?.OutputTokenCount > 0 || usage?.ReasoningTokenCount > 0))
+            if (condition || !(usage?.ReasoningTokenCount > 0 || usage?.OutputTokenCount >= outputCap))
+                findings.Require(condition, fact);
+            else
                 findings.Expect(
                     false,
-                    FormattableString.Invariant($"{fact}: {usage.OutputTokenCount} output tokens, ")
-                    + FormattableString.Invariant($"{usage.ReasoningTokenCount} of them reasoning, and no text"));
-            else
-                findings.Require(text.Length > 0, fact);
+                    FormattableString.Invariant($"{fact}: {usage.OutputTokenCount} output tokens of a cap of ")
+                    + FormattableString.Invariant($"{outputCap}, {usage.ReasoningTokenCount ?? 0} of them reasoning"));
         }
 
         // The span's usage tags against the response's usage; both missing is reported, not failed
