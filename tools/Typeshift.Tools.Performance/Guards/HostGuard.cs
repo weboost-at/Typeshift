@@ -18,9 +18,10 @@ internal sealed class HostGuard(Uri? endpoint) : DelegatingHandler
         var uri = request.RequestUri
             ?? throw new InvalidOperationException("Refused a request without a URI.");
 
+        // The refusal names no host: on a wrong scheme or port, the host is the endpoint's
         if (!Allows(uri))
             throw new InvalidOperationException(
-                $"Refused a request to {uri.Host}: this run only calls the configured endpoint and the loopback.");
+                "Refused a request: this run only calls the configured endpoint and the loopback.");
 
         Interlocked.Increment(ref _sent);
 

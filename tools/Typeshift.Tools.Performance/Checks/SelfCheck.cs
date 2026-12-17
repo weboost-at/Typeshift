@@ -219,8 +219,7 @@ internal sealed partial class SelfCheck(TimeProvider time)
         var refused = await Throws<InvalidOperationException>(
             () => factory.Live.GetAsync(new Uri("https://other.example.test/v1/models")));
 
-        Expect(refused.Message.StartsWith("Refused a request to other.example.test", StringComparison.Ordinal),
-            refused.Message);
+        Expect(refused.Message.StartsWith("Refused a request", StringComparison.Ordinal), refused.Message);
         Expect(!refused.Message.Contains(Configured.Host, StringComparison.Ordinal), "the refusal names the endpoint");
         Expect(factory.Sent == 0, $"the guard let {factory.Sent} requests through");
     }
@@ -245,7 +244,8 @@ internal sealed partial class SelfCheck(TimeProvider time)
         var refused = await Throws<InvalidOperationException>(
             () => factory.Live.GetAsync(new Uri($"http://{Configured.Host}/v1/models")));
 
-        Expect(refused.Message.StartsWith("Refused a request to", StringComparison.Ordinal), refused.Message);
+        Expect(refused.Message.StartsWith("Refused a request", StringComparison.Ordinal), refused.Message);
+        Expect(!refused.Message.Contains(Configured.Host, StringComparison.Ordinal), "the refusal names the endpoint");
         Expect(factory.Sent == 0, $"the guard let {factory.Sent} requests through");
     }
 
