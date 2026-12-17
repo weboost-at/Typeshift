@@ -150,6 +150,21 @@ var policy = ModelPolicy.Handle(ModelFailure.Unavailable).FallbackToProvider(ten
 var fallen = await customer.WithProvider(DownChatClient.Key).WithModelPolicy(policy).RunAsync("Vienna");
 Expect(fallen.Text == answer.Text, fallen.Text);
 
+// The console trace of a runtime without a container: a line for the model call and one for the end of the run
+var trace = new StringWriter();
+await using var traced = TypeshiftRuntime.Create(
+    new ScriptedChatClient(),
+    typeshift =>
+    {
+        typeshift.Services.AddKeyedChatClient(Provider.Scripted, new ScriptedChatClient());
+        typeshift.WithConsoleTrace(trace);
+    });
+await using var tracedResearch = traced.CreateHost<ResearchAgent>();
+var tracedAnswer = await tracedResearch.RunAsync("Vienna");
+Expect(trace.ToString().Contains(": chat ", StringComparison.Ordinal), trace.ToString());
+Expect(trace.ToString().Contains(": run ended", StringComparison.Ordinal), trace.ToString());
+Expect(tracedAnswer.Text.Length > 0, "no answer of the traced run");
+
 Console.WriteLine(
     $"{research.Agent.Name}: {answer.Text} {streamed} {count.Result} {counting.Response.Result} {robotics.Text} "
     + $"{logos.Text}; {entries.Count} entries stored; {outreach.Agent.Name}: {mailed.Text}; {kinds} in the catalog");
