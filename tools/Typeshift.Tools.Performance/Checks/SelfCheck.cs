@@ -76,7 +76,8 @@ internal sealed partial class SelfCheck(TimeProvider time)
                 Given_An_Api_Other_Than_OpenAi_The_Configuration_Is_Refused),
             (nameof(Given_The_Loopback_Each_Reply_Shape_Parses_In_The_OpenAI_Client),
                 Given_The_Loopback_Each_Reply_Shape_Parses_In_The_OpenAI_Client),
-            .. MeasureChecks()
+            .. MeasureChecks(),
+            .. SmokeSelfChecks()
         ];
 
         var failed = 0;

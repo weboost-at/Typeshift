@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.AI;
 using Typeshift.Tools.Performance.Configuration;
+using Typeshift.Tools.Performance.Smoke;
 
 namespace Typeshift.Tools.Performance.Budget;
 
@@ -11,7 +12,7 @@ internal sealed record Plan(string Command, int Requests, long InputTokens, long
     private const int CharactersPerToken = 3;
     private const int Overhead = 100;
 
-    public static Plan Smoke { get; } = new("smoke", 36, 21_100, 3_700, Estimated: true);
+    public static Plan Smoke => SmokeCatalog.Plan;
 
     public static Plan MeasureLive { get; } = new("measure live", 81, 41_000, 7_300, Estimated: true);
 

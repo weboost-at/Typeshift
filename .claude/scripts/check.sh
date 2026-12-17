@@ -80,6 +80,7 @@ step "demo support" dotnet run --project demos/Typeshift.Demos.Support -c Releas
 if [ -d tools/Typeshift.Tools.Performance ]; then
   step "performance tool build" dotnet build tools/Typeshift.Tools.Performance -c Release -warnaserror
   step "performance tool check" dotnet run --project tools/Typeshift.Tools.Performance -c Release --no-build -- check
+  step "performance tool smoke --offline" dotnet run --project tools/Typeshift.Tools.Performance -c Release --no-build -- smoke --offline
   step "performance tool measure --quick" dotnet run --project tools/Typeshift.Tools.Performance -c Release --no-build -- measure --quick
 fi
 dotnet build-server shutdown > /dev/null 2>&1
