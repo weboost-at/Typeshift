@@ -158,34 +158,39 @@ or 12 tokens longer, and the provider counts the JSON schema of structured outpu
 Each row below is the median per run. Times are milliseconds, the self time microseconds, and EUR are per 1,000 runs
 at the prices above.
 
+- **Typeshift's input** is what Typeshift's side pays for its input beyond the plain side's, per 1,000 runs at the
+  median tokens, with each side's cached tokens at the cached price.
+- **Flag** marks a row `unstable` by the same rule as [on the loopback](#on-a-loopback-provider): the thirds of its
+  samples disagree by more than 10% in the median.
+
 On `qwen/qwen4-35b-a3b`:
 
-| Row | Pairs | Median plain / Typeshift | B - A median [95% CI] | Self plain / Typeshift µs | Input | Cached | Output | EUR per 1,000 runs | Typeshift's input, EUR per 1,000 runs | Parity |
-|---|---|---|---|---|---|---|---|---|---|---|
-| M1 A run | 60 | 1,162 / 1,231 | 95 [-210, 195] | 72.8 / 373.7 | 52 / 52 | 0 / 0 | 120 / 117 | 0.0510 / 0.0498 | 0.0000 | 60 of 60 |
-| M3 Streaming | 60 | 980 / 1,024 | 48 [-80, 155] | 86.2 / 446.5 | 52 / 52 | 0 / 0 | 113 / 126 | 0.0482 / 0.0533 | 0.0000 | 60 of 60 |
-| M4 Tool round trip, 1 round | 40 | 1,277 / 1,219 | -10 [-117, 91] | 169.1 / 570.3 | 781 / 781 | 0 / 0 | 79 / 83 | 0.0828 / 0.0844 | 0.0000 | 39 of 40 |
-| M4 Tool round trip, 8 rounds | 20 | 5,192 / 4,981 | -749 [-1,827, 63] | 472.5 / 1,477 | 4,416 / 4,416 | 0 / 0 | 392 / 398 | 0.4467 / 0.4491 | 0.0000 | 14 of 20 diverged |
-| M5 Stored history of 100 entries | 20 | 2,225 / 2,323 | -83 [-338, 668] | 96.5 / 1,090 | 5,232 / 5,232 | 4,352 / 4,352 | 274 / 258 | 0.2188 / 0.2125 | 0.0000 | 19 of 20 |
-| M5 Stored history of 400 entries | 20 | 2,720 / 2,562 | -108 [-323, 352] | 127.1 / 2,069 | 21,432 / 21,432 | 19,584 / 19,584 | 273 / 298 | 0.4651 / 0.4750 | 0.0000 | 19 of 20 |
-| M5 Stored history of 1,600 entries | 20 | 2,850 / 2,958 | -275 [-740, 690] | 233.5 / 7,722 | 87,432 / 87,432 | 87,040 / 87,040 | 231 / 243 | 1.1618 / 1.1666 | 0.0000 | 18 of 20 |
-| M6 Compaction by summary | 15 | 5,184 / 6,344 | 636 [-458, 2,429] | 216.1 / 4,036 | 21,734 / 19,743 | 17,408 / 15,232 | 582 / 790 | 0.7249 / 0.7934 | -0.1314 | 15 of 15 |
-| M7 Sub-agent | 30 | 2,182 / 2,316 | 23 [-153, 195] | 267.4 / 938.9 | 592 / 588 | 0 / 0 | 228 / 204 | 0.1294 / 0.1196 | -0.0003 | 29 of 30 |
-| M12 Structured output | 40 | 1,004 / 1,094 | 107 [14, 214] | 448.2 / 441.2 | 52 / 52 | 0 / 0 | 112 / 123 | 0.0478 / 0.0521 | 0.0000 | 40 of 40 |
+| Row | Pairs | Median plain / Typeshift | B - A median [95% CI] | Self plain / Typeshift µs | Input | Cached | Output | EUR per 1,000 runs | Typeshift's input, EUR per 1,000 runs | Parity | Flag |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M1 A run | 60 | 1,162 / 1,231 | 95 [-210, 195] | 72.8 / 373.7 | 52 / 52 | 0 / 0 | 120 / 117 | 0.0510 / 0.0498 | 0.0000 | 60 of 60 | unstable |
+| M3 Streaming | 60 | 980 / 1,024 | 48 [-80, 155] | 86.2 / 446.5 | 52 / 52 | 0 / 0 | 113 / 126 | 0.0482 / 0.0533 | 0.0000 | 60 of 60 |  |
+| M4 Tool round trip, 1 round | 40 | 1,277 / 1,219 | -10 [-117, 91] | 169.1 / 570.3 | 781 / 781 | 0 / 0 | 79 / 83 | 0.0828 / 0.0844 | 0.0000 | 39 of 40 | unstable |
+| M4 Tool round trip, 8 rounds | 20 | 5,192 / 4,981 | -749 [-1,827, 63] | 472.5 / 1,477 | 4,416 / 4,416 | 0 / 0 | 392 / 398 | 0.4467 / 0.4491 | 0.0000 | 14 of 20 diverged | unstable |
+| M5 Stored history of 100 entries | 20 | 2,225 / 2,323 | -83 [-338, 668] | 96.5 / 1,090 | 5,232 / 5,232 | 4,352 / 4,352 | 274 / 258 | 0.2188 / 0.2125 | 0.0000 | 19 of 20 | unstable |
+| M5 Stored history of 400 entries | 20 | 2,720 / 2,562 | -108 [-323, 352] | 127.1 / 2,069 | 21,432 / 21,432 | 19,584 / 19,584 | 273 / 298 | 0.4651 / 0.4750 | 0.0000 | 19 of 20 | unstable |
+| M5 Stored history of 1,600 entries | 20 | 2,850 / 2,958 | -275 [-740, 690] | 233.5 / 7,722 | 87,432 / 87,432 | 87,040 / 87,040 | 231 / 243 | 1.1618 / 1.1666 | 0.0000 | 18 of 20 | unstable |
+| M6 Compaction by summary | 15 | 5,184 / 6,344 | 636 [-458, 2,429] | 216.1 / 4,036 | 21,734 / 19,743 | 17,408 / 15,232 | 582 / 790 | 0.7249 / 0.7934 | -0.0139 | 15 of 15 | unstable |
+| M7 Sub-agent | 30 | 2,182 / 2,316 | 23 [-153, 195] | 267.4 / 938.9 | 592 / 588 | 0 / 0 | 228 / 204 | 0.1294 / 0.1196 | -0.0003 | 29 of 30 |  |
+| M12 Structured output | 40 | 1,004 / 1,094 | 107 [14, 214] | 448.2 / 441.2 | 52 / 52 | 0 / 0 | 112 / 123 | 0.0478 / 0.0521 | 0.0000 | 40 of 40 | unstable |
 
 On `z-ai/glm-5.3-flash`:
 
-| Row | Pairs | Median plain / Typeshift | B - A median [95% CI] | Self plain / Typeshift µs | Input | Cached | Output | EUR per 1,000 runs | Typeshift's input, EUR per 1,000 runs | Parity |
-|---|---|---|---|---|---|---|---|---|---|---|
-| M1 A run | 60 | 2,996 / 2,767 | -24 [-563, 440] | 79.2 / 365.7 | 35 / 35 | 0 / 0 | 208 / 203 | 0.1040 / 0.1016 | 0.0000 | 57 of 60 |
-| M3 Streaming | 60 | 3,335 / 3,000 | -487 [-879, -41] | 83.8 / 544.5 | 35 / 35 | 0 / 0 | 234 / 220 | 0.1165 / 0.1098 | 0.0000 | 59 of 60 |
-| M4 Tool round trip, 1 round | 40 | 1,661 / 1,645 | -32 [-201, 196] | 157.5 / 549.2 | 679 / 679 | 0 / 0 | 75 / 82 | 0.1175 / 0.1208 | 0.0000 | 40 of 40 |
-| M4 Tool round trip, 8 rounds | 20 | 5,837 / 5,736 | 135 [-453, 433] | 466.7 / 1,432 | 3,248 / 3,248 | 0 / 0 | 235 / 224 | 0.5026 / 0.4973 | 0.0000 | 20 of 20 |
-| M5 Stored history of 100 entries | 20 | 5,418 / 5,249 | 45 [-2,288, 1,334] | 103.6 / 1,177 | 4,235 / 4,235 | 0 / 0 | 423 / 366 | 0.7112 / 0.6839 | 0.0000 | 9 of 20 diverged |
-| M5 Stored history of 400 entries | 20 | 4,753 / 5,380 | -21 [-343, 688] | 119.7 / 2,046 | 17,135 / 17,135 | 13,056 / 13,056 | 425 / 456 | 1.0852 / 1.1000 | 0.0000 | 10 of 20 diverged |
-| M5 Stored history of 1,600 entries | 20 | 2,674 / 2,299 | -648 [-1,521, 1,396] | 236.7 / 7,453 | 69,891 / 69,891 | 69,632 / 69,632 | 182 / 153 | 2.2074 / 2.1935 | 0.0000 | 17 of 20 |
-| M6 Compaction by summary | 15 | 10,304 / 11,968 | 2,334 [-4,340, 6,473] | 204.5 / 3,950 | 17,281 / 17,231 | 13,056 / 13,056 | 672 / 819 | 1.2212 / 1.2858 | -0.0060 | 9 of 15 diverged |
-| M7 Sub-agent | 30 | 6,465 / 6,113 | -513 [-1,838, 1,632] | 246.9 / 779.4 | 515 / 518 | 0 / 0 | 373 / 366 | 0.2408 / 0.2378 | 0.0004 | 30 of 30 |
+| Row | Pairs | Median plain / Typeshift | B - A median [95% CI] | Self plain / Typeshift µs | Input | Cached | Output | EUR per 1,000 runs | Typeshift's input, EUR per 1,000 runs | Parity | Flag |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M1 A run | 60 | 2,996 / 2,767 | -24 [-563, 440] | 79.2 / 365.7 | 35 / 35 | 0 / 0 | 208 / 203 | 0.1040 / 0.1016 | 0.0000 | 57 of 60 | unstable |
+| M3 Streaming | 60 | 3,335 / 3,000 | -487 [-879, -41] | 83.8 / 544.5 | 35 / 35 | 0 / 0 | 234 / 220 | 0.1165 / 0.1098 | 0.0000 | 59 of 60 | unstable |
+| M4 Tool round trip, 1 round | 40 | 1,661 / 1,645 | -32 [-201, 196] | 157.5 / 549.2 | 679 / 679 | 0 / 0 | 75 / 82 | 0.1175 / 0.1208 | 0.0000 | 40 of 40 | unstable |
+| M4 Tool round trip, 8 rounds | 20 | 5,837 / 5,736 | 135 [-453, 433] | 466.7 / 1,432 | 3,248 / 3,248 | 0 / 0 | 235 / 224 | 0.5026 / 0.4973 | 0.0000 | 20 of 20 |  |
+| M5 Stored history of 100 entries | 20 | 5,418 / 5,249 | 45 [-2,288, 1,334] | 103.6 / 1,177 | 4,235 / 4,235 | 0 / 0 | 423 / 366 | 0.7112 / 0.6839 | 0.0000 | 9 of 20 diverged | unstable |
+| M5 Stored history of 400 entries | 20 | 4,753 / 5,380 | -21 [-343, 688] | 119.7 / 2,046 | 17,135 / 17,135 | 13,056 / 13,056 | 425 / 456 | 1.0852 / 1.1000 | 0.0000 | 10 of 20 diverged | unstable |
+| M5 Stored history of 1,600 entries | 20 | 2,674 / 2,299 | -648 [-1,521, 1,396] | 236.7 / 7,453 | 69,891 / 69,891 | 69,632 / 69,632 | 182 / 153 | 2.2074 / 2.1935 | 0.0000 | 17 of 20 | unstable |
+| M6 Compaction by summary | 15 | 10,304 / 11,968 | 2,334 [-4,340, 6,473] | 204.5 / 3,950 | 17,281 / 17,231 | 13,056 / 13,056 | 672 / 819 | 1.2212 / 1.2858 | -0.0060 | 9 of 15 diverged | unstable |
+| M7 Sub-agent | 30 | 6,465 / 6,113 | -513 [-1,838, 1,632] | 246.9 / 779.4 | 515 / 518 | 0 / 0 | 373 / 366 | 0.2408 / 0.2378 | 0.0004 | 30 of 30 | unstable |
 
 - **B - A** swings by hundreds of milliseconds either way, and its interval holds zero in all but two rows of the two
   models, one of each sign: the provider's variation hides whatever Typeshift adds.
@@ -194,19 +199,24 @@ On `z-ai/glm-5.3-flash`:
   loopback.
 - **Input tokens** are the same on both sides in every row but two. The sub-agent's run differs by a few tokens, and
   compaction's summary keeps a shorter history than the reducer's, so Typeshift's input costs less there. The
-  output tokens and the EUR move with the model's choices, not with Typeshift.
+  output tokens differ between the sides in both directions, and the EUR per 1,000 runs with them.
 - **Cached input:** the provider reported cached tokens where a request repeats a long prefix, in the stored
   histories and compaction, though none for `z-ai/glm-5.3-flash`'s history of 100 entries. It reported none for the
   short rows, so their EUR are at the full input price.
-- **Parity** counts the pairs that ended alike. A pair that differs does so by the model's choice: an empty answer, or
-  another number of tool calls. `z-ai/glm-5.3-flash` answered one structured-output run without JSON, which fails the
-  whole row, so M12 has no numbers for it.
-- **The first update** of a stream arrives with the provider's first token, which comes after the model's reasoning.
-- **Two more invocations of each model** on the same day agreed in most rows. Their B - A fell outside the first
-  invocation's interval in 4 of 20 rows for `qwen/qwen4-35b-a3b` and 3 of 18 for `z-ai/glm-5.3-flash`, which noise
-  this large allows. The input tokens per row stayed within 2%, moving only where the model's own answers go into
-  the next request, the EUR per 1,000 runs moved by at most 12%, and M12 failed on `z-ai/glm-5.3-flash` in each of
-  the three.
+- **Parity** counts the pairs that did the same thing: as many model calls, the same tools in the same order and an
+  answer from each. A row where fewer than four in five pairs agree reads `diverged`. For a row that differs, the tool
+  reports the first difference and not the side: an empty answer in M1, M3, the stored histories and compaction, and
+  another set of tool calls in M4 and M7.
+- **M12 on `z-ai/glm-5.3-flash`** failed as a whole row in each of the three invocations, with "The response did not
+  contain JSON to be deserialized", so it has no numbers. Run alone once more with `--row M12` on 0.1.0-alpha.8.192, it failed the same way
+  on the plain side, `GetResponseAsync<T>`, after seven pairs in which both sides answered.
+- **The first update** of a stream with text came after 758 ms plain and 811 ms through Typeshift on
+  `qwen/qwen4-35b-a3b`, of whole streams of 980 and 1,024 ms. On `z-ai/glm-5.3-flash` it came after 2,892 and 2,560
+  ms, of 3,335 and 3,000 ms.
+- **Two more invocations of each model** on the same day agreed in most rows. In the second, B - A fell outside the
+  first invocation's interval in 3 of 10 provider rows for `qwen/qwen4-35b-a3b` and 2 of 9 for `z-ai/glm-5.3-flash`,
+  and in the third in one row of each. The input tokens per row stayed within 2%, moving only where the model's own
+  answers go into the next request, and the EUR per 1,000 runs moved by at most 12%.
 
 ## Features without a counterpart
 
@@ -243,9 +253,9 @@ the ledger it carries.
 | `measure [--quick]` | Every scenario against the loopback on this machine, as a table on the console and JSON under `artifacts/performance`. Exits 1 when a row is `unstable` or a pair differs. |
 | `measure <id>` | One scenario, such as `measure M1`, without a file. An unknown id exits 2. |
 | `smoke --offline` | The checks of each call path against a scripted loopback. |
-| `dry-run smoke` or `dry-run measure live [--model 2]` | The plan of a live command, with its worst case in tokens and EUR; spends nothing. Exits 1 when the worst case passes a cap. |
+| `dry-run smoke` or `dry-run measure live [--model 2] [--row <id>]` | The plan of a live command, with its worst case in tokens and EUR; spends nothing. Exits 1 when the worst case passes a cap. |
 | `smoke --spend` | The same checks against your provider. It spends. |
-| `measure live --spend [--model 2]` | The live rows against your provider, on the model of `TYPESHIFT_LIVE_MODEL` or, with `--model 2`, of `TYPESHIFT_LIVE_MODEL_2`. It spends. |
+| `measure live --spend [--model 2] [--row <id>]` | The live rows against your provider, on the model of `TYPESHIFT_LIVE_MODEL` or, with `--model 2`, of `TYPESHIFT_LIVE_MODEL_2`. With `--row`, such as `--row M12`, only that id's rows run, within their own plan. A row that fails names the side that failed. It spends. |
 
 Run `measure` with nothing else on the machine, and on a quiet one if a row is flagged. The commands that spend read
 their target from `TYPESHIFT_LIVE_*` variables and call only that host. The command prints the list when you start it

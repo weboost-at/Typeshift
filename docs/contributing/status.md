@@ -195,25 +195,28 @@ ledger's balance. The generator's own table is under [Known gaps](#known-gaps).
 
 ### Against a real provider
 
-- **Version:** 0.1.0-alpha.8.181 for the smoke.
+- **Version:** 0.1.0-alpha.8.181 for the smoke, and 0.1.0-alpha.8.192 for its rerun.
 - **Date:** 2026-12-17.
 - **Target:** the OpenAI-compatible Chat Completions shape, model `qwen/qwen4-35b-a3b`, with `z-ai/glm-5.3-flash` as
   the second model.
 - **Command:** `smoke --spend`, after its `dry-run`.
 
 The smoke passed 17 of its 19 checks. It sent 34 requests, with 5,664 input and 3,707 output tokens, for 0.0019 EUR.
+The rerun passed 16. It sent 35 requests, with 5,653 input and 4,138 output tokens, for 0.0021 EUR.
 
 | Check | Verdict | Why |
 |---|---|---|
-| `probe`, `run`, `stream`, `structured-output`, `raw-path`, `tool-call`, `approval`, `question`, `resume`, `compaction`, `sub-agent`, `handoff`, `connector`, `resolved-default-provider`, `timeout-fallback`, `timeout`, `burst` | pass | |
-| `cancellation` | fail | The run after the cancelled stream answered with no text. Its other findings held: the stream was cancelled, charged its worst case and gave its slot back. The model answers some runs with no text, as the parity of the live rows on [Performance](../guide/performance.md#against-a-real-provider) shows, and the smoke of 0.1.0-alpha.8.113 passed the check. |
+| `probe`, `run`, `stream`, `raw-path`, `tool-call`, `approval`, `question`, `resume`, `compaction`, `sub-agent`, `handoff`, `connector`, `resolved-default-provider`, `timeout-fallback`, `timeout`, `burst` | pass | |
+| `structured-output` | pass, then inconclusive | In the rerun the answer did not fill the result, also after a retry with a blunter prompt. |
+| `cancellation` | fail in both | The run after the cancelled stream answered with no text, in both runs. Its other findings held: the stream was cancelled, charged its worst case and gave its slot back. The check reads the next run's text alone: unlike the checks whose outcome the model decides, it does not call an empty answer inconclusive when the model reasoned or reached the output cap, so it cannot tell an empty answer of the model from one of the library. The smoke of 0.1.0-alpha.8.113 passed it. |
 | `fallback-unknown-model` | blocked | The provider answers an unknown model with 401, which the policy reads as `Auth` and rightly does not fall back on. |
 
-The ledger, `tools/Typeshift.Tools.Performance/ledger.json`, holds 11 invocations, 7,817 requests, 32,707,463 input
-tokens (27,491,584 of them cached) and 975,214 output tokens. Phase 7 spent 1.4563 EUR at the dated prices of
-[Performance](../guide/performance.md#against-a-real-provider): 0.0019 EUR for the smoke and 1.4544 EUR for six
-`measure live` invocations, three per model, none above 0.32 EUR. The four earlier entries carry no prices, and the
-tool charges them at the dearer model's, so it reads the whole ledger as 1.4730 EUR of its 21.00 EUR cap.
+The ledger, `tools/Typeshift.Tools.Performance/ledger.json`, holds 13 invocations, 7,867 requests, 32,713,641 input
+tokens (27,491,584 of them cached) and 982,945 output tokens. The live runs of 2026-12-17 spent 1.4601 EUR at the
+dated prices of [Performance](../guide/performance.md#against-a-real-provider): 0.0039 EUR for the smoke and its
+rerun, 1.4544 EUR for six `measure live` invocations, three per model, none above 0.32 EUR, and 0.0018 EUR for M12
+alone on `z-ai/glm-5.3-flash`. The four earlier entries carry no prices, and the tool charges them at the dearer
+model's, so it reads the whole ledger as 1.4768 EUR of its 21.00 EUR cap.
 
 ## Related
 
