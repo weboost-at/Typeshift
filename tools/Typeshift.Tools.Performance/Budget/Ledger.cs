@@ -72,7 +72,15 @@ internal sealed class Ledger
             stream.Flush(flushToDisk: true);
         }
 
-        File.Move(temporary, _path, overwrite: true);
+        try
+        {
+            File.Move(temporary, _path, overwrite: true);
+        }
+        catch
+        {
+            File.Delete(temporary);
+            throw;
+        }
     }
 
     private static string? Repository()

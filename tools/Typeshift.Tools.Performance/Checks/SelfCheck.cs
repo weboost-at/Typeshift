@@ -67,6 +67,8 @@ internal sealed partial class SelfCheck(TimeProvider time)
                 Given_A_Cancelled_Wait_For_A_Slot_Its_Reservation_Is_Released),
             (nameof(Given_A_Temporary_Name_Already_Taken_The_Ledger_Is_Still_Written),
                 Given_A_Temporary_Name_Already_Taken_The_Ledger_Is_Still_Written),
+            (nameof(Given_A_Ledger_Move_That_Fails_No_Temporary_File_Stays),
+                Given_A_Ledger_Move_That_Fails_No_Temporary_File_Stays),
             (nameof(Given_The_Loopback_The_Live_Guard_Refuses_It), Given_The_Loopback_The_Live_Guard_Refuses_It),
             (nameof(Given_Missing_Configuration_Each_Variable_Is_Named),
                 Given_Missing_Configuration_Each_Variable_Is_Named),
@@ -463,6 +465,28 @@ internal sealed partial class SelfCheck(TimeProvider time)
 
         Expect(account.Reserved == (0, 0), $"{account.Reserved} stays reserved");
         Expect(account.FreeSlots == 1, $"{account.FreeSlots} slots are free");
+    }
+
+    // A directory at the ledger's path makes the move fail after the temporary file was written
+    private Task Given_A_Ledger_Move_That_Fails_No_Temporary_File_Stays()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"typeshift-ledger-{Guid.NewGuid():N}.json");
+        Directory.CreateDirectory(path);
+        try
+        {
+            var ledger = Ledger.Empty(path);
+
+            Throws<IOException>(() => ledger.Record(Entry(requests: 1)));
+
+            Expect(Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + ".*.tmp").Length == 0,
+                "a temporary file stayed");
+        }
+        finally
+        {
+            Directory.Delete(path);
+        }
+
+        return Task.CompletedTask;
     }
 
     private Task Given_A_Temporary_Name_Already_Taken_The_Ledger_Is_Still_Written()
