@@ -139,3 +139,25 @@ Fixes 36-39 and 41-43 go to PC5's builder as its first step, so PC5's reviewer s
     page says so.
 47. **M6's plain side keeps 104 messages**, so both final requests are about 2.9k tokens (11,740 B and 11,785 B):
     accepted, closes ruling 27.
+
+## Review of PC4 (`1f9e31d0..3c324fc8`, reviewer sonnet, two high)
+
+Verified: `LiveSizes.ShapeRequests` is 12 (`Live/LiveSizes.cs:27`), its comment "up to three more calls".
+
+48. **T1 is reserved at 12 requests but needs about 15 (high): accepted.** `ShapeRequests` counted per shape in its
+    comment (9 first requests, +2 for the tools shape, +4 for the sub-agent shape) plus a margin for a model that
+    calls a tool twice; a `check` case that counts T1's requests against the stand-in and compares with the plan.
+49. **Nothing makes the plan bound what `measure live --spend` sends (high): accepted.** Before the first request,
+    `measure live --spend` refuses unless `Plan.MeasureLive` fits the effective caps; and during the run, a row stops
+    once its own requests pass its planned count by more than 50% (retries, extra tool rounds included). PC6 also sets
+    `TYPESHIFT_LIVE_MAX_REQUESTS` and `TYPESHIFT_LIVE_RUN_CAP_EUR` at 1.5x the plan per model (lowering only). `check`
+    cases for both refusals. The 5 EUR run cap and the 21 EUR ledger cap always held; this keeps runs near the plan.
+50. **One live row's failure skips later rows and the loopback pass (medium): accepted.** A failure is recorded per
+    row (M12's invalid JSON as a failed run) and the remaining rows go on; the loopback pass runs first.
+51. **T1 discards its table on a later failure (medium): accepted**, each shape row printed as it completes.
+52. **M6 and M5 sizes assume the happy path (low): covered by 49's per-row stop.**
+53. **`UsageTap._byRun` entries outside a `perf.run` remain (low): accepted**, cleared at the end of each row.
+54. **M11 plain keeps no partial assistant message (low): accepted**, the note says "the cancelled user turn".
+
+Two high: 48-54 go to a fresh strongest builder alone, after PC5 and before PC6 (slice PC4-fix), reviewed beside PC6's
+first offline steps. PC6 does not spend until the fix is reviewed.
