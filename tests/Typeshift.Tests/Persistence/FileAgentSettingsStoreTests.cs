@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Typeshift.Tests.Agents.Support;
+using Typeshift.Tests.Hosting.Support;
 using Typeshift.Tests.Persistence.Support;
 using Typeshift.Tests.Testing.Fakes;
 using FluentAssertions;
@@ -360,6 +361,44 @@ public sealed class FileAgentSettingsStoreTests : AgentTestBase
 
         // Assert
         (await save).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Given_A_Settings_File_Held_Open_By_A_Reader_The_Save_Waits_Until_It_Lets_Go()
+    {
+        // Arrange
+        var file = new HeldSettingsFile();
+        var clock = new WatchedClock(Time, TimeSpan.FromMilliseconds(5));
+        var store = new FileAgentSettingsStore(_folder, clock) { Move = file.Move };
+
+        var save = store.SaveAsync(Data.Persistence.Kind, "{}", 0, Ct);
+        await clock.Started.WaitAsync(Ct);
+
+        // Act
+        file.LetGo();
+        Time.Advance(TimeSpan.FromMilliseconds(5));
+
+        // Assert
+        (await save).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Given_A_Settings_File_Held_Open_Past_The_Bound_The_Save_Fails_Naming_It()
+    {
+        // Arrange
+        var clock = new WatchedClock(Time, TimeSpan.FromMilliseconds(5));
+        var store = new FileAgentSettingsStore(_folder, clock) { Move = new HeldSettingsFile().Move };
+        await new FileAgentSettingsStore(_folder).SaveAsync(Data.Persistence.Kind, "{}", 0, Ct);
+
+        var save = store.SaveAsync(Data.Persistence.Kind, "{}", 1, Ct);
+        await clock.Started.WaitAsync(Ct);
+
+        // Act
+        Time.Advance(TimeSpan.FromSeconds(30));
+
+        // Assert
+        await FluentActions.Awaiting(() => save).Should().ThrowAsync<TimeoutException>()
+            .WithMessage($"{OnlyFile()} has been held*30 seconds*");
     }
 
     [Fact]

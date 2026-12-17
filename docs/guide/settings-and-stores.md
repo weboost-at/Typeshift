@@ -194,7 +194,8 @@ folder, since a save takes a lock file of its kind first.
   file names its kind, so a load of the other kind throws; give one of the agents a `WithStorageKind` of its own.
 - A save waits up to 30 seconds for the lock file, `settings/ResearchAgent.json.lock` here, and then throws a
   `TimeoutException` that names it, so a program that hangs while it holds the lock cannot hang your saves. The lock
-  file stays in the folder between saves.
+  file stays in the folder between saves. On Windows, a save also waits up to 30 seconds for a program that holds
+  the settings file itself open, since Windows replaces no open file.
 - A file that is no JSON, or whose JSON has another shape than the store writes, fails the load with an
   `InvalidDataException` that names the file and the shape.
 - `WithFileStore` is a call of the chain like the others, so it needs no `using` of its own, inside
