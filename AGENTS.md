@@ -13,7 +13,7 @@ the playbook. That is meant to be enough; if you had to dig for something, add i
 | Tool settings: configurable members, overrides | `docs/guide/tool-settings.md`; D18, D19 | `.claude/skills/extend-settings` |
 | Runtime behavior or public API | `docs/contributing/architecture.md`; the subject's decisions | `.claude/skills/add-runtime-feature` |
 | Fix a bug | "Bug fix" in the change checklist under "Docs"; `docs/contributing/status.md#known-gaps` | the playbook of the code the fix touches |
-| Remove or change public API | "Removed or changed public API" in the change checklist under "Docs"; `docs/contributing/releasing.md#breaking-changes-during-the-alpha` | `.claude/skills/add-runtime-feature` |
+| Remove or change public API | "Removed or changed public API" in the change checklist under "Docs"; from the first beta only an `[Experimental]` member may change (D91): `docs/contributing/releasing.md#compatibility-from-the-first-beta` | `.claude/skills/add-runtime-feature` |
 | Bump a dependency | "Dependency bump" in the change checklist under "Docs" | none: the row names the files |
 | Docs, README, the code they show | `docs/contributing/writing.md`; "Docs" below | `.claude/skills/update-docs` |
 | Audit the docs for drift and rule breaks | "Docs" below | `.claude/skills/review-docs` |
@@ -150,7 +150,7 @@ style; the essentials:
 
 | Fact | Canonical page | Also mentioned in |
 |---|---|---|
-| What Typeshift is for, what it builds on and leaves to you, how its pieces fit, that it is in alpha and that the site describes `main` | `guide/what-is-typeshift.md` | `index.md`, `README.md` and `src/Typeshift/PACKAGE.md`, the package's README on nuget.org (the pitch) |
+| What Typeshift is for, what it builds on and leaves to you, how its pieces fit, that it is in beta and what the beta promises, and that the site describes `main` | `guide/what-is-typeshift.md` | `index.md`, `README.md` and `src/Typeshift/PACKAGE.md`, the package's README on nuget.org (the pitch) |
 | How Typeshift compares with Microsoft Agent Framework, and when to pick which | `guide/what-is-typeshift.md#typeshift-and-agent-framework` | `running-agents.md#use-an-agent-in-agent-framework` (an agent as its `AIAgent`) |
 | What an app must do itself before it ships | `guide/what-is-typeshift.md#before-you-ship` | each duty's own page, which the checklist links |
 | Package setup, requirements, ids | `guide/registration.md` | `getting-started.md` (the steps) |
@@ -194,7 +194,7 @@ style; the essentials:
 | Change | Touch |
 |---|---|
 | New public API a user calls | Its feature's guide page (a sample region, then mdsnippets), its reference page, the glossary if it adds a term, and the guide link in the summary of a new entry point. When it changes the first run: the quick start of `src/Typeshift/PACKAGE.md` and, as a proposal to the owner, of `README.md` |
-| Removed or changed public API | Its line under Changed or Removed in `CHANGELOG.md`, with the call before and after; the reviewed `PublicApi.verified.txt`, and `KnownTypes.StampVersion` raised when `GeneratedContract.verified.txt` changes (D7); the demos built; every page, sample and XML doc that names the old call: grep for it |
+| Removed or changed public API | Its line under Changed or Removed in `CHANGELOG.md`, with the call before and after; the reviewed `PublicApi.verified.txt`; from the first beta only an `[Experimental]` member changes, and `GeneratedContract.verified.txt` and `KnownTypes.StampVersion` stay (D91, D7); the demos built; every page, sample and XML doc that names the old call: grep for it |
 | New builder or `AddTypeshift()` chain call | `builders.md` or `registration.md#the-chain`, the guide page that teaches it, a sample region that shows it. A builder call of a toolset or an agent only returns the next builder or records a value at runtime (D4): the parser, its model and the emitter carry what it declares, and the analyzer checks its arguments (the `change-generated-code` playbook) |
 | New or changed diagnostic | `diagnostics.md` row and section with its failing example, a region of `DiagnosticSources.cs` (guard tests check both), the guide page that states the rule |
 | New exception a user can meet, or a changed message | Its row in `docs/guide/diagnostics.md#errors-at-run-time`, quoting the words the message always holds (`RunTimeErrorTests` checks them), the `<exception>` tag of each public member that throws it, the guide page that explains it |
