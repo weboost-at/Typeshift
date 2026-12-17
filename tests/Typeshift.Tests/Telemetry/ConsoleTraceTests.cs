@@ -5,6 +5,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Typeshift.Tests.Agents.Support;
 using Typeshift.Tests.Approval.Support;
+using Typeshift.Tests.Decisions.Support;
 using Typeshift.Tests.Hosting.Support;
 using Typeshift.Tests.MultiAgent.Support;
 using Typeshift.Tests.Telemetry.Support;
@@ -18,7 +19,7 @@ namespace Typeshift.Tests.Telemetry;
 // D95: the trace writes what the spans of its own runtime's runs hold, so every line here is one of this test's runs.
 // The class runs beside no other test, whose listener would record the spans a test here reads the sampling of
 [Collection(SpanListeners.Collection)]
-public sealed class ConsoleTraceTests : MultiAgentTestBase
+public sealed class ConsoleTraceTests : QuestionTestBase
 {
     private const string Duration = @"\d+\.\d{2} s";
 
@@ -168,6 +169,52 @@ public sealed class ConsoleTraceTests : MultiAgentTestBase
     }
 
     [Fact]
+    public async Task Given_An_Answer_The_Continuing_Run_Writes_What_Became_Of_The_Call()
+    {
+        // Arrange
+        ChatClient
+            .Reply(Call(Data.Tool.CallId, "close_ticket", ("number", Data.Agent.Ticket.Default)))
+            .Reply(Text(Data.Tool.Answer));
+        var asked = await Chat.RunAsync(Data.Tool.Question, cancellationToken: Ct);
+        var decision = asked.Decisions.OfType<ApprovalDecision>().Single();
+
+        // Act
+        await AnswerAsync(decision.Approve());
+
+        // Assert
+        Trace.Steps.Should().Contain($"close_ticket approved, decision {decision.Id}");
+    }
+
+    [Fact]
+    public async Task Given_A_Plan_It_Writes_That_The_Run_Asks_Approval_Of_It()
+    {
+        // Arrange
+        ChatClient.Reply(Call(Data.Tool.CallId, "exit_plan_mode", ("plan", Data.Tool.Answer)));
+
+        // Act
+        var response = await Asking.RunAsync(
+            Data.Tool.Question,
+            settings: new() { Mode = AgentMode.Plan },
+            cancellationToken: Ct);
+
+        // Assert
+        Trace.Steps[^2].Should().Be($"asks approval of the plan, decision {response.Decisions.Single().Id}");
+    }
+
+    [Fact]
+    public async Task Given_Questions_It_Writes_That_The_Run_Asks_Them()
+    {
+        // Arrange
+        ChatClient.Reply(Ask(Data.Tool.CallId));
+
+        // Act
+        var response = await Asking.RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Trace.Steps[^2].Should().Be($"asks questions, decision {response.Decisions.Single().Id}");
+    }
+
+    [Fact]
     public async Task Given_A_Run_That_Fails_Its_End_Line_Names_The_Exception()
     {
         // Arrange
@@ -209,6 +256,25 @@ public sealed class ConsoleTraceTests : MultiAgentTestBase
 
         // Assert
         Trace.Steps[^2].Should().Be($"retry {ProbeAgent.Model} on {ProbeAgent.ModelProvider} after Unavailable");
+    }
+
+    [Fact]
+    public async Task Given_A_Fallback_Under_A_Model_Policy_It_Writes_The_Fallback_Before_The_End()
+    {
+        // Arrange
+        ChatClient
+            .Reply(new HttpRequestException(Data.Agent.Reason, null, HttpStatusCode.ServiceUnavailable))
+            .Reply(Text(Data.Tool.Answer));
+        var from = $"{ProbeAgent.Model} on {ProbeAgent.ModelProvider}";
+        var to = $"{Data.Agent.Model} on {ProbeAgent.ModelProvider}";
+
+        // Act
+        await Host<ProbeAgent>()
+            .WithModelPolicy(ModelPolicy.Handle(ModelFailure.Unavailable).FallbackToModel(Data.Agent.Model))
+            .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Trace.Steps[^2].Should().Be($"fallback from {from} to {to} after Unavailable");
     }
 
     [Fact]
