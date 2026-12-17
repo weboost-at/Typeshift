@@ -36,7 +36,10 @@ internal sealed class ConversationChatClient(
     {
         SynchronizationContexts.Leave();
         var resolved = WithNewConversation(messages, created.ForCall(options));
-        using var activity = Telemetry.StartRun(agent, resolved, InnerClient);
+
+        // D95: resolved first, since the first resolution adds the trace's listener, which the run's span needs
+        var trace = services.GetService<ConsoleTrace>();
+        using var activity = Telemetry.StartRun(agent, resolved, InnerClient, trace);
 
         try
         {
@@ -70,7 +73,10 @@ internal sealed class ConversationChatClient(
     {
         SynchronizationContexts.Leave();
         var resolved = WithNewConversation(messages, created.ForCall(options));
-        using var activity = Telemetry.StartRun(agent, resolved, InnerClient);
+
+        // D95: resolved first, since the first resolution adds the trace's listener, which the run's span needs
+        var trace = services.GetService<ConsoleTrace>();
+        using var activity = Telemetry.StartRun(agent, resolved, InnerClient, trace);
         var usage = new UsageDetails();
         var conversation = Named(resolved);
 

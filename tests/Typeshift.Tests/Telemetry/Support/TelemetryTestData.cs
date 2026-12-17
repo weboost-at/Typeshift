@@ -10,6 +10,9 @@ public class TelemetryTestData(Faker faker)
 
     public ChatClientMetadata SecondBackend { get; } = BackendOf("globex", faker);
 
+    // Longer than a line of the console trace shows of a tool's arguments or result
+    public string LongQuery { get; } = faker.Random.AlphaNumeric(300);
+
     // The models a provider makes a client each for, as OpenAI's GetChatClient(model) does
     public IReadOnlyList<string> Models { get; } =
         [.. Enumerable.Range(1, 3).Select(number => $"{faker.Hacker.Noun()}-model-{number}")];

@@ -219,6 +219,54 @@ what your customers wrote and what your tools read for them. Turn it on only whe
 data.
 :::
 
+## Runs in the console
+
+While you develop, `WithConsoleTrace()` writes each run's steps to the console, one line each, with no
+OpenTelemetry setup and no dashboard. It reads the same spans an exporter receives, so you see a run's model calls,
+tool calls and decisions in the order they end:
+
+<!-- snippet: console-trace -->
+<a id='snippet-console-trace'></a>
+```cs
+await using var runtime = TypeshiftRuntime.Create(client, typeshift => typeshift.WithConsoleTrace());
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Observability.cs#L58-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-console-trace' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A run that calls a sub-agent and then waits for an approval writes:
+
+```text
+[typeshift 3fa2c1] support_agent: run started, gpt-4o-mini on openai, conversation 42
+[typeshift 3fa2c1] support_agent: chat gpt-4o-mini, 1.24 s, 812 in / 64 out tokens
+[typeshift 3fa2c1]   billing_agent: run started, gpt-4o-mini
+[typeshift 3fa2c1]   billing_agent: chat gpt-4o-mini, 0.61 s, 402 in / 30 out tokens
+[typeshift 3fa2c1]   billing_agent: run ended, 0.70 s, 402 in / 30 out tokens
+[typeshift 3fa2c1] support_agent: tool billing_agent, 0.71 s
+[typeshift 3fa2c1] support_agent: chat gpt-4o-mini, 0.90 s, 1310 in / 41 out tokens
+[typeshift 3fa2c1] support_agent: asks approval of close_ticket, decision 0196f2a1c3d84e5f9a0b
+[typeshift 3fa2c1] support_agent: run ended waiting for 1 decision, 2.95 s, 2122 in / 105 out tokens
+```
+
+- Each line starts with its run's tag, six hex digits of the run's span id, then the agent and the step. Lines of
+  runs that overlap stay apart by their tags, and a sub-agent's lines share its caller's tag, indented under it.
+- A run's [retries and fallbacks](#retries-and-fallbacks) and its [decisions](#decisions) come just before its end
+  line, since its span carries them as events.
+- A tool's arguments and result appear only when [message content](#message-content) is on, as on the spans. The
+  messages of a model call never do: your app has the answer itself. An exception's message always does.
+- `WithConsoleTrace(Console.Error)` writes to standard error, for a console app whose standard output is its product.
+  Any `TextWriter` works, and a later call replaces the earlier writer.
+- It works in a runtime from [`TypeshiftRuntime.Create`](./registration.md#the-runtime) without a logger, and it
+  leaves what OpenTelemetry records as it is: the trace creates the spans your app's sampler drops, but never records
+  them, so no exporter sends them.
+- While the trace listens, every run has a current span, so an `HttpClient` sends a `traceparent` header to the
+  provider, marked as not sampled when nothing else records the run.
+- The lines are for people. Their wording may change in any release, so no code of yours should parse them.
+
+::: warning The trace belongs to development
+The lines go wherever your app's console goes, such as a container's log. With message content on they hold what
+your customers wrote and what your tools read for them, so leave the trace out of a production build.
+:::
+
 ## See a run locally
 
 While you develop, the [Aspire dashboard](https://aspire.dev/dashboard/standalone/) shows your app's spans, metrics
@@ -244,7 +292,7 @@ services.AddOpenTelemetry()
     .WithLogging()
     .UseOtlpExporter();
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Observability.cs#L55-L61' title='Snippet source file'>snippet source</a> | <a href='#snippet-otlp-export' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Observability.cs#L81-L87' title='Snippet source file'>snippet source</a> | <a href='#snippet-otlp-export' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 - `UseOtlpExporter()` sends the spans, the metrics and the logs to `http://localhost:4317`, unless the environment

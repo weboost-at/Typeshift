@@ -15,7 +15,8 @@ internal static class Telemetry
 
     private static readonly ActivitySource Source = new(SourceName);
 
-    public static Activity? StartRun(Agent agent, ResolvedChatOptions options, IChatClient client)
+    public static Activity? StartRun(
+        Agent agent, ResolvedChatOptions options, IChatClient client, ConsoleTrace? trace)
     {
         var activity = Source.StartActivity($"invoke_agent {agent.Name}", ActivityKind.Internal);
         if (activity is null) return null;
@@ -35,6 +36,8 @@ internal static class Telemetry
         activity.SetTag("typeshift.provider", options.Provider?.ToString());
         activity.SetTag("gen_ai.conversation.id", ConversationChatClient.GetConversation(options)?.ToString());
 
+        // D95: the mark of the trace that prints the run, before the run's first child span
+        trace?.Started(activity);
         return activity;
     }
 

@@ -51,7 +51,7 @@ that no row names, and on a name that is no test class.
 | Sub-agents | `SubAgentTests`, `SubAgentResultTests`, `SubAgentUsageTests`, `OpenDecisionBackgroundTests` |
 | Handoffs | `HandoffTests` |
 | MCP servers | `McpTests` |
-| Spans, metrics and logs | `TelemetryTests`, `DecisionTelemetryTests`, `LogEventTests` |
+| Spans, metrics and logs, the console trace | `TelemetryTests`, `DecisionTelemetryTests`, `LogEventTests`, `ConsoleTraceTests` |
 | What a run allocates | `AllocationBudgetTests` |
 | The generator: toolsets, tool names, XML docs | `ToolsetGenerationTests`, `ToolNamesTests`, `XmlDocsTests` |
 | The generator: agents, their hosts, modules | `AgentGenerationTests` |

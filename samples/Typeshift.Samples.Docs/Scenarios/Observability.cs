@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
@@ -48,6 +49,31 @@ internal static class Observability
         }
 
         ExpectOneTree(spans, "a streaming run");
+    }
+
+    // The trace of a console app's runtime, which writes each run's steps; the check reads them from a writer, without
+    // message capture, so no line holds the city the tool was called with
+    public static async Task RunConsoleTraceAsync(IChatClient client)
+    {
+        // begin-snippet: console-trace
+        await using var runtime = TypeshiftRuntime.Create(client, typeshift => typeshift.WithConsoleTrace());
+        // end-snippet
+
+        var trace = new StringWriter();
+
+        await using var traced = TypeshiftRuntime.Create(client, typeshift => typeshift.WithConsoleTrace(trace));
+        await using var research = traced.CreateHost<ResearchAgent>();
+
+        await research.RunAsync("Salzburg");
+        var lines = trace.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+
+        if (!lines.Any(line => line.Contains("research_agent: chat "))
+            || !lines.Any(line => line.Contains("research_agent: tool find_companies, "))
+            || !lines[^1].Contains("research_agent: run ended, "))
+            throw new InvalidOperationException("Expected the trace's chat, tool and end lines of the run.");
+
+        if (lines.Any(line => line.Contains("Salzburg")))
+            throw new InvalidOperationException("Expected no line of the trace to hold the tool's arguments.");
     }
 
     public static void ShowOtlpExport(IServiceCollection services)

@@ -794,6 +794,7 @@ public Typeshift.ToolsetUse<TToolset> Typeshift.ToolsetUse<TToolset>.RequiresApp
 public sealed class Typeshift.TypeshiftBuilder
 public Microsoft.Extensions.DependencyInjection.IServiceCollection Typeshift.TypeshiftBuilder.Services { get; }
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithApprovalRule<TRule>() where TRule : class, Typeshift.IToolApprovalRule
+public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithConsoleTrace(System.IO.TextWriter? writer = null)
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithConversationTracker<TId>() where TId : notnull
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithDefaultProvider<TProviderId>(TProviderId provider) where TProviderId : notnull
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithDefaultProviderResolver<TResolver>() where TResolver : class, Typeshift.IDefaultProviderResolver

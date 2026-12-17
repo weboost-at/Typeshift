@@ -124,6 +124,7 @@ The table lists every entry by its ID, with the section that holds it and whethe
 | D92 | [A default provider resolved for each run](#d92) | Runtime | In force |
 | D93 | [A run's cost is measured against a loopback provider and checked against a real one](#d93) | Repository | In force |
 | D94 | [A decision's content leaves Typeshift by a call on your JSON options, and names its call](#d94) | Conversations | In force |
+| D95 | [The console trace prints the run's spans](#d95) | Runtime | In force |
 
 ## Registration and the generator
 
@@ -1339,6 +1340,27 @@ The table lists every entry by its ID, with the section that holds it and whethe
   its exception as an event, as the span of a run that survived a store's failure does.
 - **Where:** `Telemetry/Telemetry.cs`, `Telemetry/InstrumentedClients.cs`, `Telemetry/LogEvents.cs`,
   `Conversations/ConversationChatClient.cs` (`GetStreamingResponseAsync`).
+
+### D95. The console trace prints the run's spans {#d95}
+
+- **Status:** agent, for 1.0.0-beta.1, from the owner's extras.
+- **Decision:** `WithConsoleTrace(writer)` registers a singleton that listens to the `Typeshift` source and writes a
+  line when a run starts and when each run, model call and tool call ends, with the run's retry, fallback and decision
+  events before its end. It reads only what the spans hold, so content appears only where the spans carry it (D36).
+  It samples `AllData`, never `AllDataAndRecorded`, so what an exporter receives and the sampled flag a request carries
+  stay as the app's sampler set them. A run's span carries the trace that prints it, set as the run starts, so a trace
+  prints its own runtime's runs and, by their parents, the spans under them.
+- **Details:** the trace starts with the first run that resolves it and stops when the container is disposed. A run
+  without one looks it up once and finds nothing. Each line is one `WriteLine` on a synchronized writer, tagged with
+  six hex digits of the outermost run's span id. A span whose nearest run is another runtime's, or no traced run's,
+  writes nothing. A writer that throws stops the trace and the run goes on. The lines are for people: their wording
+  may change in any release.
+- **Where:** `Telemetry/ConsoleTrace.cs`, `Telemetry/Telemetry.cs` (`StartRun`),
+  `DependencyInjection/TypeshiftBuilder.cs`, `Conversations/ConversationChatClient.cs`.
+- **Alternatives:** a log event for each step, printed by a console logger, which adds events and cost to every run, a
+  logging provider to depend on and a second account of what the spans record; a run middleware, which sees no model
+  or tool call and sits below the conversation; a listener for the whole process, as the demos had, which prints other
+  runtimes' runs and, recording, makes an exporter send spans its sampler dropped.
 
 ### D37. No built-in toolsets {#d37}
 

@@ -95,6 +95,7 @@ references. Your app's own toolsets and agents need a call to `AddTypeshift()` i
 | `WithRunMiddleware<TMiddleware>()` | One more `IRunMiddleware`, which wraps every run | Scoped |
 | `WithToolMiddleware<TMiddleware>()` | One more `IToolMiddleware`, which wraps every tool call | Scoped |
 | `WithMcpToolProvider<TProvider>()` | The `IMcpToolProvider` of agents with `UseMcpServer` | Scoped |
+| `WithConsoleTrace(writer)` | A trace of each run's steps, one line each, to the console or to `writer`, while you develop ([Runs in the console](./observability.md#runs-in-the-console)) | Singleton |
 
 - A store keeps agents' own settings, settings ids, conversations and their decisions across restarts. Without any
   store, they are kept in memory, and the first save logs a warning. `WithStore<TStore>()` registers your class as

@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `AddTypeshift().WithConsoleTrace()` writes each run's steps to the console while you develop, one line each: the
+  run's start and end with its model, provider, duration and tokens, each model call and tool call, and its retries,
+  fallbacks and decisions. Every line names its run, so concurrent runs stay apart. Tool arguments and results appear
+  only when `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` is `true`, as on the spans, and what OpenTelemetry
+  records stays as it is. `WithConsoleTrace(Console.Error)` writes to another writer.
 - `options.AddTypeshiftContentTypes()`, on `JsonSerializerOptions` of your own, adds `DecisionRequestContent`, the
   content a response that waits carries its decisions in, with a contract of its own, and Microsoft.Extensions.AI's
   contracts after the options' own resolvers, so a whole `ChatResponse` or update serializes, as AG-UI's conversion
