@@ -47,3 +47,15 @@ Answers and rulings, newest section last.
     the app builds itself; plan 1.5 asks for it.
 13. **Accepted (low): `chat-endpoint.md` says a `LoggingChatClient` at trace level serializes contents,** which no
     test or sample shows. Fix: drop it from the page; D94 keeps it as context. Rides in E3.
+
+## Review of E2 (sonnet, 2026-12-17, phase 5 session): 0 high/medium, 4 low
+
+14. **Rejected (low): a 157-character line in `chat-endpoint.md`.** `docs:check` passed in E2's FULL GREEN; the
+    docs rules set no wrap width for prose.
+15. **Accepted (low): the page and the CHANGELOG promise what a generic AG-UI frontend shows,** which no scenario
+    checks. Fix: say the interrupt uses AG-UI's tool approval fields; drop what a frontend does with them. Rides in E4.
+16. **Accepted (low): a decision without `CallId` (content the app made) no longer becomes an interrupt.** Safe
+    default: such a decision maps to the interrupt it had before E2, so no decision is dropped; a scenario or the
+    page's sentence states it only if a check covers it. Rides in E4.
+17. **Accepted (low): `MeasureChecks`' comment says "every run of L4 called the tool"; the check requires at least
+    one.** Fix: reword the comment to what the check does (ruling 64 only asks that the row say how many). Rides in E4.

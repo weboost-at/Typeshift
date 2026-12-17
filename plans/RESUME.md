@@ -110,8 +110,8 @@ The successor's prompt:
 - The build's branch: `claude/exciting-edison-ez1nds`.
 - Phase 4 done; LP5b reviewed (live-provider decisions 67-71; 67, 69, 71 ride in E2).
 - Phase 5: E1 landed (`438ba1c..d41028d`, opus, FULL GREEN, 2668 tests, D94), reviewed (extras decisions 10-13;
-  10, 11, 13 ride in E3). E2 landed (`d867b25..00a1c64`, sonnet, FULL GREEN). Running: E2's reviewer beside E3's
-  builder. Next: E4.
+  10, 11, 13 ride in E3). E2 landed (`d867b25..00a1c64`, sonnet, FULL GREEN), reviewed (extras 14-17; 15-17 ride in
+  E4). E3 landed (`74c369c..cde5dbe`, opus, FULL GREEN, 2684 tests, D95). Running: E3's reviewer beside E4's builder.
 - The offline numbers are unstable on this VM (ruling 22, owner call 15). M5 growth is a known gap (ruling 39).
 - Builders commit subjects over 72 characters at times (ruling 16); every brief says never.
 - The endpoint: credential and environment variables saved; prices open (owner calls 16, 17, 18).
