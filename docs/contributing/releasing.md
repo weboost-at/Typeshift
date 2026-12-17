@@ -82,13 +82,12 @@ nuget.org keeps later packages under the name.
    dotnet run --project tools/Typeshift.Tools.Performance -c Release -- measure
    ```
 
-   `measure` runs every scenario against a loopback provider on this machine, with nothing else running, and takes
-   up to ten minutes. It exits 1 when a row is `unstable`, which means the machine was busy: run it again. Compare the
-   table with [Status](./status.md#measurements), and update it when a number moved for a reason the changelog names.
-   A number of another machine is not comparable, so read the difference between B and A within one run first. When
-   the environment holds a key for a real provider, run `smoke --spend` as well, after `dry-run smoke` showed the
-   plan within the caps; a release that lifts an `[Experimental]` mark needs a passing smoke. `check.sh` already runs
-   `smoke --offline`, the same checks against the loopback, so a change to the tool shows there first.
+   `measure` runs every scenario against a loopback provider on this machine, with nothing else running. Compare its
+   table with [Status](./status.md#measurements), whose notes say how long a run takes and how to read a row, and
+   update it when a number moved for a reason the changelog names. When the environment holds a key for a real
+   provider, run `smoke --spend` as well, after `dry-run smoke` showed the plan within the caps; a release that lifts
+   an `[Experimental]` mark needs a passing smoke. `check.sh` already runs `smoke --offline`, the same checks against
+   the loopback, so a change to the tool shows there first.
 
 6. Commit, then tag and push the tag:
 
