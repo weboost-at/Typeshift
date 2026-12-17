@@ -105,18 +105,21 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-17, end of the phase 6 session, extended by the owner)
+## Latest state (2026-12-17, end of the phase 7 session)
 
-- The build's branch: `claude/exciting-edison-ez1nds`. Phases 1-6 done; E5 and E5-fix landed and reviewed.
-- The owner (2026-12-17, `request.md` last section) gave: the go for AGENTS.md (A1 landed `34d39a77`), prices
-  (`live-provider/decisions.md` Endpoint), phase 7 (plain M.E.AI against Typeshift, more tokens, documented on the
-  site) and phase 8 (the beta deployment), and allowed successor sessions.
-- **PC1-PC6 and PC4-fix landed** (rulings 14-78); PC6 spent 1.4563 EUR. **Next: the PC6 review**, then its fixes, then phase 8 (R1).
-  1-13 in `perf-compare/`. A1 needs no review. Phase 7 changes tools and docs only: no CHANGELOG line, the beta.1
-  section stays as it is until R1 re-dates it.
-- Phase 7 may take two sessions (6 slices); end one at about 90 calls as usual.
+- The build's branch: `claude/exciting-edison-ez1nds`. Phases 1-7 done: PC1-PC6 with PC4-fix and PC6-fix landed and
+  reviewed (perf-compare rulings 14-88); last code commit `d7bdc679`. Phase 7 spent 1.4602 EUR of 20; the tool's
+  ledger reads about 1.48 of 21.
+- **Next: slice CX** (row 24c, strongest, alone): the smoke's `cancellation` empty answer after a cancelled stream
+  (ruling 86). Its reviewer also reads `4d0a9f68..d7bdc679` (ruling 87). Then phase 8, R1.
+- The owner asked (2026-12-17) whether the beta can be released now; they were told phase 7 lands first by default
+  and offered opening the release PR at once. No answer yet: if one arrives saying "release now", run CX's
+  investigation only if it fits before R1, otherwise go straight to R1 and list CX in the PR's description.
 - Phase 8: R1 opens the PR and asks the owner once before merge and tag (owner call 23); `STATE` `owner` while
   waiting.
-- Not fixed and known: `docs/contributing/decisions.md:2519` runs 121 columns. M5 growth is a known gap (ruling 39).
+- Not fixed and known: `docs/contributing/decisions.md:2519` runs 121 columns. Commit messages `20809090` (body 73-74)
+  and `7004b6c2` (subject 76) exceed the limits; not rewritten.
+- Prices for live runs are not in the environment: briefs give them as command variables
+  (`live-provider/decisions.md` "Endpoint", perf-compare ruling 2).
 - The local branch of a fresh clone can be stale (RESUME step 4): check `git branch --show-current` before any
   history command.

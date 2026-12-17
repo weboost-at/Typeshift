@@ -73,3 +73,6 @@ a fresh table is wanted. The smoke itself was observed on alpha.8.113: 18 pass, 
   run 2 finished with unstable rows. Medians (us, B - A): M1 116.7, M2 36.3, M4 101.6 for 1 round, 276.7 for 4.
   Bytes equal `status.md`. `status.md` unchanged. The M10 crash is a tool flake under load; owner call 20.
 - Demos built and ran offline; AOT and trimmed runs check the trace (ruling 28: the traced answer equals the first).
+
+- **Before the tag:** slice CX settles the smoke's `cancellation` empty answer (perf-compare ruling 86): a fix with
+  its CHANGELOG line, or a Known gaps entry.

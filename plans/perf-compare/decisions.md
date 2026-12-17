@@ -248,3 +248,14 @@ failure (`plans/tmp/pc6-live-g1.out`, "Failed: M12 ... InvalidOperationException
 85. **"Phase 7" in status.md (low): accepted**, "the live runs of 2026-12-17".
 
 79-85 go to PC6-fix (strongest, it spends a little), before phase 8.
+
+## Orchestrator, PC6-fix hand-back (2026-12-17), end of phase 7's builds
+
+86. **The smoke's `cancellation` failed twice** (PC6 and its rerun): the run after a cancelled stream answered with
+    empty text. The check uses `Require`, not `RequireAnswer`, so it cannot tell the model from the library. Not
+    explained away: slice CX (row 24c, strongest) investigates before the tag. A library defect gets its fix, a
+    regression test and a CHANGELOG Fixed line under beta.1; otherwise a Known gaps entry. Phase 7 spent 1.4602 EUR.
+87. **PC6-fix is not reviewed on its own**: page wording and a tool flag, verified by its `check` and FULL GREEN;
+    CX's reviewer reads `4d0a9f68..d7bdc679` with CX's range.
+88. **glm M12: the plain side failed in the rerun, Typeshift's did not**; PC6's three failures stay unattributed (a row
+    stops at its first failure). No Known gaps entry.

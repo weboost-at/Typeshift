@@ -66,3 +66,5 @@ list at the end, in one pass.
   the dearest priced model.
 - **PC6 (perf-compare rulings 75-77):** phase 7 spent 1.4563 EUR. The smoke's `cancellation` check failed once
   (an empty answer after a cancel; read as the model, not rerun), and glm never returned JSON for M12.
+- **Phase 7 done (perf-compare 86-88):** 1.4602 EUR spent of 20. The smoke's `cancellation` check failed twice (an
+  empty answer after a cancelled stream); slice CX investigates before the tag.
