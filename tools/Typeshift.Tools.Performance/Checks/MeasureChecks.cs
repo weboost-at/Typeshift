@@ -12,6 +12,7 @@ using Typeshift.Tools.Performance.Measuring;
 using Typeshift.Tools.Performance.Plain;
 using Typeshift.Tools.Performance.Scenarios;
 using Typeshift.Tools.Performance.Smoke;
+using Typeshift.Tools.Performance.Toolsets;
 using ScenarioRig = Typeshift.Tools.Performance.Scenarios.Rig;
 
 namespace Typeshift.Tools.Performance.Checks;
@@ -112,9 +113,10 @@ internal sealed partial class SelfCheck
         Expect(stopped!.Contains("[endpoint]", StringComparison.Ordinal), $"it hid no endpoint: {stopped}");
     }
 
-    // measure live with a loopback in the provider's place: the command ends without a stop, every first request of
-    // L1 and every call of L5 reports its input tokens, L2 to L4 each have a row for the stand-in and the loopback, and
-    // at least one run of L4 called the tool, which its row counts
+    // measure live with a loopback in the provider's place: the command ends without a stop, T1 reads the first request
+    // of each shape on both sides, every row of M1, M3, M4 (one and eight rounds), M5 (three lengths), M6, M7 and M12
+    // has one line for the stand-in and one for the loopback, the stand-in's lines hold the tokens it reported and the
+    // loopback's none, and each tool row counts the runs that called the tool
     private async Task Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row()
     {
         using var output = new StringWriter();
@@ -122,25 +124,36 @@ internal sealed partial class SelfCheck
         var exit = await new LiveMeasureCommand(time, Effort.Smoke, output).RunOfflineAsync();
 
         var lines = output.ToString().Split('\n', StringSplitOptions.TrimEntries);
-        var first = lines.Where(line => line.StartsWith("| ", StringComparison.Ordinal)
+        var shapes = lines.Where(line => line.StartsWith("| ", StringComparison.Ordinal)
             && line.EndsWith(" |", StringComparison.Ordinal)
-            && line.Split('|').Length == 5
-            && !line.StartsWith("| L1 ", StringComparison.Ordinal)).ToList();
-        var seeded = lines.Where(line => line.StartsWith("| With", StringComparison.Ordinal)).ToList();
+            && line.Split('|').Length == 6
+            && !line.StartsWith("| T1 ", StringComparison.Ordinal)
+            && !line.StartsWith("|---", StringComparison.Ordinal)).ToList();
         Expect(exit == 0, $"measure live exited {exit}: {string.Join(" / ", lines.TakeLast(4))}");
-        Expect(first.Count == 6, $"L1 has {first.Count} rows");
-        Expect(first.All(line => !line.Contains("| - |", StringComparison.Ordinal)), "an L1 row has no input tokens");
-        Expect(seeded.Count == 2, $"L5 has {seeded.Count} rows");
-        Expect(seeded.All(line => !line.Contains(" - ", StringComparison.Ordinal)), "an L5 call has no usage");
-        foreach (var id in new[] { "L2", "L3", "L4" })
+        Expect(shapes.Count == 5, $"T1 has {shapes.Count} rows");
+        Expect(
+            shapes.Take(4).All(line => !line.Contains("| - |", StringComparison.Ordinal)),
+            "a shape of T1 has no input tokens");
+
+        string[] rows = ["M1", "M3", "M4", "M5", "M6", "M7", "M12"];
+        var expected = new Dictionary<string, int> { ["M4"] = 4, ["M5"] = 6 };
+        foreach (var id in rows)
             Expect(
-                lines.Count(line => line.StartsWith($"| {id} ", StringComparison.Ordinal)) == 2,
-                $"{id} does not have two rows");
-        foreach (var row in lines.Where(line => line.StartsWith("| L4 ", StringComparison.Ordinal)))
+                lines.Count(line => line.StartsWith($"| {id} ", StringComparison.Ordinal)) == expected.GetValueOrDefault(id, 2),
+                $"{id} does not have its rows for the stand-in and the loopback");
+
+        var live = lines.Where(line => line.StartsWith("| M", StringComparison.Ordinal) && line.Contains(", stand-in "))
+            .ToList();
+        var loopback = lines.Where(line => line.StartsWith("| M", StringComparison.Ordinal) && line.Contains(", loopback "))
+            .ToList();
+        Expect(live.Count == 10 && loopback.Count == 10, $"{live.Count} lines of the stand-in, {loopback.Count} of the loopback");
+        foreach (var row in live)
+            Expect(!row.Contains("| - / - | - / - | - / - |", StringComparison.Ordinal), $"a row without tokens: {row}");
+        foreach (var row in lines.Where(line => line.StartsWith("| M4 ", StringComparison.Ordinal)))
             Expect(
                 row.Contains(" runs called the tool", StringComparison.Ordinal)
                 && !row.Contains(" 0 of ", StringComparison.Ordinal),
-                $"an L4 row has no tool call: {row}");
+                $"an M4 row has no tool call: {row}");
     }
 
     private Task Given_Known_Samples_Median_P95_And_Ci_Ranks_Match()
@@ -419,6 +432,26 @@ internal sealed partial class SelfCheck
                 () => toolHost.RunAsync(ScenarioContext.Prompt)));
         }
 
+        var chaining = new LoopbackProvider(time)
+        {
+            ToolRounds = ChainToolset.Rounds,
+            DefaultToolArguments = ScenarioContext.OrderArguments,
+            CaptureBodies = true
+        };
+
+        await using (var chains = await ScenarioRig.CreateAsync(chaining))
+        {
+            await using var chain = chains.Host<LiveChainAgent>();
+            var chainPlain = chains.Plain(SmokeAgent.Instruction, PlainTools.Chain);
+
+            found.AddRange(await DifferencesAsync(
+                "M4 chain",
+                chain.Agent.Name,
+                chaining,
+                () => chainPlain.AskAsync(ScenarioContext.Prompt, none),
+                () => chain.RunAsync(ScenarioContext.Prompt)));
+        }
+
         var asking = new LoopbackProvider(time)
         {
             DefaultToolArguments = """{"input":"Where is order A-1001?"}""",
@@ -438,6 +471,18 @@ internal sealed partial class SelfCheck
                 asking,
                 () => callerPlain.AskAsync(ScenarioContext.Prompt, none),
                 () => caller.RunAsync(ScenarioContext.Prompt)));
+
+            await using var live = callers.Host<Agents.Live.CallerAgent>();
+            var livePlain = callers.Plain(
+                CallerAgent.Instruction,
+                [PlainSubAgent.Order(callers.Plain(SmokeAgent.Instruction))]);
+
+            found.AddRange(await DifferencesAsync(
+                "M7, live agents",
+                live.Agent.Name,
+                asking,
+                () => livePlain.AskAsync(ScenarioContext.Prompt, none),
+                () => live.RunAsync(ScenarioContext.Prompt)));
         }
 
         var structured = new LoopbackProvider(time) { CaptureBodies = true };

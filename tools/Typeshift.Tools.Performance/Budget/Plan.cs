@@ -13,13 +13,12 @@ internal sealed record Plan(string Command, int Requests, long InputTokens, long
 
     public static Plan Smoke => SmokeCatalog.Plan;
 
-    // L1 6 requests and up to 4 more for a tool or a sub-agent, L5 3, L2 and L3 22 each, L4 24: 81, each with
-    // measure live's output cap, and the input of the plan's 2.7 rounded up
+    // The rows of LiveSizes, each with its model calls and its input, and measure live's output cap for each request
     public static Plan MeasureLive { get; } = new(
         Live.LiveMeasureCommand.Command,
-        81,
-        41_000,
-        81 * Live.LiveMeasureCommand.OutputPerRequest);
+        Live.LiveSizes.Requests,
+        Live.LiveSizes.InputTokens,
+        (long)Live.LiveSizes.Requests * Live.LiveMeasureCommand.OutputPerRequest);
 
     // Three characters per token, where English runs near four: the estimate errs toward a higher reservation
     public static long WorstInput(IEnumerable<ChatMessage> messages, ChatOptions? options)

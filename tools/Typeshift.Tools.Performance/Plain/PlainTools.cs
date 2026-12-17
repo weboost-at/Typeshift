@@ -25,4 +25,12 @@ internal static class PlainTools
             name: "list_order_items",
             description: "Lists the items of an order.")
     ];
+
+    public static IReadOnlyList<AITool> Chain { get; } =
+    [
+        AIFunctionFactory.Create(
+            ([Description(OrderIdDescription)] string orderId) => ChainToolset.GetOrder(orderId),
+            name: "get_order",
+            description: "Gets an order and names the next one to look up.")
+    ];
 }

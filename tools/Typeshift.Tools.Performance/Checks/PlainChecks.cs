@@ -16,7 +16,7 @@ internal sealed partial class SelfCheck
     private const string PlainNamespace = "Typeshift.Tools.Performance.Plain";
 
     // What Plain/ may name of the tool's own code: the toolsets, for their static methods, and their namespace
-    private static readonly string[] PlainMayName = [nameof(OrderToolset)];
+    private static readonly string[] PlainMayName = [nameof(OrderToolset), nameof(ChainToolset)];
 
     private static readonly string[] PlainMayDeclare =
     [

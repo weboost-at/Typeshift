@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using Typeshift.Tools.Performance.Configuration;
 
 namespace Typeshift.Tools.Performance.Measuring;
 
@@ -81,6 +82,35 @@ internal sealed class Report(string version, Effort effort)
         return text.ToString();
     }
 
+    // The table of measure live: the times, then the tokens a provider reported for each side, what a thousand runs
+    // cost at the prices of the model, and what Typeshift's input adds to that, which a row without tokens leaves out
+    public string LiveMarkdown(string machine, Prices? prices)
+    {
+        var text = new StringBuilder();
+        text.AppendLine(Invariant($"Typeshift {version}, measure live ({effort.Name}), {machine}"));
+        text.AppendLine();
+        text.AppendLine("| Row | Variants | Pairs | A median | A p95 | B median | B p95 | B - A median [95% CI] "
+            + "| Self A / B | First A / B | Input A / B | Cached A / B | Output A / B | EUR per 1,000 runs A / B "
+            + "| Typeshift's input per 1,000 runs | Parity | Note |");
+        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+
+        foreach (var row in _rows)
+        {
+            var (a, b) = (row.A, row.B);
+            text.AppendLine(Row(
+                $"| {row.Id} {row.Name} | {row.Variants} | {row.Pairs} | {Us(a.WallMedianUs)} | {Us(a.WallP95Us)} ",
+                $"| {Us(b?.WallMedianUs)} | {Us(b?.WallP95Us)} | {Diff(row.Difference)} ",
+                $"| {Two(a.SelfMedianUs, b?.SelfMedianUs, Us)} | {Two(a.FirstMedianUs, b?.FirstMedianUs, Us)} ",
+                $"| {Two(a.InputTokensMedian, b?.InputTokensMedian, Count)} ",
+                $"| {Two(a.CachedTokensMedian, b?.CachedTokensMedian, Count)} ",
+                $"| {Two(a.OutputTokensMedian, b?.OutputTokensMedian, Count)} ",
+                $"| {Two(Eur(prices, a), b is null ? null : Eur(prices, b), Money)} ",
+                $"| {Money(Added(prices, a, b))} | {Agreement(row.Parity)} | {Note(row)} |"));
+        }
+
+        return text.ToString();
+    }
+
     public void Write(string path, string machine, TimeProvider time)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -152,6 +182,20 @@ internal sealed class Report(string version, Effort effort)
 
     private static string Count(double? value) =>
         value is { } number && !double.IsNaN(number) ? number.ToString("N0", CultureInfo.InvariantCulture) : "-";
+
+    // The cost of a thousand runs at their median tokens, and none where the provider reported nothing
+    private static double? Eur(Prices? prices, Summary summary) =>
+        prices is not null && summary is { InputTokensMedian: { } input, OutputTokensMedian: { } output }
+            ? (double)prices.Cost((long)input, (long)(summary.CachedTokensMedian ?? 0), (long)output) * 1000
+            : null;
+
+    private static double? Added(Prices? prices, Summary a, Summary? b) =>
+        prices is not null && b is not null && a.InputTokensMedian is { } before && b.InputTokensMedian is { } after
+            ? (double)prices.Cost((long)(after - before), 0, 0) * 1000
+            : null;
+
+    private static string Money(double? value) =>
+        value is { } number ? number.ToString("0.0000", CultureInfo.InvariantCulture) : "-";
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 

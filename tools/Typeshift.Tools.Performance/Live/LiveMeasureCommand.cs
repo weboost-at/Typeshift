@@ -14,27 +14,22 @@ using Typeshift.Tools.Performance.Smoke;
 
 namespace Typeshift.Tools.Performance.Live;
 
-// measure live --spend: what only a real provider shows, within the caps and the ledger. L1 reads the input tokens of
-// the first request of runs that each offer one more thing; L2 to L4 time a run, a stream and a tool round trip as
-// plain and Typeshift pairs, each beside the same pairs against the loopback, which cost nothing; L5 runs a seeded
-// conversation with and without compaction. It prints neither the endpoint nor the key
+// measure live --spend: what only a real provider shows, within the caps and the ledger. The rows of the offline
+// measure that a provider can answer (M1, M3, M4, M5, M6, M7 and M12, at the sizes of LiveSizes) run as plain and
+// Typeshift pairs, each beside the same pair against the loopback, which costs nothing, and T1 reads the input tokens
+// of the first request of each shape. It prints neither the endpoint nor the key
 internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null, TextWriter? output = null)
 {
     public const string Command = "measure live";
 
-    // Room for a reasoning model to answer, and under the run's output cap for every request of the plan
-    public const int OutputPerRequest = 384;
+    // Room for a reasoning model to answer, and the run's output cap for every request of the plan
+    public const int OutputPerRequest = 512;
 
-    private const string Question = ScenarioContext.Prompt;
-    private const string ToolPrompt = "Where is my order A-1001? Look it up first.";
-    private const int SeededEntries = 16;
+    // What the stand-in's tool calls carry, for the order tools and for the sub-agent's tool alike
+    private const string StandInArguments = """{"orderId":"A-1001","input":"Where is order A-1001?"}""";
 
     private static readonly TimeSpan WallTime = TimeSpan.FromMinutes(120);
 
-    // One warm-up pair, then ten pairs, or five for the tool round trip
-    private static readonly Effort LivePairs = new("live", 1, TimeSpan.Zero, TimeSpan.Zero, 10, 10, 10, Strict: false);
-
-    private readonly Effort _pairs = pairs ?? LivePairs;
     private readonly TextWriter _output = output ?? Console.Out;
 
     // Measures TYPESHIFT_LIVE_MODEL, or with model 2 TYPESHIFT_LIVE_MODEL_2, and refuses before any request
@@ -59,7 +54,14 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
             $"Typeshift {version}, {Command} --spend: {Plan.MeasureLive.Describe(caps.Prices, target.Models)}");
         _output.WriteLine($"Target: {target.Describe()}");
 
-        var completed = await MeasureAsync(target, target.Model, factory, factory.CreateLive(), account, version);
+        var completed = await MeasureAsync(
+            target,
+            target.Model,
+            factory,
+            factory.CreateLive(),
+            account,
+            version,
+            caps.Prices?.For(target.Model));
 
         return Reconciled(factory.LiveSent, account) && completed ? 0 : 1;
     }
@@ -70,14 +72,14 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
     public async Task<int> RunOfflineAsync(bool unreachable = false)
     {
         var account = new BudgetAccount(new Caps(OutputPerRequest: OutputPerRequest), LedgerTotals.None);
-        await using var provider = new LoopbackProvider(time) { DefaultToolArguments = ScenarioContext.OrderArguments };
+        await using var provider = new LoopbackProvider(time) { DefaultToolArguments = StandInArguments };
         await provider.StartAsync();
         var target = new LiveTarget(provider.Endpoint, LiveTarget.OpenAi, "stand-in", null, null, null);
         var factory = new ClientFactory();
         var client = factory.CreateLoopback(provider.Endpoint, LoopbackProvider.DefaultModel);
         if (unreachable) await provider.DisposeAsync();
 
-        var completed = await MeasureAsync(target, target.Model, factory, client, account, Version());
+        var completed = await MeasureAsync(target, target.Model, factory, client, account, Version(), standIn: provider);
 
         return Reconciled(factory.Sent, account) && completed ? 0 : 1;
     }
@@ -88,16 +90,18 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
         ClientFactory factory,
         IChatClient client,
         BudgetAccount account,
-        string version)
+        string version,
+        Prices? prices = null,
+        LoopbackProvider? standIn = null)
     {
         var tap = new UsageTap(new BudgetChatClient(client, account));
         using var spans = new SpanClock();
         using var wall = new CancellationTokenSource(WallTime, time);
-        var report = new Report(version, _pairs);
+        var report = new Report(version, pairs ?? Effort.Quick with { Name = "live" });
 
-        var stopped = await RowsAsync(model, factory, tap, spans, report, target, wall.Token);
+        var stopped = await RowsAsync(model, factory, tap, spans, report, target, standIn, wall.Token);
 
-        _output.WriteLine(report.Markdown(Report.Machine()));
+        _output.WriteLine(report.LiveMarkdown(Report.Machine(), prices));
         if (stopped is not null) _output.WriteLine($"Stopped: {stopped}");
 
         return Finish(account, target) && stopped is null;
@@ -110,39 +114,17 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
         SpanClock spans,
         Report report,
         LiveTarget? target,
+        LoopbackProvider? standIn,
         CancellationToken ct)
     {
         try
         {
             await using var live = await Rig.CreateAsync(new LoopbackProvider(time), (factory, tap));
-            await using var loopback = await Rig.CreateAsync(
-                new LoopbackProvider(time) { DefaultToolArguments = ScenarioContext.OrderArguments });
+            var rows = new LiveRows(time, spans, tap, report, size => pairs ?? size.Effort, standIn);
 
-            await OverheadAsync(live, tap, ct);
-            await CompactionAsync(live, tap, ct);
-
-            var sampler = new Sampler(time, spans, _pairs, tap);
-            var tools = new Sampler(time, spans, _pairs.Limited(pairs: 5, warmup: 1), tap);
-            foreach (var (rig, where) in new[] { (live, model), (loopback, "loopback") })
-            {
-                report.Add(Report.PairRow(
-                    "L2",
-                    $"A run, {where}",
-                    "plain / Typeshift",
-                    await RunAsync(rig, sampler, ct)));
-                report.Add(Report.PairRow(
-                    "L3",
-                    $"Streaming, {where}",
-                    "plain / Typeshift",
-                    await StreamAsync(rig, sampler, ct)));
-                var calls = new ToolCalls();
-                report.Add(Report.PairRow(
-                    "L4",
-                    $"Tool round trip, {where}",
-                    "FICC / toolset",
-                    await ToolAsync(rig, tools, calls, ct),
-                    calls.Note));
-            }
+            await new TokenTable(tap, _output).RunAsync(live, ct);
+            await rows.RunAsync(new RigSource(model, time, live), ct);
+            await rows.RunAsync(new RigSource("loopback", time, null), ct);
 
             return null;
         }
@@ -160,113 +142,6 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
             return Redaction.Describe(exception, target);
         }
     }
-
-    // L1: the first request of each run, against the request an app would write by hand for the same instructions
-    private async Task OverheadAsync(Rig rig, UsageTap tap, CancellationToken ct)
-    {
-        await rig.Client.GetResponseAsync(
-            [new ChatMessage(ChatRole.System, SmokeAgent.Instruction), new ChatMessage(ChatRole.User, Question)],
-            cancellationToken: ct);
-        var hand = First(tap);
-
-        var rows = new List<(string What, long? Input)>
-        {
-            ("The request written by hand: the instructions and the question", hand),
-            ("An agent with the same instructions", await FirstAsync<SmokeAgent>(rig, tap, ct)),
-            ("The same with a toolset of three tools", await FirstAsync<LiveToolsAgent>(rig, tap, ct)),
-            ("The same with `UseQuestions()`", await FirstAsync<LiveQuestionsAgent>(rig, tap, ct)),
-            ("The same with a sub-agent", await FirstAsync<LiveCallerAgent>(rig, tap, ct))
-        };
-
-        await using (var host = rig.Host<SmokeAgent>())
-            await host
-                .WithConversationId(Guid.CreateVersion7())
-                .RunAsync<OrderSummary>(Question, cancellationToken: ct);
-        rows.Add(("An agent without tools, with structured output", First(tap)));
-
-        _output.WriteLine();
-        _output.WriteLine("| L1 First request of a run | Input tokens | Added to the request by hand |");
-        _output.WriteLine("|---|---|---|");
-        foreach (var (what, input) in rows)
-            _output.WriteLine(Invariant($"| {what} | {Tokens(input)} | {Tokens(input - hand)} |"));
-        _output.WriteLine();
-    }
-
-    // L5: the same seeded conversation, once over the compacting agent's maximum and once with an agent that keeps it
-    private async Task CompactionAsync(Rig rig, UsageTap tap, CancellationToken ct)
-    {
-        var compacted = await SeededAsync<SmokeCompactingAgent>(rig, tap, ct);
-        var kept = await SeededAsync<SmokeAgent>(rig, tap, ct);
-
-        _output.WriteLine("| L5 Seeded conversation | Requests | Input tokens of each | Output tokens of each |");
-        _output.WriteLine("|---|---|---|---|");
-        _output.WriteLine(Row("With compaction: the summary call, then the answer", compacted));
-        _output.WriteLine(Row("Without compaction", kept));
-        _output.WriteLine();
-    }
-
-    private async Task<IReadOnlyList<UsageDetails?>> SeededAsync<TAgent>(
-        Rig rig,
-        UsageTap tap,
-        CancellationToken ct)
-        where TAgent : Agent
-    {
-        var id = Guid.CreateVersion7();
-        await Seeds.StoreAsync(rig.Store, id, SeededEntries, time, ct);
-        await using var host = rig.Host<TAgent>();
-
-        await host.WithConversationId(id).RunAsync(Question, cancellationToken: ct);
-
-        return tap.Take();
-    }
-
-    private static async Task<PairResult> RunAsync(Rig rig, Sampler sampler, CancellationToken ct)
-    {
-        await using var host = rig.Host<SmokeAgent>();
-        var plain = rig.Plain(SmokeAgent.Instruction);
-
-        return await sampler.PairAsync(
-            Variant.Answering("plain", token => plain.AskAsync(Question, token), rig.Traffic),
-            Variant.Answering("Typeshift", token => host.RunAsync(Question, cancellationToken: token), rig.Traffic),
-            ct);
-    }
-
-    private async Task<PairResult> StreamAsync(Rig rig, Sampler sampler, CancellationToken ct)
-    {
-        await using var host = rig.Host<SmokeAgent>();
-        var plain = rig.Plain(SmokeAgent.Instruction);
-
-        return await sampler.PairAsync(
-            Variant.Streaming("plain", token => plain.StreamAsync(Question, token), rig.Traffic),
-            Variant.Streaming("Typeshift", token => host.RunStreamingAsync(Question, token), rig.Traffic),
-            ct);
-    }
-
-    private static async Task<PairResult> ToolAsync(Rig rig, Sampler sampler, ToolCalls calls, CancellationToken ct)
-    {
-        await using var host = rig.Host<LiveToolsAgent>();
-        var plain = rig.Plain(SmokeAgent.Instruction, PlainTools.Orders);
-
-        return await sampler.PairAsync(
-            Variant.Answering("plain", async token => calls.Read(await plain.AskAsync(ToolPrompt, token)), rig.Traffic),
-            Variant.Answering(
-                "Typeshift",
-                async token => calls.Read(await host.RunAsync(ToolPrompt, cancellationToken: token)),
-                rig.Traffic),
-            ct);
-    }
-
-    private static async Task<long?> FirstAsync<TAgent>(Rig rig, UsageTap tap, CancellationToken ct)
-        where TAgent : Agent
-    {
-        // On a conversation, since a run without one is not offered ask_user: it has nowhere to keep the question
-        await using var host = rig.Host<TAgent>();
-        await host.WithConversationId(Guid.CreateVersion7()).RunAsync(Question, cancellationToken: ct);
-
-        return First(tap);
-    }
-
-    private static long? First(UsageTap tap) => tap.Take().FirstOrDefault()?.InputTokenCount;
 
     // The spend, and the ledger write the budget could not make
     private bool Finish(BudgetAccount account, LiveTarget? target)
@@ -302,30 +177,5 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
         typeof(ChatProvider).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
 
-    private static string Row(string what, IReadOnlyList<UsageDetails?> usages) =>
-        $"| {what} | {usages.Count} | {string.Join(", ", usages.Select(usage => Tokens(usage?.InputTokenCount)))} "
-        + $"| {string.Join(", ", usages.Select(usage => Tokens(usage?.OutputTokenCount)))} |";
-
-    private static string Tokens(long? count) => count is { } known ? Invariant($"{known:N0}") : "-";
-
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
-}
-
-// The runs of L4 whose answer holds a call of a tool: a run the model answered without one timed no round trip, and
-// its row says how many did
-internal sealed class ToolCalls
-{
-    private int _runs;
-    private int _called;
-
-    public string Note => string.Create(CultureInfo.InvariantCulture, $"{_called} of {_runs} runs called the tool");
-
-    public ChatResponse Read(ChatResponse response)
-    {
-        Interlocked.Increment(ref _runs);
-        if (response.Messages.SelectMany(message => message.Contents).OfType<FunctionCallContent>().Any())
-            Interlocked.Increment(ref _called);
-
-        return response;
-    }
 }

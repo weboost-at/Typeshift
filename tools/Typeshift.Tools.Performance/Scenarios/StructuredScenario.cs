@@ -9,6 +9,9 @@ namespace Typeshift.Tools.Performance.Scenarios;
 // request with the JSON of an order summary, and the pair compares what both parse
 internal static class StructuredScenario
 {
+    public const string ReflectionNote =
+        "plain builds its schema and parses the answer by reflection on each call, as GetResponseAsync<T> does";
+
     private const string Summary = """{"orderId":"A-1001","status":"shipped"}""";
 
     public static async Task RunAsync(ScenarioContext context, CancellationToken ct)
@@ -36,7 +39,7 @@ internal static class StructuredScenario
             "Structured output",
             "GetResponseAsync<T> / RunAsync<T>",
             await context.Sampler.PairAsync(a, b, ct),
-            note: "plain builds its schema and parses the answer by reflection on each call, as GetResponseAsync<T> does");
+            note: ReflectionNote);
 
         Task Prepare()
         {
