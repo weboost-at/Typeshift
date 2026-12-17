@@ -2516,8 +2516,8 @@ The table lists every entry by its ID, with the section that holds it and whethe
   and earlier calls ran, and passed every test in which the model never made it. With rules registered, any of them
   may approve, so the run starts, and a call no rule decided throws the same exception there. `ask_user` is not
   offered there (D82), as handoffs are not (D34), so an agent that declares questions runs without them and fails
-  nothing. A streaming run holds back its updates from the first call of a response until the stream ends, since the loop
-  copies calls as they arrive; its decisions travel in the run's last update, after the run's end is stored, so
+  nothing. A streaming run holds back its updates from the first call of a response until the stream ends, since
+  the loop copies calls as they arrive; its decisions travel in the run's last update, after the run's end is stored, so
   every decision your app sees can be answered, and that update keeps the ids, the model and the finish reason of
   the response that asked. In a response, a decision is a `DecisionRequestContent`, derived from
   `InputRequestContent`; it is never stored and never sent to a provider; it names the call it waits for in `CallId`,
