@@ -195,11 +195,12 @@ ledger's balance. The generator's own table is under [Known gaps](#known-gaps).
 
 ### Against a real provider
 
-- **Version:** 0.1.0-alpha.8.181 for the smoke, and 0.1.0-alpha.8.192 for its rerun.
+- **Version:** 0.1.0-alpha.8.181 for the smoke, 0.1.0-alpha.8.192 for its rerun, and 0.1.0-alpha.8.196, with the
+  same library as .192, for `cancellation` alone.
 - **Date:** 2026-12-17.
 - **Target:** the OpenAI-compatible Chat Completions shape, model `qwen/qwen4-35b-a3b`, with `z-ai/glm-5.3-flash` as
   the second model.
-- **Command:** `smoke --spend`, after its `dry-run`.
+- **Command:** `smoke --spend`, after its `dry-run`, and `smoke --spend --check cancellation`.
 
 The smoke passed 17 of its 19 checks. It sent 34 requests, with 5,664 input and 3,707 output tokens, for 0.0019 EUR.
 The rerun passed 16. It sent 35 requests, with 5,653 input and 4,138 output tokens, for 0.0021 EUR.
@@ -208,15 +209,15 @@ The rerun passed 16. It sent 35 requests, with 5,653 input and 4,138 output toke
 |---|---|---|
 | `probe`, `run`, `stream`, `raw-path`, `tool-call`, `approval`, `question`, `resume`, `compaction`, `sub-agent`, `handoff`, `connector`, `resolved-default-provider`, `timeout-fallback`, `timeout`, `burst` | pass | |
 | `structured-output` | pass, then inconclusive | In the rerun the answer did not fill the result, also after a retry with a blunter prompt. |
-| `cancellation` | fail in both | The run after the cancelled stream answered with no text, in both runs. Its other findings held: the stream was cancelled, charged its worst case and gave its slot back. The check reads the next run's text alone: unlike the checks whose outcome the model decides, it does not call an empty answer inconclusive when the model reasoned or reached the output cap, so it cannot tell an empty answer of the model from one of the library. The smoke of 0.1.0-alpha.8.113 passed it. |
+| `cancellation` | fail, fail, then pass | The run after the cancelled stream answered with no text in the smoke and its rerun; its other findings held: the stream was cancelled, charged its worst case and gave its slot back. Run alone on the same library, it passed: the next run answered, with 149 output tokens for its one word. Offline, the cancelled run stores the question, the one update that arrived and its end, and the next run sends the model the question, that partial answer and the new input, with no tool call and no error; the loopback's run answers. So the empty answers are the model's. The check now reads an empty answer as the other answer checks do, inconclusive when the model reasoned or reached the output cap, and names the finish reason, the tokens and what the cancelled run stored. |
 | `fallback-unknown-model` | blocked | The provider answers an unknown model with 401, which the policy reads as `Auth` and rightly does not fall back on. |
 
-The ledger, `tools/Typeshift.Tools.Performance/ledger.json`, holds 13 invocations, 7,867 requests, 32,713,641 input
-tokens (27,491,584 of them cached) and 982,945 output tokens. The live runs of 2026-12-17 spent 1.4601 EUR at the
+The ledger, `tools/Typeshift.Tools.Performance/ledger.json`, holds 14 invocations, 7,869 requests, 32,713,825 input
+tokens (27,491,584 of them cached) and 983,350 output tokens. The live runs of 2026-12-17 spent 1.4603 EUR at the
 dated prices of [Performance](../guide/performance.md#against-a-real-provider): 0.0039 EUR for the smoke and its
 rerun, 1.4544 EUR for six `measure live` invocations, three per model, none above 0.32 EUR, and 0.0018 EUR for M12
-alone on `z-ai/glm-5.3-flash`. The four earlier entries carry no prices, and the tool charges them at the dearer
-model's, so it reads the whole ledger as 1.4768 EUR of its 21.00 EUR cap.
+alone on `z-ai/glm-5.3-flash`, and 0.0002 EUR for `cancellation` alone. The four earlier entries carry no prices, and the tool charges them at the dearer
+model's, so it reads the whole ledger as 1.4770 EUR of its 21.00 EUR cap.
 
 ## Related
 

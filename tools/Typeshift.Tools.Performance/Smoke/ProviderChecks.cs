@@ -224,7 +224,8 @@ internal static class ProviderChecks
                 FormattableString.Invariant(
                     $"the next run on the conversation answered (finish {next.FinishReason?.Value ?? "none"}, ")
                 + FormattableString.Invariant(
-                    $"{next.Usage?.OutputTokenCount ?? 0} output tokens; the cancelled run stored {stored})"));
+                    $"{next.Usage?.OutputTokenCount ?? 0} output tokens, {next.Usage?.ReasoningTokenCount ?? 0} of ")
+                + FormattableString.Invariant($"them reasoning; the cancelled run stored {stored})"));
 
             return findings.ToOutcome();
         }
