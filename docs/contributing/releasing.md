@@ -10,10 +10,11 @@ the tagged commit, and publishes the package with its symbols to nuget.org and G
 
 ## Versions
 
-[MinVer](https://github.com/adamralph/minver) reads the version from the latest `v` tag, so `v0.2.0` packs `0.2.0`
-and `v0.2.0-alpha.1` packs `0.2.0-alpha.1`. An untagged commit packs as a prerelease of the next patch, such as
-`0.2.1-alpha.0.3` for the third commit after `v0.2.0`, so a local pack never looks like a release. After a prerelease tag the height joins the prerelease part: the second
-commit after `v1.0.0-beta.1` packs `1.0.0-beta.1.2`. Keep the dot in `beta.N`, so `beta.10` sorts after `beta.9`.
+[MinVer](https://github.com/adamralph/minver) reads the version from the latest `v` tag, so `v0.2.0` packs `0.2.0` and
+`v0.2.0-alpha.1` packs `0.2.0-alpha.1`. An untagged commit packs as a prerelease of the next patch, such as
+`0.2.1-alpha.0.3` for the third commit after `v0.2.0`, so a local pack never looks like a release. After a prerelease
+tag the height joins the prerelease part: the second commit after `v1.0.0-beta.1` packs `1.0.0-beta.1.2`. Keep the dot
+in `beta.N`, so `beta.10` sorts after `beta.9`.
 
 ## Before the first release
 
