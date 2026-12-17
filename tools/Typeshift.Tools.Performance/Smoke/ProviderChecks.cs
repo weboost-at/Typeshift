@@ -221,3 +221,5 @@ internal static class ProviderChecks
         return findings.ToOutcome();
     }
 }
+
+#pragma warning restore TYPESHIFT001

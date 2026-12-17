@@ -272,3 +272,5 @@ internal sealed class SwitchedResolver(ResolverSwitch current) : IDefaultProvide
     public ValueTask<ChatProvider?> ResolveAsync(DefaultProviderRequest request, CancellationToken cancellationToken) =>
         ValueTask.FromResult(current.Current);
 }
+
+#pragma warning restore TYPESHIFT001
