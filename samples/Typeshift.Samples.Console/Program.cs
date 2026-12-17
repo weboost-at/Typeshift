@@ -160,10 +160,17 @@ await using var traced = TypeshiftRuntime.Create(
         typeshift.WithConsoleTrace(trace);
     });
 await using var tracedResearch = traced.CreateHost<ResearchAgent>();
-var tracedAnswer = await tracedResearch.RunAsync("Vienna");
+var tracedCustomer = tracedResearch.WithSettingsId(customerId);
+await tracedCustomer.UpdateSettingsAsync(settings => settings with
+{
+    Provider = Provider.Scripted,
+    Temperature = 0.4f,
+    FindCompanies = new CompanyToolset.FindCompaniesOverrides { Limit = 2 }
+});
+var tracedAnswer = await tracedCustomer.RunAsync("Vienna");
 Expect(trace.ToString().Contains(": chat ", StringComparison.Ordinal), trace.ToString());
 Expect(trace.ToString().Contains(": run ended", StringComparison.Ordinal), trace.ToString());
-Expect(tracedAnswer.Text.Length > 0, "no answer of the traced run");
+Expect(tracedAnswer.Text == answer.Text, tracedAnswer.Text);
 
 Console.WriteLine(
     $"{research.Agent.Name}: {answer.Text} {streamed} {count.Result} {counting.Response.Result} {robotics.Text} "
