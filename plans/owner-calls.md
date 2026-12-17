@@ -41,6 +41,7 @@ list at the end, in one pass.
 | 14 | The changelog date | E5's own day; you fix it on main if the tag comes later | `[Unreleased]` left for you to rename | `extras-and-release/decisions.md` 4 |
 | 15 | The offline numbers on this shared cloud VM drift more than 10% between runs (LP2: 7, 4, 2 `unstable` rows) | LP3 records them with their `unstable` flags and B minus A within a run, says they come from a shared 4-core VM, and leaves the 10% rule as the plan's | Rerun `measure` three times on a quiet machine before quoting absolute numbers, or widen the tolerance | `live-provider/decisions.md` 22 |
 | 16 | The live runs' EUR caps apply only when prices are known; none were given | `--spend` runs without prices; the per-run token caps (150k in, 40k out) bound each run, far under 1 EUR at the models' public prices | Give the prices, or have `--spend` refuse to run without them | `live-provider/decisions.md` 53 |
+| 17 | The smoke's model is a reasoning model; one-word checks ran out of output tokens | LP5b gives those checks 256 output tokens and reruns once | Pick a non-reasoning model for `TYPESHIFT_LIVE_MODEL` | `live-provider/decisions.md` 56 |
 
 ## At the end of the build
 

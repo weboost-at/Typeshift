@@ -207,3 +207,16 @@ Reviewer (sonnet) read `0ae37a6f~1..7286c154`: 0 high, 3 medium, 4 low. Verified
     passed or the wall time skipped any.
 55. **Rejected (low): `Tapped` records no status on streams.** Only the non-streaming fallback check reads it; no
     failure today.
+
+## LP5's hand-back (ruled 2026-12-17, phase 4 session)
+
+56. **Accepted, rerun required: the smoke's published verdicts must be observed.** LP5 changed the tool's verdicts
+    after the live run (`stream`, `timeout`, `burst` to inconclusive, `fallback-unknown-model` to blocked) without a
+    rerun; 10 of 19 checks did not pass live, most because `qwen/qwen4-35b-a3b` reasons through 16 and 64 output
+    tokens. LP5b (strongest) gives the one-word checks 256 output tokens (the safe default; owner call 17), runs
+    `dry-run smoke` against the caps, then `smoke --spend` once, commits the ledger alone, and replaces status.md's
+    table with the observed verdicts. A `fail` that is Typeshift's is reported, not fixed.
+57. **Accepted: `measure live` has no offline self-check.** LP5b adds one against the loopback, as `check` does for
+    `measure`.
+58. **Accepted as a fact: an unknown model answers 401 on this provider**, so `fallback-unknown-model` is `blocked`
+    there; the policy reads 401 as `Auth` and rightly does not fall back. Recorded in `facts.md`.

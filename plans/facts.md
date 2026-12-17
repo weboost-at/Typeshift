@@ -32,3 +32,5 @@ Not history: `master-sequence.md` holds what landed. A fact a user or a later co
   `*-*` resolves `1.0.0-beta.1` in both cases.
 - (planning, extras) `ci.yml` runs on pushes to `main` and on pull requests only, so the build branch is never packed,
   package-validated or run on Windows and macOS until the owner merges or opens a pull request.
+- The live provider (OpenAI shape) answers an unknown model id with 401, not 404 (LP5). `qwen/qwen4-35b-a3b` is a
+  reasoning model: 16 or 64 output tokens end before any text.
