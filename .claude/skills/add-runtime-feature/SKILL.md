@@ -43,7 +43,7 @@ description: Add or change public behavior of the Typeshift runtime library (src
   from `samples/Typeshift.Samples.Docs`, through the `update-docs` playbook.
 - **Run cost.** After a change on a run's path (its steps, the options it resolves, the stores it reads), run the
   offline `dotnet run --project tools/Typeshift.Tools.Performance -c Release -- measure` before and after, and compare
-  it with `docs/contributing/status.md#measurements` (D93).
+  it with `docs/guide/performance.md#on-a-loopback-provider` (D93).
 - **Demos.** After a change of public API, of generated code or of a diagnostic, build the demos as `AGENTS.md`,
   "Build and test", shows; fix a demo you broke, or say so under the **Demos** heading of the pull request.
 - **Check.** The commands of `AGENTS.md`, "Build and test", with the suite green three times in a row.
