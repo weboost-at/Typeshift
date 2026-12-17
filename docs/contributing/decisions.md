@@ -2594,8 +2594,9 @@ The table lists every entry by its ID, with the section that holds it and whethe
 - **Decision:** `options.AddTypeshiftContentTypes()` on options of the app's. It appends Typeshift's source-generated
   contract of the content after the options' resolvers and Microsoft.Extensions.AI's defaults, which fill the
   types an app's own JSON context leaves out, such as `ChatResponse`. It adds the content to the derived types of
-  `InputRequestContent` and `AIContent` under `decisionRequest`, through `AddAIContentType`. Each content also carries `CallId`, the id of the model's call it waits for as the response
-  names it, after a reused id was renamed (D59); the decision's id stays the one to answer by.
+  `InputRequestContent` and `AIContent` under `decisionRequest`, through `AddAIContentType`. Each content also
+  carries `CallId`, the id of the model's call it waits for as the response names it, after a reused id was renamed
+  (D59); the decision's id stays the one to answer by.
 - **Details:** call it once for each options instance; a second call fails at their first use, with
   System.Text.Json's message. Read-only options throw before anything changes. The discriminator follows
   Microsoft.Extensions.AI's names for its own contents. The content is still never stored and never sent to a
