@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageVersion Include="Typeshift" Version="0.1.0-*" />
+    <PackageVersion Include="Typeshift" Version="*-*" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
   </ItemGroup>
 
