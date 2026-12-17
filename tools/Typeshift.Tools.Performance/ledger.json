@@ -63,6 +63,22 @@
       "outputTokens": 4273,
       "chargedAtWorstCase": 3,
       "eur": null
+    },
+    {
+      "at": "2026-12-17T11:52:49.2322249+00:00",
+      "command": "smoke",
+      "typeshift": "0.1.0-alpha.8.181\u002B16ff6cde2782931b0b6bf34a8b5fd2d4436c2e89",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b",
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 34,
+      "inputTokens": 5664,
+      "cachedInputTokens": 0,
+      "outputTokens": 3707,
+      "chargedAtWorstCase": 3,
+      "eur": 0.001883838
     }
   ]
 }
