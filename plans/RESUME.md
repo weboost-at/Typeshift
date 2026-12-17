@@ -105,19 +105,16 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-17, end of the phase 7 session, CX done)
+## Latest state (2026-12-17, phase 8 session, R1 running)
 
-- The build's branch: `claude/exciting-edison-ez1nds`. Phases 1-7 done, CX included: the smoke's `cancellation`
-  failures were the model, not the library (perf-compare 89); last code commit `dac6e511`. Phase 7 spent 1.4604 EUR
-  of 20; the tool's ledger reads 1.4770 of 21.
-- The owner answered the release question (2026-12-17): "Check cancellation first". Done; R1 is next.
-- **Next: phase 8, R1** (row 25): first perf-compare rulings 90 and 92 (a role assertion in
-  `ConversationRunTests`, a rewrap in `status.md`), then the release steps of the row. R1 asks the owner once before
-  merge and tag (owner call 23); `STATE` `owner` while waiting. Owner call 24 (CX's partial answer) is open with its
-  default.
-- Not fixed and known: `docs/contributing/decisions.md:2519` runs 121 columns. Commit messages `20809090` (body 73-74)
-  and `7004b6c2` (subject 76) exceed the limits; not rewritten.
+- The build's branch: `claude/exciting-edison-ez1nds`. Phases 1-7 done. R1's fixes landed (`95e06a63..c2d2add7`,
+  rulings 90 and 92, FULL GREEN); the changelog was already dated 2026-12-17.
+- **PR #104** (`claude/exciting-edison-ez1nds` to `main`, 196 commits ahead, 0 behind) is open and this session is
+  subscribed to it. Next: CI green on #104 (fix failures with a sonnet builder), then `STATE` `owner` and ask the
+  owner once (owner call 23): merge without squash, then push `v1.0.0-beta.1`. R2 (row 26) follows the go.
+- Owner call 24 (CX's partial answer) is open with its default.
+- Commit messages `20809090` (body 73-74) and `7004b6c2` (subject 76) exceed the limits; not rewritten.
 - Prices for live runs are not in the environment: briefs give them as command variables
   (`live-provider/decisions.md` "Endpoint", perf-compare ruling 2).
-- The local branch of a fresh clone can be stale (RESUME step 4): check `git branch --show-current` before any
-  history command.
+- The local branch of a fresh clone can be stale, HEAD detached (RESUME step 4): `git branch --show-current` prints
+  nothing then. Fix it before any commit or push.

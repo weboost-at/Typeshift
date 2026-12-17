@@ -47,7 +47,7 @@ list at the end, in one pass.
 | 20 | `measure`'s M10 crashed once on its 50 ms policy timeout under VM load (E5) | Left; a rerun finished | Widen M10's timeout in the tool | `plans/reports/E5.md` |
 | 21 | **Settled 2026-12-17: owner gave the go; A1 applied it.** AGENTS.md rows on the beta promise (plan 4.2 item 6) | Not edited: agents never edit the instruction files; proposed text in `plans/reports/E5.md` "Not done" | Apply the proposal | `extras-and-release/plan.md` 4.2 |
 | 22 | Phase 7's defaults: 20 EUR for the phase, 5 per run; plain M.E.AI as A; Typeshift-only rows labelled; a new guide page "Performance" holds the comparison | As in `perf-compare/decisions.md` 1-13 | Overturn any ruling there | `perf-compare/decisions.md` |
-| 23 | Merge and tag (phase 8) | The orchestrator opens the PR and gets CI green, then asks you once before merging and pushing the tag; you approve the `publish` environment | Merge and tag yourself | `master-sequence.md` 25-26 |
+| 23 | Merge and tag (phase 8) | PR #104 open since 2026-12-17. The orchestrator opens the PR and gets CI green, then asks you once before merging and pushing the tag; you approve the `publish` environment | Merge and tag yourself | `master-sequence.md` 25-26 |
 | 24 | Should a cancelled stream's partial answer go to the model on the next run? (CX) | Kept: the updates that arrived are stored and sent, the error left out, as `conversations.md` documents | Drop the partial text, as plain M.E.AI does | `perf-compare/decisions.md` 89 |
 
 ## At the end of the build
