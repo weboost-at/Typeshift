@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Typeshift.Tools.Performance.Plain;
 
 namespace Typeshift.Tools.Performance.Measuring;
 
@@ -9,7 +10,7 @@ namespace Typeshift.Tools.Performance.Measuring;
 internal sealed class SpanClock : IDisposable
 {
     public const string RunSource = "Typeshift.Performance";
-    public const string RawSource = "Typeshift.Performance.Raw";
+    public const string PlainSource = PlainPipeline.SpanSource;
 
     private readonly ConcurrentDictionary<ActivityTraceId, ConcurrentQueue<Span>> _spans = new();
     private readonly ActivityListener _listener;
@@ -18,7 +19,7 @@ internal sealed class SpanClock : IDisposable
     {
         _listener = new ActivityListener
         {
-            ShouldListenTo = source => source.Name is "Typeshift" or RawSource or RunSource,
+            ShouldListenTo = source => source.Name is "Typeshift" or PlainSource or RunSource,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = Record
         };

@@ -8,6 +8,7 @@ using Typeshift.Tools.Performance.Configuration;
 using Typeshift.Tools.Performance.Guards;
 using Typeshift.Tools.Performance.Loopback;
 using Typeshift.Tools.Performance.Measuring;
+using Typeshift.Tools.Performance.Plain;
 using Typeshift.Tools.Performance.Scenarios;
 using Typeshift.Tools.Performance.Smoke;
 
@@ -15,7 +16,7 @@ namespace Typeshift.Tools.Performance.Live;
 
 // measure live --spend: what only a real provider shows, within the caps and the ledger. L1 reads the input tokens of
 // the first request of runs that each offer one more thing; L2 to L4 time a run, a stream and a tool round trip as
-// raw and Typeshift pairs, each beside the same pairs against the loopback, which cost nothing; L5 runs a seeded
+// plain and Typeshift pairs, each beside the same pairs against the loopback, which cost nothing; L5 runs a seeded
 // conversation with and without compaction. It prints neither the endpoint nor the key
 internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null, TextWriter? output = null)
 {
@@ -124,12 +125,12 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
                 report.Add(Report.PairRow(
                     "L2",
                     $"A run, {where}",
-                    "raw / Typeshift",
+                    "plain / Typeshift",
                     await RunAsync(rig, sampler, ct)));
                 report.Add(Report.PairRow(
                     "L3",
                     $"Streaming, {where}",
-                    "raw / Typeshift",
+                    "plain / Typeshift",
                     await StreamAsync(rig, sampler, ct)));
                 var calls = new ToolCalls();
                 report.Add(Report.PairRow(
@@ -219,37 +220,36 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
     private static async Task<PairResult> RunAsync(Rig rig, Sampler sampler, CancellationToken ct)
     {
         await using var host = rig.Host<SmokeAgent>();
-        var raw = await rig.RawAsync(host);
+        var plain = rig.Plain(SmokeAgent.Instruction);
 
         return await sampler.PairAsync(
-            Variant.Of("raw", token => raw.AskAsync(Question, token)),
-            Variant.Of("Typeshift", token => host.RunAsync(Question, cancellationToken: token)),
+            Variant.Answering("plain", token => plain.AskAsync(Question, token), rig.Traffic),
+            Variant.Answering("Typeshift", token => host.RunAsync(Question, cancellationToken: token), rig.Traffic),
             ct);
     }
 
     private async Task<PairResult> StreamAsync(Rig rig, Sampler sampler, CancellationToken ct)
     {
         await using var host = rig.Host<SmokeAgent>();
-        var raw = await rig.RawAsync(host);
+        var plain = rig.Plain(SmokeAgent.Instruction);
 
         return await sampler.PairAsync(
-            new Variant("raw", token => StreamingScenario.FirstAsync(raw.StreamAsync(Question, token), time)),
-            new Variant(
-                "Typeshift",
-                token => StreamingScenario.FirstAsync(host.RunStreamingAsync(Question, token), time)),
+            Variant.Streaming("plain", token => plain.StreamAsync(Question, token), time, rig.Traffic),
+            Variant.Streaming("Typeshift", token => host.RunStreamingAsync(Question, token), time, rig.Traffic),
             ct);
     }
 
     private static async Task<PairResult> ToolAsync(Rig rig, Sampler sampler, ToolCalls calls, CancellationToken ct)
     {
         await using var host = rig.Host<LiveToolsAgent>();
-        var raw = await rig.RawAsync(host);
+        var plain = rig.Plain(SmokeAgent.Instruction, PlainTools.Orders);
 
         return await sampler.PairAsync(
-            Variant.Of("raw", async token => calls.Read(await raw.AskAsync(ToolPrompt, token))),
-            Variant.Of(
+            Variant.Answering("plain", async token => calls.Read(await plain.AskAsync(ToolPrompt, token)), rig.Traffic),
+            Variant.Answering(
                 "Typeshift",
-                async token => calls.Read(await host.RunAsync(ToolPrompt, cancellationToken: token))),
+                async token => calls.Read(await host.RunAsync(ToolPrompt, cancellationToken: token)),
+                rig.Traffic),
             ct);
     }
 
@@ -317,10 +317,12 @@ internal sealed class ToolCalls
 
     public string Note => string.Create(CultureInfo.InvariantCulture, $"{_called} of {_runs} runs called the tool");
 
-    public void Read(ChatResponse response)
+    public ChatResponse Read(ChatResponse response)
     {
         Interlocked.Increment(ref _runs);
         if (response.Messages.SelectMany(message => message.Contents).OfType<FunctionCallContent>().Any())
             Interlocked.Increment(ref _called);
+
+        return response;
     }
 }

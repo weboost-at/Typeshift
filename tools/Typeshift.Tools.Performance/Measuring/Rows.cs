@@ -1,7 +1,14 @@
 namespace Typeshift.Tools.Performance.Measuring;
 
-// What one run of a variant cost, in microseconds and bytes; NaN where the measure does not apply
-internal readonly record struct Sample(double WallUs, double CpuUs, double Bytes, double SelfUs, double FirstUs);
+// What one run of a variant cost, in microseconds and bytes, NaN where the measure does not apply, and what it did
+internal readonly record struct Sample(
+    double WallUs,
+    double CpuUs,
+    double Bytes,
+    double SelfUs,
+    double FirstUs,
+    double RequestBytes,
+    RunOutcome Outcome);
 
 // The medians of a variant's samples; null where no sample had the measure
 internal sealed record Summary(
@@ -11,7 +18,8 @@ internal sealed record Summary(
     double CpuMedianUs,
     double BytesMedian,
     double? SelfMedianUs,
-    double? FirstMedianUs)
+    double? FirstMedianUs,
+    double? RequestBytesMedian)
 {
     public static Summary Of(IReadOnlyList<Sample> samples) =>
         new(
@@ -21,7 +29,8 @@ internal sealed record Summary(
             Statistics.Median([.. samples.Select(sample => sample.CpuUs)]),
             Statistics.Median([.. samples.Select(sample => sample.Bytes)]),
             MedianOrNull(samples.Select(sample => sample.SelfUs)),
-            MedianOrNull(samples.Select(sample => sample.FirstUs)));
+            MedianOrNull(samples.Select(sample => sample.FirstUs)),
+            MedianOrNull(samples.Select(sample => sample.RequestBytes)));
 
     private static double? MedianOrNull(IEnumerable<double> values) =>
         values.Where(value => !double.IsNaN(value)).ToList() is { Count: > 0 } known ? Statistics.Median(known) : null;
@@ -40,7 +49,8 @@ internal sealed record MeasureRow(
     Summary? B,
     Difference? Difference,
     bool Unstable,
-    string? Note);
+    string? Note,
+    Parity? Parity = null);
 
 // One level of the concurrency scenario for one variant
 internal sealed record ConcurrencyRow(

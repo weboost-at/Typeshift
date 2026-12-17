@@ -1,15 +1,38 @@
+using Microsoft.Extensions.AI;
+using Typeshift.Tools.Performance.Loopback;
+
 namespace Typeshift.Tools.Performance.Measuring;
 
-// One way of doing the same work: Run makes the call and returns the time to the first update when the scenario
-// measures one; Prepare, untimed, sets up what each run needs fresh, such as a seeded conversation
-internal sealed record Variant(string Name, Func<CancellationToken, Task<TimeSpan?>> Run, Func<Task>? Prepare = null)
+// One way of doing the same work: Run makes the call and returns what it did; Prepare, untimed, sets up what each run
+// needs fresh, such as a seeded conversation; Traffic, the loopback that answers the run, counts its model calls and
+// request bytes, which no live provider does
+internal sealed record Variant(
+    string Name,
+    Func<CancellationToken, Task<RunOutcome>> Run,
+    Func<Task>? Prepare = null,
+    LoopbackProvider? Traffic = null)
 {
+    // A run whose outcome no pair compares
     public static Variant Of(string name, Func<CancellationToken, Task> run, Func<Task>? prepare = null) =>
         new(name, async ct =>
         {
             await run(ct);
-            return null;
+            return RunOutcome.Unread;
         }, prepare);
+
+    public static Variant Answering(
+        string name,
+        Func<CancellationToken, Task<ChatResponse>> run,
+        LoopbackProvider? traffic,
+        Func<Task>? prepare = null) =>
+        new(name, async ct => RunOutcome.Of(await run(ct)), prepare, traffic);
+
+    public static Variant Streaming(
+        string name,
+        Func<CancellationToken, IAsyncEnumerable<ChatResponseUpdate>> run,
+        TimeProvider time,
+        LoopbackProvider? traffic) =>
+        new(name, ct => RunOutcome.OfStreamAsync(run(ct), time), Traffic: traffic);
 }
 
 // How hard a measurement tries: the warm-up runs of each variant, the pairs it takes in blocks and until the interval

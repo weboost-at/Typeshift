@@ -4,8 +4,9 @@ using System.Globalization;
 namespace Typeshift.Tools.Performance.Measuring;
 
 // Runs variants and measures each run: wall time around the call, the CPU time and the bytes the process spent
-// meanwhile (every thread, the loopback's included, which the HTTP floor bounds), and the self time of its spans. A
-// pair runs A then B, then the next pair B then A, so drift hits both alike; warm-up comes before every scenario
+// meanwhile (every thread, the loopback's included, which the HTTP floor bounds), the self time of its spans, and the
+// model calls and request bytes its loopback counted, which hold because runs of a sampler go one at a time. A pair
+// runs A then B, then the next pair B then A, so drift hits both alike; warm-up comes before every scenario
 internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort)
 {
     private static readonly ActivitySource Source = new(SpanClock.RunSource);
@@ -49,7 +50,11 @@ internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort)
 
         var unstable = !Stable(samplesA) || !Stable(samplesB);
         var drift = unstable ? $"A thirds {Thirds(samplesA)}, B thirds {Thirds(samplesB)}" : null;
-        return new PairResult(samplesA, samplesB, differences, unstable, drift);
+        var parity = Parity.Of(
+            [.. samplesA.Select(sample => sample.Outcome)],
+            [.. samplesB.Select(sample => sample.Outcome)]);
+
+        return new PairResult(samplesA, samplesB, differences, unstable, drift, parity);
     }
 
     // A variant alone: its warm-up, then as many runs as a pair run has pairs
@@ -91,12 +96,13 @@ internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort)
     {
         if (variant.Prepare is { } prepare) await prepare();
 
+        var (requestsBefore, sentBefore) = (variant.Traffic?.Requests ?? 0, variant.Traffic?.Bytes ?? 0);
         var bytesBefore = GC.GetTotalAllocatedBytes(precise: true);
         var cpuBefore = Environment.CpuUsage.TotalTime;
 
         using var run = Source.StartActivity("perf.run", ActivityKind.Internal, parentContext: default);
         var started = time.GetTimestamp();
-        var first = await variant.Run(ct);
+        var outcome = await variant.Run(ct);
         var wall = time.GetElapsedTime(started);
 
         // Read before the span stops, since what a listener allocates for a stopped span is not the variant's
@@ -104,13 +110,23 @@ internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort)
         var bytes = GC.GetTotalAllocatedBytes(precise: true) - bytesBefore;
         run?.Stop();
         var self = run is null ? double.NaN : spans.TakeSelfTime(run.TraceId);
+        if (variant.Traffic is { } traffic)
+        {
+            outcome = outcome with
+            {
+                ModelCalls = traffic.Requests - requestsBefore,
+                RequestBytes = traffic.Bytes - sentBefore
+            };
+        }
 
         return new Sample(
             wall.TotalMicroseconds,
             cpu.TotalMicroseconds,
             bytes,
             self,
-            first?.TotalMicroseconds ?? double.NaN);
+            outcome.First?.TotalMicroseconds ?? double.NaN,
+            outcome.RequestBytes ?? double.NaN,
+            outcome);
     }
 }
 
@@ -119,6 +135,7 @@ internal sealed record PairResult(
     IReadOnlyList<Sample> B,
     IReadOnlyList<double> Differences,
     bool Unstable,
-    string? Drift);
+    string? Drift,
+    Parity? Parity = null);
 
 internal sealed record SingleResult(IReadOnlyList<Sample> Samples, bool Unstable, string? Drift);

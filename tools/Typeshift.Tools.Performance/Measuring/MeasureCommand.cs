@@ -4,7 +4,8 @@ using Typeshift.Tools.Performance.Scenarios;
 namespace Typeshift.Tools.Performance.Measuring;
 
 // `measure` and `measure --quick`: every scenario against the loopback, the Markdown table on the console and the JSON
-// under artifacts/performance. The full effort fails on an unstable row, the quick one only on an error
+// under artifacts/performance. Any effort fails on a pair whose variants did different things, the full one also on an
+// unstable row
 internal sealed class MeasureCommand(TimeProvider time)
 {
     public async Task<int> RunAsync(Effort effort, string? only = null)
@@ -42,13 +43,28 @@ internal sealed class MeasureCommand(TimeProvider time)
             Console.WriteLine($"Written: {Path.GetRelativePath(RepositoryRoot(), path)}");
         }
 
+        return Verdict(report, effort, Console.Error);
+    }
+
+    // A pair whose variants did different things fails any effort; an unstable row fails the full one
+    public static int Verdict(Report report, Effort effort, TextWriter error)
+    {
+        if (report.Diverging.Count > 0)
+        {
+            error.WriteLine(
+                "Plain and Typeshift did different things in "
+                + string.Join(", ", report.Diverging.Select(row => $"{row.Id} {row.Name}"))
+                + ": the comparison does not hold.");
+            return 1;
+        }
+
         if (!report.AnyUnstable || !effort.Strict) return 0;
 
-        Console.Error.WriteLine("At least one row is unstable: the machine was busy. Run measure again.");
+        error.WriteLine("At least one row is unstable: the machine was busy. Run measure again.");
         return 1;
     }
 
-    private static string RepositoryRoot()
+    public static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Typeshift.slnx")))

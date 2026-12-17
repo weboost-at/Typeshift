@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 using Typeshift.Tools.Performance.Agents;
@@ -7,15 +8,23 @@ using Typeshift.Tools.Performance.Clients;
 using Typeshift.Tools.Performance.Live;
 using Typeshift.Tools.Performance.Loopback;
 using Typeshift.Tools.Performance.Measuring;
+using Typeshift.Tools.Performance.Plain;
 using Typeshift.Tools.Performance.Scenarios;
 using ScenarioRig = Typeshift.Tools.Performance.Scenarios.Rig;
 
 namespace Typeshift.Tools.Performance.Checks;
 
-// The checks of `measure`: its statistics against known vectors, the self time against spans made by hand, that A and
-// B send the same request, that each scenario makes the model calls it says, and that every scenario runs
+// The checks of `measure`: its statistics against known vectors, the self time against spans made by hand, what
+// Typeshift adds to the plain request, that each scenario makes the model calls it says, and that every scenario runs
 internal sealed partial class SelfCheck
 {
+    // What Typeshift sends beyond the plain request, by path with an array's index read as [n], and the value it adds:
+    // the agent's name as the author of each answer of the agent that a later request of the run carries
+    private static readonly Dictionary<string, Func<string, string>> WhatTypeshiftAdds = new(StringComparer.Ordinal)
+    {
+        ["$.messages[n].name"] = agent => JsonSerializer.Serialize(agent)
+    };
+
     private (string Name, Func<Task> Check)[] MeasureChecks() =>
     [
         (nameof(Given_Known_Samples_Median_P95_And_Ci_Ranks_Match), Given_Known_Samples_Median_P95_And_Ci_Ranks_Match),
@@ -42,7 +51,8 @@ internal sealed partial class SelfCheck
             Given_Repetitions_The_Level_Is_The_Median_And_A_Spread_Over_10_Percent_Is_Unstable),
         (nameof(Given_Repetitions_Of_A_Level_Each_Variant_Goes_First_In_Turn),
             Given_Repetitions_Of_A_Level_Each_Variant_Goes_First_In_Turn),
-        (nameof(Given_A_And_B_The_Request_Bodies_Are_The_Same), Given_A_And_B_The_Request_Bodies_Are_The_Same),
+        (nameof(Given_Plain_And_Typeshift_The_Requests_Differ_Only_By_What_Typeshift_Adds),
+            Given_Plain_And_Typeshift_The_Requests_Differ_Only_By_What_Typeshift_Adds),
         (nameof(Given_Each_Scenario_Its_Runs_Make_The_Model_Calls_It_Names),
             Given_Each_Scenario_Its_Runs_Make_The_Model_Calls_It_Names),
         (nameof(Given_A_Provider_Document_The_Live_Connector_Builds_The_Client_Of_The_Target),
@@ -52,7 +62,8 @@ internal sealed partial class SelfCheck
         (nameof(Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row),
             Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row),
         (nameof(Given_A_Provider_That_Cannot_Be_Reached_Measure_Live_Stops_And_Prints_Its_Spend),
-            Given_A_Provider_That_Cannot_Be_Reached_Measure_Live_Stops_And_Prints_Its_Spend)
+            Given_A_Provider_That_Cannot_Be_Reached_Measure_Live_Stops_And_Prints_Its_Spend),
+        .. PlainChecks()
     ];
 
     // A connection refused names the address it tried, which the stop redacts like the configured host
@@ -156,7 +167,7 @@ internal sealed partial class SelfCheck
     {
         using var clock = new SpanClock();
         using var runs = new ActivitySource(SpanClock.RunSource);
-        using var raw = new ActivitySource(SpanClock.RawSource);
+        using var raw = new ActivitySource(SpanClock.PlainSource);
 
         async Task<(ActivityTraceId Trace, double Self)> One(TimeSpan model)
         {
@@ -215,7 +226,7 @@ internal sealed partial class SelfCheck
     private Task Given_A_Trace_Without_A_Run_The_Clock_Drops_It()
     {
         using var clock = new SpanClock();
-        using var raw = new ActivitySource(SpanClock.RawSource);
+        using var raw = new ActivitySource(SpanClock.PlainSource);
         using var runs = new ActivitySource(SpanClock.RunSource);
 
         raw.StartActivity("chat", ActivityKind.Internal, parentContext: default)!.Dispose();
@@ -303,66 +314,61 @@ internal sealed partial class SelfCheck
 
     private Task Given_Repetitions_Of_A_Level_Each_Variant_Goes_First_In_Turn()
     {
-        string[] variants = ["raw", "Typeshift"];
+        string[] variants = ["plain", "Typeshift"];
 
         var first = ConcurrencyScenario.Interleaved(variants, 0);
         var second = ConcurrencyScenario.Interleaved(variants, 1);
         var third = ConcurrencyScenario.Interleaved(variants, 2);
 
-        Expect(first.SequenceEqual(["raw", "Typeshift"]), $"the first repetition runs {string.Join(", ", first)}");
-        Expect(second.SequenceEqual(["Typeshift", "raw"]), $"the second runs {string.Join(", ", second)}");
+        Expect(first.SequenceEqual(["plain", "Typeshift"]), $"the first repetition runs {string.Join(", ", first)}");
+        Expect(second.SequenceEqual(["Typeshift", "plain"]), $"the second runs {string.Join(", ", second)}");
         Expect(third.SequenceEqual(first), $"the third runs {string.Join(", ", third)}");
         return Task.CompletedTask;
     }
 
     private static ConcurrencyRow Level(double throughput) =>
-        new("raw", 4, 40, throughput, 20, 200, 210, 0.1, 8, 0, 0, 0, 0, 0, 0, null, 4, Unstable: false, Note: null);
+        new("plain", 4, 40, throughput, 20, 200, 210, 0.1, 8, 0, 0, 0, 0, 0, 0, null, 4, Unstable: false, Note: null);
 
-    // Every request of A and of B, for each shape a scenario compares: a plain run, a run on a stored conversation, a
-    // stream, tool runs of one and four rounds, and a stored history against the same history sent by hand
-    private async Task Given_A_And_B_The_Request_Bodies_Are_The_Same()
+    // Every request of A and of B, for each shape a scenario compares with a plain side: a run, a stream, a stored
+    // history against the same history the app keeps, and tool runs of one and four rounds. The bodies, read as JSON,
+    // may differ only where Typeshift adds a value the plain request lacks, at a path of WhatTypeshiftAdds, and every
+    // difference found is printed
+    private async Task Given_Plain_And_Typeshift_The_Requests_Differ_Only_By_What_Typeshift_Adds()
     {
         var none = CancellationToken.None;
-        await using var plain = await ScenarioRig.CreateAsync(new LoopbackProvider(time) { CaptureBodies = true });
-        await using var plainHost = plain.Host<PlainAgent>();
-        var plainRaw = await plain.RawAsync(plainHost);
+        var found = new List<(string Shape, string Agent, JsonDifference Difference)>();
+        await using var rig = await ScenarioRig.CreateAsync(new LoopbackProvider(time) { CaptureBodies = true });
+        await using var host = rig.Host<PlainAgent>();
+        var plain = rig.Plain(PlainAgent.Instruction);
 
-        await SameBodiesAsync(
-            "a run (M1)",
-            plain.Loopback,
-            () => plainRaw.AskAsync(ScenarioContext.Prompt, CancellationToken.None),
-            () => plainHost.RunAsync(ScenarioContext.Prompt));
-        await SameBodiesAsync(
-            "a run with a conversation (M2)",
-            plain.Loopback,
-            () => plainHost.RunAsync(ScenarioContext.Prompt),
-            () => plainHost.WithConversationId(Guid.CreateVersion7()).RunAsync(ScenarioContext.Prompt));
-        await SameBodiesAsync(
-            "a stream (M3)",
-            plain.Loopback,
-            async () => await plainRaw.StreamAsync(ScenarioContext.Prompt, none).ToChatResponseAsync(none),
-            async () => await plainHost.RunStreamingAsync(ScenarioContext.Prompt, none).ToChatResponseAsync(none));
+        found.AddRange(await DifferencesAsync(
+            "M1",
+            host.Agent.Name,
+            rig.Loopback,
+            () => plain.AskAsync(ScenarioContext.Prompt, none),
+            () => host.RunAsync(ScenarioContext.Prompt)));
+        found.AddRange(await DifferencesAsync(
+            "M3",
+            host.Agent.Name,
+            rig.Loopback,
+            async () => await plain.StreamAsync(ScenarioContext.Prompt, none).ToChatResponseAsync(none),
+            async () => await host.RunStreamingAsync(ScenarioContext.Prompt, none).ToChatResponseAsync(none)));
 
-        foreach (var entries in new[] { 0, 3, 100 })
+        foreach (var entries in new[] { 0, 100 })
         {
             var history = Seeds.Messages(entries);
-            var conversation = Guid.Empty;
-            await SameBodiesAsync(
-                $"a history of {entries} entries (M5)",
-                plain.Loopback,
-                () => plainRaw.Client.GetResponseAsync(
-                    [.. history, new(ChatRole.User, ScenarioContext.Prompt)],
-                    plainRaw.Options,
-                    CancellationToken.None),
-                () => plainHost.WithConversationId(conversation).RunAsync(ScenarioContext.Prompt),
-                prepare: async () =>
-                {
-                    conversation = Guid.CreateVersion7();
-                    await Seeds.StoreAsync(plain.Store, conversation, entries, time, CancellationToken.None);
-                });
+            var conversation = Guid.CreateVersion7();
+            await Seeds.StoreAsync(rig.Store, conversation, entries, time, none);
+
+            found.AddRange(await DifferencesAsync(
+                $"M5 at {entries}",
+                host.Agent.Name,
+                rig.Loopback,
+                () => plain.ConverseAsync([.. history], ScenarioContext.Prompt, none),
+                () => host.WithConversationId(conversation).RunAsync(ScenarioContext.Prompt)));
         }
 
-        foreach (var rounds in new[] { 0, 1, 4 })
+        foreach (var rounds in new[] { 1, 4 })
         {
             var loopback = new LoopbackProvider(time)
             {
@@ -371,47 +377,61 @@ internal sealed partial class SelfCheck
                 CaptureBodies = true
             };
 
-            await using var rig = await ScenarioRig.CreateAsync(loopback);
-            await using var host = rig.Host<ToolAgent>();
-            var raw = await rig.RawAsync(host);
+            await using var tools = await ScenarioRig.CreateAsync(loopback);
+            await using var toolHost = tools.Host<ToolAgent>();
+            var toolPlain = tools.Plain(PlainAgent.Instruction, PlainTools.Orders);
 
-            await SameBodiesAsync(
-                $"a run of {rounds} tool rounds (M4)",
+            found.AddRange(await DifferencesAsync(
+                $"M4 of {rounds}",
+                toolHost.Agent.Name,
                 loopback,
-                () => raw.AskAsync(ScenarioContext.Prompt, CancellationToken.None),
-                () => host.RunAsync(ScenarioContext.Prompt));
+                () => toolPlain.AskAsync(ScenarioContext.Prompt, none),
+                () => toolHost.RunAsync(ScenarioContext.Prompt)));
         }
+
+        foreach (var (shape, _, difference) in found)
+            Console.WriteLine($"      {shape}: {difference.Path}: plain {difference.A}, Typeshift {difference.B}");
+
+        var unexplained = found.Where(item => !Added(item.Difference, item.Agent)).ToList();
+        Expect(
+            unexplained.Count == 0,
+            "the requests differ where Typeshift adds nothing: "
+            + string.Join("; ", unexplained.Select(item => $"{item.Shape} {item.Difference.Path}")));
     }
 
-    private async Task SameBodiesAsync(
+    private static bool Added(JsonDifference difference, string agent) =>
+        difference.A == "absent"
+        && WhatTypeshiftAdds.TryGetValue(Regex.Replace(difference.Path, "\\[[0-9]+\\]", "[n]"), out var added)
+        && difference.B == added(agent);
+
+    private async Task<IReadOnlyList<(string Shape, string Agent, JsonDifference Difference)>> DifferencesAsync(
         string shape,
+        string agent,
         LoopbackProvider loopback,
         Func<Task> a,
-        Func<Task> b,
-        Func<Task>? prepare = null)
+        Func<Task> b)
     {
-        if (prepare is not null) await prepare();
         loopback.TakeBodies();
         await a();
         var bodiesA = loopback.TakeBodies();
-
-        if (prepare is not null) await prepare();
-        loopback.TakeBodies();
         await b();
         var bodiesB = loopback.TakeBodies();
 
-        Expect(bodiesA.Count > 0, $"{shape}: A sent no request");
-        Expect(bodiesA.Count == bodiesB.Count, $"{shape}: A sent {bodiesA.Count} requests and B {bodiesB.Count}");
+        Expect(bodiesA.Count > 0, $"{shape}: plain sent no request");
+        Expect(
+            bodiesA.Count == bodiesB.Count,
+            $"{shape}: plain sent {bodiesA.Count} requests, Typeshift {bodiesB.Count}");
 
+        var found = new List<(string, string, JsonDifference)>();
         for (var index = 0; index < bodiesA.Count; index++)
         {
-            var (textA, textB) = (Normalized(bodiesA[index]), Normalized(bodiesB[index]));
-            var at = textA.Zip(textB, (x, y) => x == y).TakeWhile(same => same).Count();
-
-            Expect(textA == textB, $"{shape}: request {index + 1} differs at {at}: A "
-                + $"{textA[Math.Max(0, at - 40)..Math.Min(textA.Length, at + 80)]} and B "
-                + textB[Math.Max(0, at - 40)..Math.Min(textB.Length, at + 80)]);
+            using var bodyA = JsonDocument.Parse(Normalized(bodiesA[index]));
+            using var bodyB = JsonDocument.Parse(Normalized(bodiesB[index]));
+            found.AddRange(JsonDifferences.Of(bodyA.RootElement, bodyB.RootElement)
+                .Select(difference => ($"{shape}, request {index + 1}", agent, difference)));
         }
+
+        return found;
     }
 
     private async Task Given_Each_Scenario_Its_Runs_Make_The_Model_Calls_It_Names()
@@ -422,6 +442,28 @@ internal sealed partial class SelfCheck
             new Sampler(time, spans, Effort.Smoke),
             new Report("", Effort.Smoke),
             spans);
+
+        await using (var rig = await context.RigAsync())
+        {
+            await rig.Plain(PlainAgent.Instruction).AskAsync(ScenarioContext.Prompt, CancellationToken.None);
+            Expect(rig.Loopback.Requests == 1, $"a plain run made {rig.Loopback.Requests} model calls");
+        }
+
+        var eight = new LoopbackProvider(time)
+        {
+            ToolRounds = 8,
+            DefaultToolArguments = ScenarioContext.OrderArguments
+        };
+        await using (var rig = await context.RigAsync(eight))
+        {
+            await rig.Plain(PlainAgent.Instruction, PlainTools.Orders)
+                .AskAsync(ScenarioContext.Prompt, CancellationToken.None);
+            Expect(rig.Loopback.Requests == 9, $"a plain run of 8 rounds made {rig.Loopback.Requests} model calls");
+
+            await using var host = rig.Host<ToolAgent>();
+            await host.RunAsync(ScenarioContext.Prompt);
+            Expect(rig.Loopback.Requests == 18, $"a run of 8 tool rounds made {rig.Loopback.Requests - 9} model calls");
+        }
 
         await using (var rig = await context.RigAsync())
         {
@@ -489,10 +531,16 @@ internal sealed partial class SelfCheck
         Expect(report.Concurrency.Count > 0, "no row for the concurrency scenario");
         Expect(report.Concurrency.All(row => row.CpuUtilisation > 0), "a concurrency row without CPU utilisation");
         Expect(
-            report.Concurrency.Chunk(2).All(pair => pair[0].Variant == "raw" && pair[1].Variant == "Typeshift"
+            report.Concurrency.Chunk(2).All(pair => pair[0].Variant == "plain" && pair[1].Variant == "Typeshift"
                 && pair[0].Concurrency == pair[1].Concurrency),
-            "a level does not hold raw and Typeshift side by side");
+            "a level does not hold plain and Typeshift side by side");
         Expect(report.Rows.All(row => row.Pairs == 3), "a scenario took other than three runs of a variant");
+        var plain = report.Rows.Where(row => row.Variants is "plain / Typeshift" or "FICC / toolset").ToList();
+        Expect(plain.Count == 9, $"{plain.Count} rows compare a plain side, not the nine of M1, M3, M4 and M5");
+        Expect(
+            plain.All(row => row.Parity is { Holds: true }),
+            "a plain pair without parity: "
+            + string.Join("; ", plain.Select(row => $"{row.Id} {row.Name} {row.Note}")));
     }
 
     // The loopback numbers the id of each tool call it makes, which differs between two runs of the same request

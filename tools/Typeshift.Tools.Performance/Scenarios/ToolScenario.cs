@@ -2,29 +2,33 @@ using System.Globalization;
 using Typeshift.Tools.Performance.Agents;
 using Typeshift.Tools.Performance.Loopback;
 using Typeshift.Tools.Performance.Measuring;
+using Typeshift.Tools.Performance.Plain;
 
 namespace Typeshift.Tools.Performance.Scenarios;
 
-// M4: a run that calls a tool once and one that calls it in four rounds, Microsoft.Extensions.AI's loop over the
-// static methods against the toolset's tools. A further round costs the difference between the two, over three
+// M4: a run that calls a tool in one, four and eight rounds, Microsoft.Extensions.AI's loop over the tools an app
+// declares for the static methods against the toolset's tools. A further round costs the slope of B - A over the rounds
 internal static class ToolScenario
 {
+    private static readonly int[] Rounds = [1, 4, 8];
+
     public static async Task RunAsync(ScenarioContext context, CancellationToken ct)
     {
-        var one = await RoundsAsync(context, rounds: 1, ct);
-        var four = await RoundsAsync(context, rounds: 4, ct);
-
-        var further = (Added(four) - Added(one)) / 3;
-        context.Report.Add(one with { Id = "M4", Name = "Tool round trip, 1 round" });
-        context.Report.Add(four with
+        var added = new List<double>();
+        foreach (var rounds in Rounds)
         {
-            Id = "M4",
-            Name = "Tool round trip, 4 rounds",
-            Note = Invariant($"each further round adds {further:F1} us to B - A")
-        });
+            var row = await RoundsAsync(context, rounds, ct);
+            context.Report.Add(row);
+            added.Add(row.Difference!.MedianUs);
+        }
+
+        var further = Statistics.Slope([.. Rounds.Select(rounds => (double)rounds)], added);
+        var last = context.Report.Rows[^1];
+        var slope = Invariant($"each further round adds {further:F1} us to B - A");
+        context.Report.Replace(last, last with { Note = last.Note is null ? slope : $"{slope}; {last.Note}" });
     }
 
-    internal static async Task<MeasureRow> RoundsAsync(ScenarioContext context, int rounds, CancellationToken ct)
+    private static async Task<MeasureRow> RoundsAsync(ScenarioContext context, int rounds, CancellationToken ct)
     {
         var loopback = new LoopbackProvider(context.Time)
         {
@@ -33,16 +37,18 @@ internal static class ToolScenario
         };
         await using var rig = await context.RigAsync(loopback);
         await using var host = rig.Host<ToolAgent>();
-        var raw = await rig.RawAsync(host);
+        var plain = rig.Plain(PlainAgent.Instruction, PlainTools.Orders);
 
-        var a = Variant.Of("raw", token => raw.AskAsync(ScenarioContext.Prompt, token));
-        var b = Variant.Of("Typeshift", token => host.RunAsync(ScenarioContext.Prompt, cancellationToken: token));
+        var a = Variant.Answering("plain", token => plain.AskAsync(ScenarioContext.Prompt, token), rig.Traffic);
+        var b = Variant.Answering(
+            "Typeshift",
+            token => host.RunAsync(ScenarioContext.Prompt, cancellationToken: token),
+            rig.Traffic);
         var result = await context.Sampler.PairAsync(a, b, ct);
 
-        return Report.PairRow("M4", "Tool round trip", "FICC / toolset", result);
+        var name = rounds == 1 ? "Tool round trip, 1 round" : Invariant($"Tool round trip, {rounds} rounds");
+        return Report.PairRow("M4", name, "FICC / toolset", result);
     }
-
-    private static double Added(MeasureRow row) => row.Difference!.MedianUs;
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

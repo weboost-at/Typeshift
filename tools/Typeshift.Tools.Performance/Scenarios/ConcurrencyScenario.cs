@@ -6,9 +6,9 @@ using Typeshift.Tools.Performance.Measuring;
 
 namespace Typeshift.Tools.Performance.Scenarios;
 
-// M9: many runs at once against a loopback that holds each answer for 200 ms, raw against Typeshift at each level.
+// M9: many runs at once against a loopback that holds each answer for 200 ms, plain against Typeshift at each level.
 // Each of c workers makes its runs one after the other, so c runs are always in flight. A level is warmed for each
-// variant, then measured in three repetitions in which raw and Typeshift take turns going first, and its row is the
+// variant, then measured in three repetitions in which plain and Typeshift take turns going first, and its row is the
 // repetition of median throughput; a repetition more than 10% from that median marks the row unstable. A level
 // reports its throughput against the ideal c / 200 ms, the CPU it used of the machine's cores and the most requests
 // the server saw at once during it, so a level the four cores or the server's own limits hold back says so instead of
@@ -35,11 +35,11 @@ internal static class ConcurrencyScenario
         var loopback = new LoopbackProvider(context.Time) { Delay = Hold };
         await using var rig = await context.RigAsync(loopback);
         await using var host = rig.Host<PlainAgent>();
-        var raw = await rig.RawAsync(host);
+        var plain = rig.Plain(PlainAgent.Instruction);
 
         (string Name, Func<CancellationToken, Task> Run)[] variants =
         [
-            ("raw", token => raw.AskAsync(ScenarioContext.Prompt, token)),
+            ("plain", token => plain.AskAsync(ScenarioContext.Prompt, token)),
             ("Typeshift", token => host.RunAsync(ScenarioContext.Prompt, cancellationToken: token))
         ];
 

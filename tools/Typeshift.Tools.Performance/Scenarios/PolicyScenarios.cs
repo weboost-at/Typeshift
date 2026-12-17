@@ -57,7 +57,7 @@ internal static class PolicyScenarios
 
                 // The claim is released: the next run on the conversation starts and answers at once
                 await conversation.RunAsync(ScenarioContext.Prompt, cancellationToken: token);
-                return thrown;
+                return new RunOutcome(First: thrown);
             }
 
             throw new InvalidOperationException("The cancelled stream did not throw.");

@@ -18,6 +18,9 @@ internal sealed class Report(string version, Effort effort)
 
     public bool AnyUnstable => _rows.Any(row => row.Unstable) || _concurrency.Any(row => row.Unstable);
 
+    // A pair whose variants did different things, which offline, where the loopback answers alike, is a fault
+    public IReadOnlyList<MeasureRow> Diverging => [.. _rows.Where(row => row.Parity is { Holds: false })];
+
     public void Add(MeasureRow row) => _rows.Add(row);
 
     public void Replace(MeasureRow row, MeasureRow with) => _rows[_rows.IndexOf(row)] = with;
@@ -37,7 +40,8 @@ internal sealed class Report(string version, Effort effort)
             Summary.Of(result.B),
             Interval(result.Differences),
             result.Unstable,
-            Joined(note, result.Drift));
+            Joined(Joined(note, result.Drift), Differed(result.Parity)),
+            result.Parity);
 
     public void Single(string id, string name, string variants, SingleResult result, string? note = null) =>
         Add(new MeasureRow(
@@ -57,8 +61,8 @@ internal sealed class Report(string version, Effort effort)
         text.AppendLine(Invariant($"Typeshift {version}, measure ({effort.Name}), {machine}"));
         text.AppendLine();
         text.AppendLine("| Row | Variants | Pairs | A median | A p95 | B median | B p95 | B - A median [95% CI] "
-            + "| CPU A / B | Bytes A / B | Self A / B | First A / B | Note |");
-        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+            + "| CPU A / B | Bytes A / B | Self A / B | First A / B | Request bytes A / B | Parity | Note |");
+        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
 
         foreach (var row in _rows)
         {
@@ -68,7 +72,9 @@ internal sealed class Report(string version, Effort effort)
                 $"| {Diff(row.Difference)} | {Two(row.A.CpuMedianUs, row.B?.CpuMedianUs, Us)} ",
                 $"| {Two(row.A.BytesMedian, row.B?.BytesMedian, Count)} ",
                 $"| {Two(row.A.SelfMedianUs, row.B?.SelfMedianUs, Us)} ",
-                $"| {Two(row.A.FirstMedianUs, row.B?.FirstMedianUs, Us)} | {Note(row)} |"));
+                $"| {Two(row.A.FirstMedianUs, row.B?.FirstMedianUs, Us)} ",
+                $"| {Two(row.A.RequestBytesMedian, row.B?.RequestBytesMedian, Count)} | {Agreement(row.Parity)} ",
+                $"| {Note(row)} |"));
         }
 
         if (_concurrency.Count > 0) AppendConcurrency(text);
@@ -114,6 +120,12 @@ internal sealed class Report(string version, Effort effort)
 
     private static string? Joined(string? note, string? drift) =>
         note is null ? drift : drift is null ? note : $"{note}; {drift}";
+
+    private static string? Differed(Parity? parity) =>
+        parity is { Holds: false, FirstDifference: { } difference } ? $"pairs differ, first by {difference}" : null;
+
+    private static string Agreement(Parity? parity) =>
+        parity is null ? "-" : Invariant($"{parity.Agreeing} of {parity.Pairs}") + (parity.Diverged ? " diverged" : "");
 
     private static Difference? Interval(IReadOnlyList<double> differences)
     {
