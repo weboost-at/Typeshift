@@ -20,6 +20,16 @@ internal sealed record Plan(string Command, int Requests, long InputTokens, long
         Live.LiveSizes.InputTokens,
         (long)Live.LiveSizes.Requests * Live.LiveMeasureCommand.OutputPerRequest);
 
+    // The rows of one id alone, which measure live runs without T1, or none for an id it does not run
+    public static Plan? MeasureLiveRow(string id) =>
+        Live.LiveSizes.Only(id) is { Count: > 0 } rows
+            ? new(
+                $"{Live.LiveMeasureCommand.Command} {id}",
+                rows.Sum(row => row.Requests),
+                rows.Sum(row => (long)row.Requests * row.InputPerRequest),
+                (long)rows.Sum(row => row.Requests) * Live.LiveMeasureCommand.OutputPerRequest)
+            : null;
+
     // Three characters per token, where English runs near four: the estimate errs toward a higher reservation
     public static long WorstInput(IEnumerable<ChatMessage> messages, ChatOptions? options)
     {

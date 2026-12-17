@@ -19,7 +19,8 @@ namespace Typeshift.Tools.Performance.Live;
 // Typeshift pairs, each beside the same pair against the loopback, which costs nothing and runs first, and T1 reads the
 // input tokens of the first request of each shape. It refuses before its first request unless the plan fits the caps,
 // and a row that would pass its planned requests by more than half fails, like a row the provider fails, while the
-// next row goes on. It prints neither the endpoint nor the key
+// next row goes on. With a row's id it runs that id's rows alone, without T1, within that plan. A row's failure names
+// the side that failed. It prints neither the endpoint nor the key
 internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null, TextWriter? output = null)
 {
     public const string Command = "measure live";
@@ -35,9 +36,12 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
     private readonly TextWriter _output = output ?? Console.Out;
 
     // Measures TYPESHIFT_LIVE_MODEL, or with model 2 TYPESHIFT_LIVE_MODEL_2, and refuses before any request
-    // without its prices, or with a plan that passes a cap
-    public async Task<int> RunAsync(Func<string, string?> variable, int model = 1)
+    // without its prices, with a row it does not run, or with a plan that passes a cap
+    public async Task<int> RunAsync(Func<string, string?> variable, int model = 1, string? row = null)
     {
+        var plan = row is null
+            ? Plan.MeasureLive
+            : Plan.MeasureLiveRow(row) ?? throw new ConfigurationException($"measure live runs no row {row}.");
         var target = LiveTarget.Read(variable).Selected(model);
         var read = Caps.Read(variable).Require(target.Model);
         var caps = read with { OutputPerRequest = Math.Min(read.OutputPerRequest, OutputPerRequest) };
@@ -45,17 +49,17 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
             variable("TYPESHIFT_LIVE_LEDGER") is { Length: > 0 } path ? path : Ledger.DefaultPath,
             caps.Prices);
         var version = Version();
-        if (Plan.MeasureLive.Refusal(caps, [target.Model], ledger.Before) is { } refusal)
+        if (plan.Refusal(caps, [target.Model], ledger.Before) is { } refusal)
             throw new ConfigurationException($"The plan cannot run: {refusal}.");
 
         var account = new BudgetAccount(
             caps,
             ledger.Before,
-            totals => ledger.Record(LedgerEntries.Of(Command, target, version, totals, time.GetUtcNow())));
+            totals => ledger.Record(LedgerEntries.Of(plan.Command, target, version, totals, time.GetUtcNow())));
         var factory = new ClientFactory(target);
 
         _output.WriteLine(
-            $"Typeshift {version}, {Command} --spend: {Plan.MeasureLive.Describe(caps.Prices, target.Models)}");
+            $"Typeshift {version}, {plan.Command} --spend: {plan.Describe(caps.Prices, target.Models)}");
         _output.WriteLine($"Target: {target.Describe()}");
 
         var completed = await MeasureAsync(
@@ -65,7 +69,8 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
             factory.CreateLive(),
             account,
             version,
-            caps.Prices?.For(target.Model));
+            caps.Prices?.For(target.Model),
+            row: row);
 
         return Reconciled(factory.LiveSent, account) && completed ? 0 : 1;
     }
@@ -74,7 +79,7 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
     // ledger, so that every row of the command runs offline. The guard counts the stand-in's requests alone, since the
     // comparison's loopback has a factory of its own. An unreachable stand-in is stopped before the first request, and
     // one that calls tools for more rounds than a model would makes the rows with tools pass their plan
-    public async Task<int> RunOfflineAsync(bool unreachable = false, int toolRounds = 1)
+    public async Task<int> RunOfflineAsync(bool unreachable = false, int toolRounds = 1, string? row = null)
     {
         var account = new BudgetAccount(new Caps(OutputPerRequest: OutputPerRequest), LedgerTotals.None);
         await using var provider = new LoopbackProvider(time)
@@ -95,7 +100,8 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
             client,
             account,
             Version(),
-            standIn: provider);
+            standIn: provider,
+            row: row);
 
         return Reconciled(factory.Sent, account) && completed ? 0 : 1;
     }
@@ -108,7 +114,8 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
         BudgetAccount account,
         string version,
         Prices? prices = null,
-        LoopbackProvider? standIn = null)
+        LoopbackProvider? standIn = null,
+        string? row = null)
     {
         var limit = new RowLimit(new BudgetChatClient(client, account));
         var tap = new UsageTap(limit);
@@ -118,14 +125,23 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
         var failed = 0;
 
         // Written when the row fails, so a later stop keeps it
-        void OnFailed(string row, Exception exception)
+        void OnFailed(string name, Exception exception)
         {
             failed++;
-            _output.WriteLine($"Failed: {row}: {Redaction.Describe(exception, target)}");
+            _output.WriteLine(Failed(name, exception, target));
         }
 
-        var rows = new LiveRows(time, spans, tap, report, size => pairs ?? size.Effort, limit, OnFailed, standIn);
-        var stopped = await RowsAsync(model, factory, tap, rows, target, wall.Token);
+        var rows = new LiveRows(
+            time,
+            spans,
+            tap,
+            report,
+            size => pairs ?? size.Effort,
+            limit,
+            OnFailed,
+            standIn,
+            row);
+        var stopped = await RowsAsync(model, factory, tap, rows, target, shapes: row is null, wall.Token);
 
         _output.WriteLine(report.LiveMarkdown(Report.Machine(), prices));
         if (stopped is not null) _output.WriteLine($"Stopped: {stopped}");
@@ -139,6 +155,7 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
         UsageTap tap,
         LiveRows rows,
         LiveTarget? target,
+        bool shapes,
         CancellationToken ct)
     {
         try
@@ -146,11 +163,15 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
             await rows.RunAsync(new RigSource("loopback", time, null), ct);
 
             await using var live = await Rig.CreateAsync(new LoopbackProvider(time), (factory, tap));
-            await rows.GuardedAsync(
-                "T1",
-                LiveSizes.ShapeRequests,
-                () => new TokenTable(tap, _output).RunAsync(live, ct),
-                ct);
+            if (shapes)
+            {
+                await rows.GuardedAsync(
+                    "T1",
+                    LiveSizes.ShapeRequests,
+                    () => new TokenTable(tap, _output).RunAsync(live, ct),
+                    ct);
+            }
+
             await rows.RunAsync(new RigSource(model, time, live), ct);
 
             return null;
@@ -165,6 +186,12 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
             return Redaction.Describe(exception, target);
         }
     }
+
+    // A row's failure, with the side that failed when one side of a pair did
+    public static string Failed(string row, Exception exception, LiveTarget? target) =>
+        exception is SideFailedException { InnerException: { } inner } side
+            ? $"Failed: {row}: the {side.Side} side: {Redaction.Describe(inner, target)}"
+            : $"Failed: {row}: {Redaction.Describe(exception, target)}";
 
     // The spend, and the ledger write the budget could not make
     private bool Finish(BudgetAccount account, LiveTarget? target)

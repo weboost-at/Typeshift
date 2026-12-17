@@ -54,6 +54,8 @@ internal static class LiveSizes
     public static long InputTokens =>
         Rows.Sum(row => (long)row.Requests * row.InputPerRequest) + (long)ShapeRequests * ShapeInputPerRequest;
 
+    public static IReadOnlyList<Row> Only(string id) => [.. Rows.Where(row => row.Id == id)];
+
     public static Row History(int entries) => new("M5", 2, 20, 1, EntryTokens * entries + Room);
 
     private static int EntryTokens =>

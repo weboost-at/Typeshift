@@ -16,7 +16,7 @@ namespace Typeshift.Tools.Performance.Live;
 // The rows of measure live that time a run, as plain and Typeshift pairs: M1, M3, M4 at one and eight rounds, M5 at
 // three lengths, M6, M7 and M12, each for the source that answers, with the sizes of LiveSizes. A pair's questions end
 // with one tag, so that both variants' prefixes stay cacheable. A row that fails is reported and the next one goes on,
-// unless the budget or the wall time stopped it, which stops the command
+// unless the budget or the wall time stopped it, which stops the command. With an id, only that id's rows run
 internal sealed class LiveRows(
     TimeProvider time,
     SpanClock spans,
@@ -25,7 +25,8 @@ internal sealed class LiveRows(
     Func<LiveSizes.Row, Effort> effort,
     RowLimit limit,
     Action<string, Exception> onFailed,
-    LoopbackProvider? standIn = null)
+    LoopbackProvider? standIn = null,
+    string? only = null)
 {
     private const string Question = ScenarioContext.Prompt;
     private const string ToolPrompt = "Where is my order A-1001? Look it up first.";
@@ -94,7 +95,9 @@ internal sealed class LiveRows(
         };
 
     private Task RowAsync(RigSource source, LiveSizes.Row size, string name, Func<Task> run, CancellationToken ct) =>
-        GuardedAsync($"{size.Id} {name}, {source.Name}", size.RequestsAt(effort(size)), run, ct);
+        only is { } id && size.Id != id
+            ? Task.CompletedTask
+            : GuardedAsync($"{size.Id} {name}, {source.Name}", size.RequestsAt(effort(size)), run, ct);
 
     private async Task RunAsync(RigSource source, LiveSizes.Row size, CancellationToken ct)
     {

@@ -25,9 +25,15 @@ return args switch
         await Spend(() => new LiveMeasureCommand(time).RunAsync(Environment.GetEnvironmentVariable)),
     ["measure", "live", "--spend", "--model", "2"] =>
         await Spend(() => new LiveMeasureCommand(time).RunAsync(Environment.GetEnvironmentVariable, model: 2)),
+    ["measure", "live", "--spend", "--row", var row] =>
+        await Spend(() => new LiveMeasureCommand(time).RunAsync(Environment.GetEnvironmentVariable, row: row)),
+    ["measure", "live", "--spend", "--model", "2", "--row", var row] =>
+        await Spend(() => new LiveMeasureCommand(time).RunAsync(Environment.GetEnvironmentVariable, 2, row)),
     ["dry-run", "smoke"] => DryRun(Plan.Smoke),
     ["dry-run", "measure", "live"] => DryRun(Plan.MeasureLive),
     ["dry-run", "measure", "live", "--model", "2"] => DryRun(Plan.MeasureLive, model: 2),
+    ["dry-run", "measure", "live", "--row", var row] => DryRunRow(row),
+    ["dry-run", "measure", "live", "--model", "2", "--row", var row] => DryRunRow(row, model: 2),
     _ => Usage()
 };
 
@@ -47,6 +53,11 @@ static int DryRun(Plan plan, int model = 1)
         return Refused(exception);
     }
 }
+
+static int DryRunRow(string row, int model = 1) =>
+    Plan.MeasureLiveRow(row) is { } plan
+        ? DryRun(plan, model)
+        : Refused(new ConfigurationException($"measure live runs no row {row}."));
 
 // Spends within the caps, so a configuration that is missing or wrong refuses before any request
 static async Task<int> Spend(Func<Task<int>> command)
@@ -89,12 +100,14 @@ static int Usage()
           smoke --spend
               The same checks against the provider of TYPESHIFT_LIVE_*, within the caps and the ledger: it spends,
               and needs the prices of both models
-          measure live --spend [--model 2]
+          measure live --spend [--model 2] [--row <id>]
               Against the provider of TYPESHIFT_LIVE_*, within the caps and the ledger: the tokens a run adds to its
               first request, a run, a stream and a tool round trip as plain and Typeshift pairs beside the same pairs
               against the loopback, and a seeded conversation with and without compaction: it spends, on
-              TYPESHIFT_LIVE_MODEL or with --model 2 on TYPESHIFT_LIVE_MODEL_2, and needs that model's prices
-          dry-run smoke|measure live [--model 2]
+              TYPESHIFT_LIVE_MODEL or with --model 2 on TYPESHIFT_LIVE_MODEL_2, and needs that model's prices.
+              --row with an id such as M12 runs that id's rows alone, without the tokens of the first requests,
+              within the plan of those rows
+          dry-run smoke|measure live [--model 2] [--row <id>]
               The plan of a live command from TYPESHIFT_LIVE_*: its requests, worst-case tokens and EUR per model, the
               caps and the ledger's balance; exits 1 when the worst case passes a EUR cap; spends nothing and prints
               neither the endpoint nor the key

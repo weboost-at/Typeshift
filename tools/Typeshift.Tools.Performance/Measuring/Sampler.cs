@@ -95,7 +95,21 @@ internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort,
     private static bool Stable(List<Sample> samples) =>
         Statistics.Stable([.. samples.Select(sample => sample.WallUs)], 0.10);
 
+    // A failure names the side it came from, so that a pair whose one side fails says which; a cancellation stays
+    // what it is
     private async Task<Sample> MeasureAsync(Variant variant, CancellationToken ct)
+    {
+        try
+        {
+            return await RunAsync(variant, ct);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            throw new SideFailedException(variant.Name, exception);
+        }
+    }
+
+    private async Task<Sample> RunAsync(Variant variant, CancellationToken ct)
     {
         if (variant.Prepare is { } prepare) await prepare();
 

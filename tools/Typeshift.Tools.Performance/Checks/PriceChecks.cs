@@ -3,6 +3,7 @@ using Typeshift.Tools.Performance.Budget;
 using Typeshift.Tools.Performance.Configuration;
 using Typeshift.Tools.Performance.Live;
 using Typeshift.Tools.Performance.Loopback;
+using Typeshift.Tools.Performance.Measuring;
 using Typeshift.Tools.Performance.Scenarios;
 using Typeshift.Tools.Performance.Smoke;
 
@@ -31,8 +32,24 @@ internal sealed partial class SelfCheck
         (nameof(Given_An_Entry_Without_Eur_Naming_No_Model_It_Is_Charged_At_The_Ceiling),
             Given_An_Entry_Without_Eur_Naming_No_Model_It_Is_Charged_At_The_Ceiling),
         (nameof(Given_A_Stream_Disposed_Early_The_Usage_Seen_Is_Still_Taken),
-            Given_A_Stream_Disposed_Early_The_Usage_Seen_Is_Still_Taken)
+            Given_A_Stream_Disposed_Early_The_Usage_Seen_Is_Still_Taken),
+        (nameof(Given_Cached_Tokens_On_Each_Side_Typeshift_s_Input_Is_Priced_With_Each_Side_s_Split),
+            Given_Cached_Tokens_On_Each_Side_Typeshift_s_Input_Is_Priced_With_Each_Side_s_Split)
     ];
+
+    // 1,000 input tokens with 800 cached against 1,500 with 1,000 cached, at 0.066 and 0.012 EUR per million: 0.0228
+    // and 0.0450 EUR per 1,000 runs, so Typeshift's input adds 0.0222, where the uncached rate would say 0.0330
+    private static Task Given_Cached_Tokens_On_Each_Side_Typeshift_s_Input_Is_Priced_With_Each_Side_s_Split()
+    {
+        var prices = new Prices(Input: 0.066m, Output: 0.396m, Cached: 0.012m);
+        var plain = new Summary(1, 0, 0, 0, 0, null, null, null, 1_000, 800, 10);
+        var typeshift = plain with { InputTokensMedian = 1_500, CachedTokensMedian = 1_000 };
+
+        var added = Report.Added(prices, plain, typeshift);
+
+        Expect(added is { } eur && Math.Abs(eur - 0.0222) < 1e-9, $"Typeshift's input adds {added} EUR");
+        return Task.CompletedTask;
+    }
 
     private static Task Given_A_Price_Of_Zero_Or_Per_Token_The_Caps_Refuse_It()
     {

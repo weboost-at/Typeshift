@@ -189,9 +189,16 @@ internal sealed class Report(string version, Effort effort)
             ? (double)prices.Cost((long)input, (long)(summary.CachedTokensMedian ?? 0), (long)output) * 1000
             : null;
 
-    private static double? Added(Prices? prices, Summary a, Summary? b) =>
-        prices is not null && b is not null && a.InputTokensMedian is { } before && b.InputTokensMedian is { } after
-            ? (double)prices.Cost((long)(after - before), 0, 0) * 1000
+    // What Typeshift's side pays for its input beyond the plain side's, a thousand runs at the median tokens, each
+    // side's cached tokens at the cached price
+    public static double? Added(Prices? prices, Summary a, Summary? b) =>
+        prices is not null && b is not null && Input(prices, a) is { } before && Input(prices, b) is { } after
+            ? after - before
+            : null;
+
+    private static double? Input(Prices prices, Summary summary) =>
+        summary.InputTokensMedian is { } input
+            ? (double)prices.Cost((long)input, (long)(summary.CachedTokensMedian ?? 0), 0) * 1000
             : null;
 
     private static string Money(double? value) =>

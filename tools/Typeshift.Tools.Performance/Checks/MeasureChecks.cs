@@ -98,6 +98,10 @@ internal sealed partial class SelfCheck
             Given_The_Stand_In_T1_Makes_The_Requests_Its_Plan_Counts),
         (nameof(Given_A_Row_That_Passes_Its_Plan_By_Half_It_Fails_And_The_Next_Rows_Go_On),
             Given_A_Row_That_Passes_Its_Plan_By_Half_It_Fails_And_The_Next_Rows_Go_On),
+        (nameof(Given_A_Pair_Whose_One_Side_Fails_The_Failed_Line_Names_The_Side),
+            Given_A_Pair_Whose_One_Side_Fails_The_Failed_Line_Names_The_Side),
+        (nameof(Given_A_Row_Id_Measure_Live_Runs_Its_Rows_Alone_Within_Their_Plan),
+            Given_A_Row_Id_Measure_Live_Runs_Its_Rows_Alone_Within_Their_Plan),
         .. PlainChecks()
     ];
 
@@ -121,6 +125,46 @@ internal sealed partial class SelfCheck
         Expect(
             failed.All(line => line.Contains("[endpoint]", StringComparison.Ordinal)),
             $"a failure hid no endpoint: {string.Join(" / ", failed)}");
+    }
+
+    // A pair whose Typeshift side throws fails with that side's name, which the row's failure line prints
+    private async Task Given_A_Pair_Whose_One_Side_Fails_The_Failed_Line_Names_The_Side()
+    {
+        using var spans = new SpanClock();
+        var sampler = new Sampler(time, spans, Effort.Smoke);
+        var plain = Variant.Of("plain", _ => Task.CompletedTask);
+        var typeshift = Variant.Of(
+            "Typeshift",
+            _ => throw new InvalidOperationException("The response did not contain JSON to be deserialized."));
+
+        var failure = await Throws<SideFailedException>(
+            () => sampler.PairAsync(plain, typeshift, CancellationToken.None));
+
+        var line = LiveMeasureCommand.Failed("M12 structured output, stand-in", failure, target: null);
+        Expect(
+            line == "Failed: M12 structured output, stand-in: the Typeshift side: InvalidOperationException: "
+                + "The response did not contain JSON to be deserialized.",
+            line);
+    }
+
+    // With an id, measure live runs that id's rows alone, on the loopback and the stand-in, without T1, and its plan
+    // counts those rows' requests only; an id it does not run has no plan
+    private async Task Given_A_Row_Id_Measure_Live_Runs_Its_Rows_Alone_Within_Their_Plan()
+    {
+        using var output = new StringWriter();
+
+        var exit = await new LiveMeasureCommand(time, Effort.Smoke, output).RunOfflineAsync(row: "M12");
+
+        var lines = output.ToString().Split('\n', StringSplitOptions.TrimEntries);
+        var rows = lines.Where(line => line.StartsWith("| M", StringComparison.Ordinal)).ToList();
+        Expect(exit == 0, $"measure live exited {exit}: {string.Join(" / ", lines.TakeLast(4))}");
+        Expect(rows.Count == 2, $"{rows.Count} rows: {string.Join(" / ", rows)}");
+        Expect(rows.All(line => line.StartsWith("| M12 ", StringComparison.Ordinal)), string.Join(" / ", rows));
+        Expect(!lines.Any(line => line.StartsWith("| T1 ", StringComparison.Ordinal)), "T1 ran");
+        Expect(
+            Budget.Plan.MeasureLiveRow("M12")?.Requests == LiveSizes.Structured.Requests,
+            "the plan of M12 is not its row's requests");
+        Expect(Budget.Plan.MeasureLiveRow("M2") is null, "M2, which measure live does not run, has a plan");
     }
 
     // The first requests of T1 and the calls that follow a tool call, against a stand-in that calls a tool once, are
