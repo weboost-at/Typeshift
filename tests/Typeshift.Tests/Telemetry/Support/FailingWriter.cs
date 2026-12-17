@@ -2,8 +2,8 @@ using System.Text;
 
 namespace Typeshift.Tests.Telemetry.Support;
 
-// A console that is gone, as a closed pipe leaves it: every write throws
-public sealed class FailingWriter : TextWriter
+// A console that is gone, as a closed pipe leaves it: every write after the lines it takes throws
+public sealed class FailingWriter(int takes = 0) : TextWriter
 {
     private int _writes;
 
@@ -11,13 +11,12 @@ public sealed class FailingWriter : TextWriter
 
     public override Encoding Encoding => Encoding.UTF8;
 
-    public override void Write(char value) => Fail();
+    public override void Write(char value) => Take();
 
-    public override void WriteLine(string? value) => Fail();
+    public override void WriteLine(string? value) => Take();
 
-    private void Fail()
+    private void Take()
     {
-        Interlocked.Increment(ref _writes);
-        throw new IOException("The pipe is closed.");
+        if (Interlocked.Increment(ref _writes) > takes) throw new IOException("The pipe is closed.");
     }
 }

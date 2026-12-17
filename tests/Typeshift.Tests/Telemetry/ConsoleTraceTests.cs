@@ -277,6 +277,26 @@ public sealed class ConsoleTraceTests : MultiAgentTestBase
     }
 
     [Fact]
+    public async Task Given_A_Writer_That_Throws_Mid_Run_A_Listener_Before_It_Sees_Each_Span_Stop_Once()
+    {
+        // Arrange
+        using var recorded = new RecordedActivities();
+        var client = CreateScriptedClient();
+        client.Reply(Text(Data.Tool.Answer));
+        await using var runtime = TypeshiftRuntime.Create(
+            client,
+            typeshift => typeshift.WithConsoleTrace(new FailingWriter(takes: 1)));
+
+        // Act
+        await runtime.CreateHost<ModelOnlyAgent>()
+            .WithConversationId(Data.Agent.ConversationId)
+            .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        recorded.Inside(recorded.Run(Data.Agent.ConversationId)).Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
     public async Task Given_A_Second_Call_The_Last_Writer_Gets_The_Lines()
     {
         // Arrange

@@ -46,8 +46,9 @@ internal sealed class ConsoleTrace : IDisposable
         }
         catch (Exception)
         {
-            // A trace is no part of the run: what fails in it stops the trace, and the run goes on
-            Dispose();
+            // A trace is no part of the run: what fails in it stops the trace, and the run goes on. The container
+            // disposes the listener, never the runtime's loop that notifies it
+            _stopped = true;
         }
     }
 
@@ -68,8 +69,9 @@ internal sealed class ConsoleTrace : IDisposable
         }
         catch (Exception)
         {
-            // A trace is no part of the run: what fails in it stops the trace, and the run goes on
-            Dispose();
+            // A trace is no part of the run: what fails in it stops the trace, and the run goes on. The container
+            // disposes the listener, never the runtime's loop that notifies it
+            _stopped = true;
         }
     }
 
