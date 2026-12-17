@@ -79,6 +79,7 @@ internal sealed partial class SelfCheck(TimeProvider time)
             (nameof(Given_The_Loopback_Each_Reply_Shape_Parses_In_The_OpenAI_Client),
                 Given_The_Loopback_Each_Reply_Shape_Parses_In_The_OpenAI_Client),
             .. BudgetChecks(),
+            .. PriceChecks(),
             .. MeasureChecks(),
             .. SmokeSelfChecks()
         ];
@@ -418,7 +419,7 @@ internal sealed partial class SelfCheck(TimeProvider time)
         ]);
         try
         {
-            File.WriteAllText(path, Json([Entry(requests: 1) with { Eur = null }]));
+            File.WriteAllText(path, Json([Entry(requests: 1) with { Eur = null, Models = ["cheap", "dear"] }]));
 
             var priced = Ledger.Read(path, prices);
             var unpriced = Ledger.Read(path);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Typeshift.Tools.Performance.Smoke;
 
 namespace Typeshift.Tools.Performance.Configuration;
 
@@ -16,6 +17,8 @@ internal sealed record Caps(
     decimal BudgetEur = 21.00m,
     PriceBook? Prices = null)
 {
+    private const decimal MinimumPrice = 0.001m;
+
     // The variable of each model that prices can name, and the ending of its price variables
     private static readonly (string Model, string Suffix)[] PricedModels =
     [
@@ -100,11 +103,23 @@ internal sealed record Caps(
                     $"TYPESHIFT_LIVE_PRICE_INPUT{suffix} prices {name}, which is not set.");
             }
 
+            if (models.Any(each => string.Equals(each.Model, model, StringComparison.Ordinal)))
+                throw new ConfigurationException($"{name} and an earlier model variable both name {model}.");
+
             models.Add((model, prices));
         }
 
         return models.Count == 0 ? null : new PriceBook(models);
     }
+
+    // A price of 0, or one given per token, would let the EUR caps never bind
+    private static decimal Floor(decimal price, string name) =>
+        price >= MinimumPrice
+            ? price
+            : throw new ConfigurationException($"{name} is EUR per million tokens and at least {MinimumPrice}.");
+
+    private static decimal Above(decimal price, string name) =>
+        price > 0 ? price : throw new ConfigurationException($"{name} is EUR per million tokens and above 0.");
 
     private static Prices? ReadPrices(Func<string, string?> variable, string suffix)
     {
@@ -115,9 +130,11 @@ internal sealed record Caps(
         {
             (null, null) => null,
             ({ } inPrice, { } outPrice) => new Prices(
-                inPrice,
-                outPrice,
-                Eur(variable, $"TYPESHIFT_LIVE_PRICE_CACHED{suffix}") ?? inPrice),
+                Floor(inPrice, $"TYPESHIFT_LIVE_PRICE_INPUT{suffix}"),
+                Floor(outPrice, $"TYPESHIFT_LIVE_PRICE_OUTPUT{suffix}"),
+                Eur(variable, $"TYPESHIFT_LIVE_PRICE_CACHED{suffix}") is { } cached
+                    ? Above(cached, $"TYPESHIFT_LIVE_PRICE_CACHED{suffix}")
+                    : inPrice),
             _ => throw new ConfigurationException(
                 $"Set TYPESHIFT_LIVE_PRICE_INPUT{suffix} and TYPESHIFT_LIVE_PRICE_OUTPUT{suffix} together, or neither.")
         };
@@ -138,11 +155,18 @@ internal sealed record Prices(decimal Input, decimal Output, decimal Cached)
 // such as a ledger entry written before prices were per model, at the dearest, so that a balance errs high
 internal sealed class PriceBook(IReadOnlyList<(string Model, Prices Prices)> models)
 {
+    // The smoke's check of a model nobody serves has no prices of its own: it is charged at the dearest model's
     public Prices? For(string? model) =>
-        models.FirstOrDefault(priced => string.Equals(priced.Model, model, StringComparison.Ordinal)).Prices;
+        string.Equals(model, SmokeEnvironment.UnknownModel, StringComparison.Ordinal)
+            ? models.MaxBy(priced => priced.Prices.Cost(1_000_000, 0, 1_000_000)).Prices
+            : models.FirstOrDefault(priced => string.Equals(priced.Model, model, StringComparison.Ordinal)).Prices;
 
-    public decimal Dearest(long input, long cached, long output) =>
-        models.Max(priced => priced.Prices.Cost(input, cached, output));
+    // An entry that names a model the book does not hold is charged at a ceiling of 1 EUR per million input tokens
+    // and 4 per million output
+    public decimal Dearest(IEnumerable<string> entryModels, long input, long cached, long output) =>
+        entryModels.Any(model => models.All(priced => !string.Equals(priced.Model, model, StringComparison.Ordinal)))
+            ? new Prices(Input: 1m, Output: 4m, Cached: 1m).Cost(input, cached, output)
+            : models.Max(priced => priced.Prices.Cost(input, cached, output));
 
     public string Describe() => string.Join("; ", models.Select(priced => $"{priced.Model} at {priced.Prices}"));
 }

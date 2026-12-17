@@ -118,7 +118,8 @@ internal sealed partial class SelfCheck
             "var a = $$\"\"\"\n  total {{Sampler.Name}} {not}\n  \"\"\";",
             "var a = \"\"\" \" \"\"\"; Report.Write();",
             """var a = @"C:\"; Parity.Of();""",
-            """var a = '"'; Effort.Of();"""
+            """var a = '"'; Effort.Of();""",
+            "var a = @\"\"\"\"; Statistics.Of();"
         ];
         var folder = Directory.CreateTempSubdirectory("plain-check-").FullName;
         try
@@ -128,7 +129,7 @@ internal sealed partial class SelfCheck
 
             var (_, named) = Named(folder);
 
-            string[] expected = ["Agent", "Rig", "Variant", "Sampler", "Report", "Parity", "Effort"];
+            string[] expected = ["Agent", "Rig", "Variant", "Sampler", "Report", "Parity", "Effort", "Statistics"];
             var missed = expected.Where(name => !named.Contains($"Nested/Shapes.cs: {name}")).ToList();
             Expect(
                 missed.Count == 0,

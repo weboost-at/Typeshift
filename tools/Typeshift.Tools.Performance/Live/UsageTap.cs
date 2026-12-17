@@ -34,15 +34,20 @@ internal sealed class UsageTap(IChatClient inner) : DelegatingChatClient(inner)
         var trace = Activity.Current?.TraceId;
         UsageDetails? usage = null;
 
-        await foreach (var update in base.GetStreamingResponseAsync(messages, options, cancellationToken))
+        try
         {
-            foreach (var content in update.Contents)
-                if (content is UsageContent reported) usage = reported.Details;
+            await foreach (var update in base.GetStreamingResponseAsync(messages, options, cancellationToken))
+            {
+                foreach (var content in update.Contents)
+                    if (content is UsageContent reported) usage = reported.Details;
 
-            yield return update;
+                yield return update;
+            }
         }
-
-        Seen(trace, usage);
+        finally
+        {
+            Seen(trace, usage);
+        }
     }
 
     public IReadOnlyList<UsageDetails?> Take()

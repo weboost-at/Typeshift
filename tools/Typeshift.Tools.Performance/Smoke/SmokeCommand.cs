@@ -13,10 +13,13 @@ internal sealed class SmokeCommand(TimeProvider time)
 {
     private static readonly TimeSpan WallTime = TimeSpan.FromMinutes(15);
 
-    public async Task<int> RunOfflineAsync(IReadOnlyList<SmokeCheck>? checks = null, TextWriter? output = null)
+    public async Task<int> RunOfflineAsync(
+        IReadOnlyList<SmokeCheck>? checks = null,
+        TextWriter? output = null,
+        Caps? caps = null)
     {
         output ??= Console.Out;
-        var account = new BudgetAccount(new Caps(), LedgerTotals.None);
+        var account = new BudgetAccount(caps ?? new Caps(), LedgerTotals.None);
         await using var env = await SmokeEnvironment.CreateAsync(time, target: null, account);
 
         var report = await new SmokeRunner(env, target: null, output).RunAsync(checks ?? SmokeCatalog.All, default);

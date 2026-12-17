@@ -62,8 +62,8 @@ internal static class CodeText
         var quotes = 0;
         while (At(source, at + quotes, '"')) quotes++;
 
-        // Two quotes alone are an empty string, not the start of a raw one
-        return quotes is 1 or 2 ? (dollars, verbatim, 1, at + 1) : (dollars, verbatim, quotes, at + quotes);
+        // Two quotes alone are an empty string, not the start of a raw one, and a verbatim string opens with one
+        return quotes is 1 or 2 || verbatim ? (dollars, verbatim, 1, at + 1) : (dollars, verbatim, quotes, at + quotes);
     }
 
     private static int String(

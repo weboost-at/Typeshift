@@ -14,7 +14,7 @@ internal static class DryRunCommand
     {
         var read = LiveTarget.Read(variable);
         var target = plan.Command == Plan.Smoke.Command ? read : read.Selected(model);
-        var caps = Caps.Read(variable);
+        var caps = Caps.Read(variable).Require(target.Models);
         var ledger = Ledger.Read(
             variable("TYPESHIFT_LIVE_LEDGER") is { Length: > 0 } path ? path : Ledger.DefaultPath,
             caps.Prices);
@@ -36,7 +36,8 @@ internal static class DryRunCommand
             $"Ledger: {ledger.Entries.Count} entries, {before.Requests:N0} requests, {before.InputTokens:N0} input ")
             + Invariant($"and {before.OutputTokens:N0} output tokens, {before.Eur:0.0000} EUR at known prices"));
 
-        var worst = target.Models.Select(each => plan.Eur(caps.Prices, each)).Max();
+        var worstPlan = plan.Command == Plan.Smoke.Command ? SmokeCatalog.WorstCase : plan;
+        var worst = target.Models.Select(each => worstPlan.Eur(caps.Prices, each)).Max();
         var left = caps.BudgetEur - before.Eur;
         var refusal = worst switch
         {

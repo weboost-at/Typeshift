@@ -152,6 +152,6 @@ internal sealed record LedgerTotals(
                 totals.OutputTokens + entry.OutputTokens,
                 totals.Eur
                 + (entry.Eur
-                    ?? prices?.Dearest(entry.InputTokens, entry.CachedInputTokens, entry.OutputTokens)
+                    ?? prices?.Dearest(entry.Models, entry.InputTokens, entry.CachedInputTokens, entry.OutputTokens)
                     ?? 0m)));
 }
