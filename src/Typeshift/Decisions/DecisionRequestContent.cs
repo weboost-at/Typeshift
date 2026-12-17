@@ -24,4 +24,12 @@ public sealed class DecisionRequestContent : InputRequestContent
     /// The decision the run waits for.
     /// </summary>
     public Decision Decision { get; }
+
+    /// <summary>
+    /// The id of the model's call the decision waits for, as the call's <see cref="FunctionCallContent"/> carries it
+    /// in the same response: the tool call, <c>exit_plan_mode</c> for a plan or <c>ask_user</c> for questions. A UI
+    /// uses it to show the prompt beside the call, as AG-UI's <c>toolCallId</c> does. Answer by the decision's id,
+    /// never by this one. Null for a content your app made.
+    /// </summary>
+    public string? CallId { get; init; }
 }

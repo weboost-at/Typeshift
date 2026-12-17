@@ -209,6 +209,19 @@ public class ModeTests : ApprovalTestBase
     }
 
     [Fact]
+    public async Task Given_A_Plan_Its_Decision_Names_The_Exit_Plan_Mode_Call()
+    {
+        // Arrange
+        ChatClient.Reply(Call(Data.Tool.CallId, "exit_plan_mode", ("plan", Data.Tool.Answer)));
+
+        // Act
+        var response = await RunAsync(Data.Tool.Question, AgentMode.Plan);
+
+        // Assert
+        response.Assert.DecisionsNameTheCallsTheyWaitFor();
+    }
+
+    [Fact]
     public async Task Given_An_Approved_Plan_The_Run_Continues_In_The_Chosen_Mode()
     {
         // Arrange

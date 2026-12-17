@@ -263,6 +263,7 @@ Typeshift.DecisionClosedReason.Cancelled = 2
 Typeshift.DecisionClosedReason.Expired = 1
 Typeshift.DecisionClosedReason.Unknown = 3
 public sealed class Typeshift.DecisionRequestContent : Microsoft.Extensions.AI.InputRequestContent
+public string? Typeshift.DecisionRequestContent.CallId { get; init; }
 public Typeshift.Decision Typeshift.DecisionRequestContent.Decision { get; }
 public Typeshift.DecisionRequestContent.DecisionRequestContent(Typeshift.Decision decision)
 public sealed class Typeshift.DecisionUnavailableException : System.InvalidOperationException

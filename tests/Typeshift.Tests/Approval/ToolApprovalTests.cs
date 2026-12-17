@@ -25,6 +25,56 @@ public class ToolApprovalTests : ApprovalTestBase
     }
 
     [Fact]
+    public async Task Given_A_Call_That_Needs_Approval_Its_Decision_Names_The_Call()
+    {
+        // Arrange
+        ChatClient.Reply(CloseTicket(Data.Tool.CallId, Data.Agent.Ticket));
+
+        // Act
+        var response = await RunAsync(Data.Tool.Question);
+
+        // Assert
+        response.Assert.DecisionsNameTheCallsTheyWaitFor();
+    }
+
+    [Fact]
+    public async Task Given_A_Content_Your_App_Made_It_Names_No_Call()
+    {
+        // Arrange
+        ChatClient.Reply(CloseTicket(Data.Tool.CallId, Data.Agent.Ticket));
+
+        var asked = await RunAsync(Data.Tool.Question);
+
+        // Act
+        var content = new DecisionRequestContent(asked.Decisions[0]);
+
+        // Assert
+        content.CallId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Given_An_Answer_That_Leaves_A_Decision_Open_The_Open_Decision_Names_Its_Call()
+    {
+        // Arrange
+        ChatClient.Reply(Calls(
+            CloseTicket(Data.Tool.CallId, Data.Agent.Ticket),
+            CloseTicket(Data.Tool.SecondCallId, Data.Agent.Ticket.Updated)));
+
+        var asked = await RunAsync(Data.Tool.Question);
+
+        // Act
+        var response = await AnswerAsync(DecisionAnswer.Approve(asked.Decisions[0].Id));
+
+        // Assert
+        response.Messages
+            .SelectMany(message => message.Contents)
+            .OfType<DecisionRequestContent>()
+            .Select(content => content.CallId)
+            .Should()
+            .Equal(Data.Tool.SecondCallId);
+    }
+
+    [Fact]
     public async Task Given_A_Tool_With_Settings_Marked_After_Them_It_Asks()
     {
         // Arrange
@@ -557,6 +607,19 @@ public class ToolApprovalTests : ApprovalTestBase
     }
 
     [Fact]
+    public async Task Given_A_Streamed_Decision_It_Names_The_Call_The_Stream_Carried()
+    {
+        // Arrange
+        ChatClient.Reply(CloseTicket(Data.Tool.CallId, Data.Agent.Ticket));
+
+        // Act
+        var updates = await Chat.RunStreamingAsync(Data.Tool.Question, cancellationToken: Ct).ToListAsync(Ct);
+
+        // Assert
+        updates.ToChatResponse().Assert.DecisionsNameTheCallsTheyWaitFor();
+    }
+
+    [Fact]
     public async Task Given_A_Streaming_Run_Left_Before_Its_Last_Update_The_Decision_Loads_And_Its_Approval_Runs()
     {
         // Arrange
@@ -659,6 +722,31 @@ public class ToolApprovalTests : ApprovalTestBase
         ToolCalls.Should().Equal(
             $"close_ticket {Data.Agent.Ticket.Default}",
             $"close_ticket {Data.Agent.Ticket.Updated}");
+    }
+
+    [Fact]
+    public async Task Given_A_Provider_That_Reuses_Call_Ids_A_Decision_Names_The_Renamed_Call()
+    {
+        // Arrange
+        ChatClient
+            .Reply(CloseTicket(Data.Tool.CallId, Data.Agent.Ticket))
+            .Reply(Text(Data.Tool.Answer))
+            .Reply(CloseTicket(Data.Tool.CallId, Data.Agent.Ticket.Updated));
+
+        var first = await RunAsync(Data.Tool.Question);
+        await AnswerAsync(DecisionAnswer.Approve(first.Decisions[0].Id));
+
+        // Act
+        var second = await RunAsync(Data.Agent.FollowUp);
+
+        // Assert
+        second.Assert.DecisionsNameTheCallsTheyWaitFor();
+        second.Messages.SelectMany(message => message.Contents)
+            .OfType<DecisionRequestContent>()
+            .Single()
+            .CallId
+            .Should()
+            .NotBe(Data.Tool.CallId);
     }
 
     [Fact]

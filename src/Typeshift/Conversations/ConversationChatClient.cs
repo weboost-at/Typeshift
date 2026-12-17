@@ -497,13 +497,15 @@ internal sealed class ConversationChatClient(
 
     // D80: the decisions a run waits for travel in a message of their own, in memory only
     private static ChatMessage Asking(DecisionBatch batch, string? messageId) =>
-        new(ChatRole.Assistant, [.. batch.Unanswered.Select(AsContent)])
+        new(ChatRole.Assistant, [.. batch.UnansweredCalls.Select(call => AsContent(batch, call))])
         {
             AuthorName = batch.Agent,
             MessageId = messageId
         };
 
-    private static AIContent AsContent(Decision decision) => new DecisionRequestContent(decision);
+    // D59: the batch holds each call by the id the response carries, after a reused id was renamed
+    private static AIContent AsContent(DecisionBatch batch, BatchCall call) =>
+        new DecisionRequestContent(call.ToDecision(batch)!) { CallId = call.CallId };
 
     private static ChatResponseUpdate AsUpdate(ChatMessage message) =>
         new(message.Role, message.Contents)

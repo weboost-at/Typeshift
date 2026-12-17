@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `DecisionRequestContent.CallId` names the model's call a decision waits for, the id its `FunctionCallContent`
+  carries in the same response, so a UI shows the prompt beside the call. Answer by the decision's id, as before.
 - `IDefaultProviderResolver`, registered with `AddTypeshift().WithDefaultProviderResolver<TResolver>()`, names the
   provider document of each run that names no provider, such as the account of the customer a request is for, so a
   call site no longer hands it in with `host.WithProvider(document)`. Typeshift asks it once for a run, from the run's
