@@ -28,3 +28,22 @@ Answers and rulings, newest section last.
    has the accepted fixes built before it writes `STATE` `done`.
 9. **E5 does not commit `plans/release-checklist.md`**: it reports the numbers, and the orchestrator writes them into
    the checklist. E5 spends nothing on the live provider.
+
+## Review of E1 (opus, 2026-12-17, phase 5 session): 0 high, 2 medium, 2 low
+
+10. **Accepted (medium): `CallId` is said to be "the id its FunctionCallContent carries in the same response".**
+    False in the waiting branch of `ConversationChatClient` (verified: `Asking(waiting, messageId: null)` carries no
+    call). Fix: say "the id of the call, in the response that asked for it" in `DecisionRequestContent.cs`'s XML
+    doc, the CHANGELOG line and `chat-endpoint.md`'s last bullet of "Serialize a whole response". Rides in E3.
+11. **Accepted (medium): `AddTypeshiftContentTypes()` adds Microsoft.Extensions.AI's contracts only when the options
+    have no resolver** (verified at `TypeshiftExtensions.cs:115`). An AOT web app whose own context sits in the
+    chain gets no `ChatResponse` contract and throws `NotSupportedException`. Safe default: always combine
+    `existing, AIJsonUtilities.DefaultOptions.TypeInfoResolver, ours`, in that order (the app keeps precedence,
+    Microsoft.Extensions.AI fills its own types, ours last), `existing` skipped when null. Test: options whose
+    resolver is only an app context without Microsoft.Extensions.AI's types write a `ChatResponse` holding a
+    decision with `$type` `decisionRequest`; it fails on the old code. The XML doc and `chat-endpoint.md` say what
+    the call adds. Rides in E3, first.
+12. **Rejected (low): B5 asserts an `init` property left unset is null.** It pins the public contract of a content
+    the app builds itself; plan 1.5 asks for it.
+13. **Accepted (low): `chat-endpoint.md` says a `LoggingChatClient` at trace level serializes contents,** which no
+    test or sample shows. Fix: drop it from the page; D94 keeps it as context. Rides in E3.
