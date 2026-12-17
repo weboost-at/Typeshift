@@ -17,7 +17,7 @@ namespace Typeshift.Tools.Performance.Live;
 // the first request of runs that each offer one more thing; L2 to L4 time a run, a stream and a tool round trip as
 // raw and Typeshift pairs, each beside the same pairs against the loopback, which cost nothing; L5 runs a seeded
 // conversation with and without compaction. It prints neither the endpoint nor the key
-internal sealed class LiveMeasureCommand(TimeProvider time)
+internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null, TextWriter? output = null)
 {
     public const string Command = "measure live";
 
@@ -31,7 +31,10 @@ internal sealed class LiveMeasureCommand(TimeProvider time)
     private static readonly TimeSpan WallTime = TimeSpan.FromMinutes(15);
 
     // One warm-up pair, then ten pairs, or five for the tool round trip
-    private static readonly Effort Pairs = new("live", 1, TimeSpan.Zero, TimeSpan.Zero, 10, 10, 10, Strict: false);
+    private static readonly Effort LivePairs = new("live", 1, TimeSpan.Zero, TimeSpan.Zero, 10, 10, 10, Strict: false);
+
+    private readonly Effort _pairs = pairs ?? LivePairs;
+    private readonly TextWriter _output = output ?? Console.Out;
 
     public async Task<int> RunAsync(Func<string, string?> variable)
     {
@@ -41,36 +44,66 @@ internal sealed class LiveMeasureCommand(TimeProvider time)
         var ledger = Ledger.Read(
             variable("TYPESHIFT_LIVE_LEDGER") is { Length: > 0 } path ? path : Ledger.DefaultPath,
             caps.Prices);
-        var version = typeof(ChatProvider).Assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
+        var version = Version();
 
         var account = new BudgetAccount(
             caps,
             ledger.Before,
             totals => ledger.Record(LedgerEntries.Of(Command, target, version, totals, time.GetUtcNow())));
         var factory = new ClientFactory(target);
-        var tap = new UsageTap(new BudgetChatClient(factory.CreateLive(), account));
-        using var spans = new SpanClock();
-        using var wall = new CancellationTokenSource(WallTime, time);
-        var report = new Report(version, Pairs);
 
-        Console.WriteLine($"Typeshift {version}, {Command} --spend: {Plan.MeasureLive.Describe(caps.Prices)}");
-        Console.WriteLine($"Target: {target.Describe()}");
+        _output.WriteLine($"Typeshift {version}, {Command} --spend: {Plan.MeasureLive.Describe(caps.Prices)}");
+        _output.WriteLine($"Target: {target.Describe()}");
 
-        var stopped = await MeasureAsync(target, factory, tap, spans, report, wall.Token);
+        var completed = await MeasureAsync(target, target.Model, factory, factory.CreateLive(), account, version);
 
-        Console.WriteLine(report.Markdown(Report.Machine()));
-        if (stopped is not null) Console.WriteLine($"Stopped: {stopped}");
-
-        return Finish(account, factory.LiveSent, target, stopped is null);
+        return Reconciled(factory.LiveSent, account) && completed ? 0 : 1;
     }
 
-    private async Task<string?> MeasureAsync(
-        LiveTarget target,
+    // The self-check's run: a second loopback stands in for the provider, within the same budget and without a
+    // ledger, so that every row of the command runs offline. The guard counts the stand-in's requests alone, since the
+    // comparison's loopback has a factory of its own
+    public async Task<int> RunOfflineAsync()
+    {
+        var account = new BudgetAccount(new Caps(OutputPerRequest: OutputPerRequest), LedgerTotals.None);
+        await using var provider = new LoopbackProvider(time) { DefaultToolArguments = ScenarioContext.OrderArguments };
+        await provider.StartAsync();
+        var factory = new ClientFactory();
+        var client = factory.CreateLoopback(provider.Endpoint, LoopbackProvider.DefaultModel);
+
+        var completed = await MeasureAsync(target: null, "stand-in", factory, client, account, Version());
+
+        return Reconciled(factory.Sent, account) && completed ? 0 : 1;
+    }
+
+    private async Task<bool> MeasureAsync(
+        LiveTarget? target,
+        string model,
+        ClientFactory factory,
+        IChatClient client,
+        BudgetAccount account,
+        string version)
+    {
+        var tap = new UsageTap(new BudgetChatClient(client, account));
+        using var spans = new SpanClock();
+        using var wall = new CancellationTokenSource(WallTime, time);
+        var report = new Report(version, _pairs);
+
+        var stopped = await RowsAsync(model, factory, tap, spans, report, target, wall.Token);
+
+        _output.WriteLine(report.Markdown(Report.Machine()));
+        if (stopped is not null) _output.WriteLine($"Stopped: {stopped}");
+
+        return Finish(account, target) && stopped is null;
+    }
+
+    private async Task<string?> RowsAsync(
+        string model,
         ClientFactory factory,
         UsageTap tap,
         SpanClock spans,
         Report report,
+        LiveTarget? target,
         CancellationToken ct)
     {
         try
@@ -82,9 +115,9 @@ internal sealed class LiveMeasureCommand(TimeProvider time)
             await OverheadAsync(live, tap, ct);
             await CompactionAsync(live, tap, ct);
 
-            var sampler = new Sampler(time, spans, Pairs);
-            var tools = new Sampler(time, spans, Pairs.Limited(pairs: 5, warmup: 1));
-            foreach (var (rig, where) in new[] { (live, target.Model), (loopback, "loopback") })
+            var sampler = new Sampler(time, spans, _pairs);
+            var tools = new Sampler(time, spans, _pairs.Limited(pairs: 5, warmup: 1));
+            foreach (var (rig, where) in new[] { (live, model), (loopback, "loopback") })
             {
                 report.Add(Report.PairRow(
                     "L2",
@@ -116,7 +149,7 @@ internal sealed class LiveMeasureCommand(TimeProvider time)
     }
 
     // L1: the first request of each run, against the request an app would write by hand for the same instructions
-    private static async Task OverheadAsync(Rig rig, UsageTap tap, CancellationToken ct)
+    private async Task OverheadAsync(Rig rig, UsageTap tap, CancellationToken ct)
     {
         await rig.Client.GetResponseAsync(
             [new ChatMessage(ChatRole.System, SmokeAgent.Instruction), new ChatMessage(ChatRole.User, Question)],
@@ -138,12 +171,12 @@ internal sealed class LiveMeasureCommand(TimeProvider time)
                 .RunAsync<OrderSummary>(Question, cancellationToken: ct);
         rows.Add(("An agent without tools, with structured output", First(tap)));
 
-        Console.WriteLine();
-        Console.WriteLine("| L1 First request of a run | Input tokens | Added to the request by hand |");
-        Console.WriteLine("|---|---|---|");
+        _output.WriteLine();
+        _output.WriteLine("| L1 First request of a run | Input tokens | Added to the request by hand |");
+        _output.WriteLine("|---|---|---|");
         foreach (var (what, input) in rows)
-            Console.WriteLine(Invariant($"| {what} | {Tokens(input)} | {Tokens(input - hand)} |"));
-        Console.WriteLine();
+            _output.WriteLine(Invariant($"| {what} | {Tokens(input)} | {Tokens(input - hand)} |"));
+        _output.WriteLine();
     }
 
     // L5: the same seeded conversation, once over the compacting agent's maximum and once with an agent that keeps it
@@ -152,11 +185,11 @@ internal sealed class LiveMeasureCommand(TimeProvider time)
         var compacted = await SeededAsync<SmokeCompactingAgent>(rig, tap, ct);
         var kept = await SeededAsync<SmokeAgent>(rig, tap, ct);
 
-        Console.WriteLine("| L5 Seeded conversation | Requests | Input tokens of each | Output tokens of each |");
-        Console.WriteLine("|---|---|---|---|");
-        Console.WriteLine(Row("With compaction: the summary call, then the answer", compacted));
-        Console.WriteLine(Row("Without compaction", kept));
-        Console.WriteLine();
+        _output.WriteLine("| L5 Seeded conversation | Requests | Input tokens of each | Output tokens of each |");
+        _output.WriteLine("|---|---|---|---|");
+        _output.WriteLine(Row("With compaction: the summary call, then the answer", compacted));
+        _output.WriteLine(Row("Without compaction", kept));
+        _output.WriteLine();
     }
 
     private async Task<IReadOnlyList<UsageDetails?>> SeededAsync<TAgent>(
@@ -221,31 +254,39 @@ internal sealed class LiveMeasureCommand(TimeProvider time)
 
     private static long? First(UsageTap tap) => tap.Take().FirstOrDefault()?.InputTokenCount;
 
-    // The spend, the guard's count against the budget's, and the ledger write the budget could not make
-    private static int Finish(BudgetAccount account, int sent, LiveTarget target, bool completed)
+    // The spend, and the ledger write the budget could not make
+    private bool Finish(BudgetAccount account, LiveTarget? target)
     {
         var spent = account.Spent;
-        Console.WriteLine(
+        _output.WriteLine(
             Invariant($"Spent: {spent.Requests} requests, {spent.InputTokens:N0} input ")
             + Invariant($"({spent.CachedInputTokens:N0} cached) and {spent.OutputTokens:N0} output tokens, ")
             + Invariant($"{spent.ChargedAtWorstCase} charged at their worst case")
             + (spent.Eur is { } eur ? Invariant($", {eur:0.0000} EUR") : ", prices unknown"));
 
-        var reconciled = SmokeCommand.Reconciles(sent, account.Sent, account.Cancelled);
-        if (!reconciled)
-            Console.WriteLine($"the guard let {sent} requests through and the budget counted {account.Sent}");
+        if (account.RecordFailure is not { } failure) return true;
 
-        if (account.RecordFailure is { } failure)
-        {
-            Console.Error.WriteLine(
-                "The ledger could not be written, so the spend above is not recorded: "
-                + Redaction.Describe(failure, target));
+        Console.Error.WriteLine(
+            "The ledger could not be written, so the spend above is not recorded: "
+            + Redaction.Describe(failure, target));
 
-            return 1;
-        }
-
-        return completed && reconciled ? 0 : 1;
+        return false;
     }
+
+    // The requests the guard let through against the ones the budget counted: a client that bypassed the budget
+    // would show here
+    private bool Reconciled(int sent, BudgetAccount account)
+    {
+        if (SmokeCommand.Reconciles(sent, account.Sent, account.Cancelled)) return true;
+
+        _output.WriteLine($"the guard let {sent} requests through and the budget counted {account.Sent}");
+
+        return false;
+    }
+
+    private static string Version() =>
+        typeof(ChatProvider).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
 
     private static string Row(string what, IReadOnlyList<UsageDetails?> usages) =>
         $"| {what} | {usages.Count} | {string.Join(", ", usages.Select(usage => Tokens(usage?.InputTokenCount)))} "

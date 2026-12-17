@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 using Typeshift.Tools.Performance.Agents;
 using Typeshift.Tools.Performance.Clients;
+using Typeshift.Tools.Performance.Live;
 using Typeshift.Tools.Performance.Loopback;
 using Typeshift.Tools.Performance.Measuring;
 using Typeshift.Tools.Performance.Scenarios;
@@ -47,8 +48,35 @@ internal sealed partial class SelfCheck
         (nameof(Given_A_Provider_Document_The_Live_Connector_Builds_The_Client_Of_The_Target),
             Given_A_Provider_Document_The_Live_Connector_Builds_The_Client_Of_The_Target),
         (nameof(Given_Each_Scenario_It_Runs_Three_Times_Without_Error),
-            Given_Each_Scenario_It_Runs_Three_Times_Without_Error)
+            Given_Each_Scenario_It_Runs_Three_Times_Without_Error),
+        (nameof(Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row),
+            Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row)
     ];
+
+    // measure live with a loopback in the provider's place: the command ends without a stop, every first request of
+    // L1 and every call of L5 reports its input tokens, and L2 to L4 each have a row for the stand-in and the loopback
+    private async Task Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row()
+    {
+        using var output = new StringWriter();
+
+        var exit = await new LiveMeasureCommand(time, Effort.Smoke, output).RunOfflineAsync();
+
+        var lines = output.ToString().Split('\n', StringSplitOptions.TrimEntries);
+        var first = lines.Where(line => line.StartsWith("| ", StringComparison.Ordinal)
+            && line.EndsWith(" |", StringComparison.Ordinal)
+            && line.Split('|').Length == 5
+            && !line.StartsWith("| L1 ", StringComparison.Ordinal)).ToList();
+        var seeded = lines.Where(line => line.StartsWith("| With", StringComparison.Ordinal)).ToList();
+        Expect(exit == 0, $"measure live exited {exit}: {string.Join(" / ", lines.TakeLast(4))}");
+        Expect(first.Count == 6, $"L1 has {first.Count} rows");
+        Expect(first.All(line => !line.Contains("| - |", StringComparison.Ordinal)), "an L1 row has no input tokens");
+        Expect(seeded.Count == 2, $"L5 has {seeded.Count} rows");
+        Expect(seeded.All(line => !line.Contains(" - ", StringComparison.Ordinal)), "an L5 call has no usage");
+        foreach (var id in new[] { "L2", "L3", "L4" })
+            Expect(
+                lines.Count(line => line.StartsWith($"| {id} ", StringComparison.Ordinal)) == 2,
+                $"{id} does not have two rows");
+    }
 
     private Task Given_Known_Samples_Median_P95_And_Ci_Ranks_Match()
     {
