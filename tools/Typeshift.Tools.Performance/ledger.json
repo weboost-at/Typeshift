@@ -1,3 +1,20 @@
 {
-  "entries": []
+  "entries": [
+    {
+      "at": "2026-12-17T02:12:57.2073246+00:00",
+      "command": "smoke",
+      "typeshift": "0.1.0-alpha.8.95\u002B439285bb852ed714a6e1c6e6eeb975ca98e5302b",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b",
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 54,
+      "inputTokens": 17967,
+      "cachedInputTokens": 0,
+      "outputTokens": 2798,
+      "chargedAtWorstCase": 2,
+      "eur": null
+    }
+  ]
 }
