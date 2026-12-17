@@ -411,7 +411,7 @@ internal sealed partial class SelfCheck
     {
         using var factory = new ClientFactory(Target());
 
-        var client = await new LiveConnector(factory)
+        var client = await new LiveConnector(factory.CreateLive)
             .ConnectAsync(new ChatProvider { Kind = "openai", Model = "document-model" }, CancellationToken.None);
 
         var metadata = client.GetService<ChatClientMetadata>();

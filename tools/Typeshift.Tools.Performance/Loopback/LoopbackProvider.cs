@@ -34,7 +34,7 @@ internal sealed class LoopbackProvider : IAsyncDisposable
 
     public int ToolRounds { get; set; } = 1;
 
-    public string DefaultToolArguments { get; init; } = "{}";
+    public string DefaultToolArguments { get; set; } = "{}";
 
     public int Chunks { get; init; } = 20;
 
@@ -80,6 +80,9 @@ internal sealed class LoopbackProvider : IAsyncDisposable
     }
 
     public void Enqueue(LoopbackReply reply) => _enqueued.Enqueue(reply);
+
+    // Drops the answers a check scripted and did not use, so the next check starts from the defaults
+    public void Unscript() => _enqueued.Clear();
 
     public async ValueTask DisposeAsync()
     {
@@ -159,7 +162,7 @@ internal sealed class LoopbackProvider : IAsyncDisposable
 
         switch (request.Model)
         {
-            case "loopback-404": await FailAsync(context, 404); return;
+            case "loopback-404" or "typeshift-no-such-model": await FailAsync(context, 404); return;
             case "loopback-400": await FailAsync(context, 400); return;
             case "loopback-401": await FailAsync(context, 401); return;
             case "loopback-429": await FailAsync(context, 429); return;

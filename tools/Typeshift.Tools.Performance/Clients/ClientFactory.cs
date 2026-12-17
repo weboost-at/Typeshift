@@ -39,6 +39,9 @@ internal sealed class ClientFactory : IDisposable
     // The requests the guards let through, which an invocation compares with the requests its budget counted
     public int Sent => _liveGuard.Sent + _loopbackGuard.Sent;
 
+    // Those that went to the live endpoint alone, which the budget's count must equal
+    public int LiveSent => _liveGuard.Sent;
+
     public HttpClient Live => _live;
 
     public HttpClient Loopback => _loopback;
