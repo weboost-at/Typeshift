@@ -87,7 +87,9 @@ nuget.org keeps later packages under the name.
    update it when a number moved for a reason the changelog names. When the environment holds a key for a real
    provider, run `smoke --spend` as well, after `dry-run smoke` showed the plan within the caps; a release that lifts
    an `[Experimental]` mark needs a passing smoke. `check.sh` already runs `smoke --offline`, the same checks against
-   the loopback, so a change to the tool shows there first.
+   the loopback, so a change to the tool shows there first. With the same key, `measure live --spend`, after
+   `dry-run measure live`, takes the rows of Status' "Against a real provider". Commit the tool's `ledger.json` on
+   its own after each run that spends, since it carries the spend to the next session.
 
 6. Commit, then tag and push the tag:
 
