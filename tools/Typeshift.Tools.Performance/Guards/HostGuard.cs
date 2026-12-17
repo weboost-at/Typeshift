@@ -10,7 +10,8 @@ internal sealed class HostGuard(Uri? endpoint, bool allowLoopback) : DelegatingH
     public const string Loopback = "127.0.0.1";
 
     // The request of the budget's call in flight, which the guard marks when it lets the request through, so that a
-    // cancelled call knows whether it reached the network
+    // cancelled call knows whether it reached the network. The flag flows with the budget call's own execution flow,
+    // so a request sent from a flow the call did not start (a detached task) is not seen
     private static readonly AsyncLocal<StrongBox<bool>?> Passage = new();
 
     private int _sent;

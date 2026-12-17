@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Typeshift.Tools.Performance.Guards;
 
 namespace Typeshift.Tools.Performance.Checks;
 
@@ -11,7 +12,7 @@ internal sealed class CancellingClient(CancellationTokenSource timeout, HttpClie
         ChatOptions? options = null,
         CancellationToken cancellationToken = default)
     {
-        if (guarded is not null) await guarded.GetAsync("http://127.0.0.1/v1/models", cancellationToken);
+        if (guarded is not null) await guarded.GetAsync($"http://{HostGuard.Loopback}/v1/models", cancellationToken);
 
         await timeout.CancelAsync();
         cancellationToken.ThrowIfCancellationRequested();

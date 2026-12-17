@@ -137,7 +137,7 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
                     $"Tool round trip, {where}",
                     "FICC / toolset",
                     await ToolAsync(rig, tools, calls, ct),
-                    calls.Missed));
+                    calls.Note));
             }
 
             return null;
@@ -309,19 +309,18 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
 }
 
 // The runs of L4 whose answer holds a call of a tool: a run the model answered without one timed no round trip, and
-// its row says so
+// its row says how many did
 internal sealed class ToolCalls
 {
     private int _runs;
-    private int _missed;
+    private int _called;
 
-    public string? Missed =>
-        _missed == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"no tool call in {_missed} of {_runs} runs");
+    public string Note => string.Create(CultureInfo.InvariantCulture, $"{_called} of {_runs} runs called the tool");
 
     public void Read(ChatResponse response)
     {
         Interlocked.Increment(ref _runs);
-        if (!response.Messages.SelectMany(message => message.Contents).OfType<FunctionCallContent>().Any())
-            Interlocked.Increment(ref _missed);
+        if (response.Messages.SelectMany(message => message.Contents).OfType<FunctionCallContent>().Any())
+            Interlocked.Increment(ref _called);
     }
 }

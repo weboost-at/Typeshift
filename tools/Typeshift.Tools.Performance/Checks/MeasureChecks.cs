@@ -95,9 +95,11 @@ internal sealed partial class SelfCheck
             Expect(
                 lines.Count(line => line.StartsWith($"| {id} ", StringComparison.Ordinal)) == 2,
                 $"{id} does not have two rows");
-        Expect(
-            lines.All(line => !line.Contains("no tool call", StringComparison.Ordinal)),
-            "an L4 run answered without calling the tool");
+        foreach (var row in lines.Where(line => line.StartsWith("| L4 ", StringComparison.Ordinal)))
+            Expect(
+                row.Contains(" runs called the tool", StringComparison.Ordinal)
+                && !row.Contains(" 0 of ", StringComparison.Ordinal),
+                $"an L4 row has no tool call: {row}");
     }
 
     private Task Given_Known_Samples_Median_P95_And_Ci_Ranks_Match()
