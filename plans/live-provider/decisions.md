@@ -184,3 +184,26 @@ front of the next builder (LP5, or E1 if phase 5 runs first).
 48. **Open: one unexplained `check` failure (1 of 54) right after a build, name not captured; 14 later runs clean.**
     LP5's builder runs `check` five times before any spend, captures a failing name to its report, and fixes it
     first when it is real.
+
+## Review of LP4 (ruled 2026-12-17, phase 4 session)
+
+Reviewer (sonnet) read `0ae37a6f~1..7286c154`: 0 high, 3 medium, 4 low. Verified by the reviewer: rulings 9, 34, 36,
+37, 39, 40, 47, budget settle in `finally`, no host in spend output. 49-51 sent to LP5's builder before its first
+`--spend`; 52-54 ride with them or in the next builder.
+
+49. **Accepted (medium): the `timeout` check races on a 1 ms timeout** (`ProviderChecks.TimeoutAsync`,
+    `SmokeCommand.Reconcile`). A cancel before the slot or before the guard fails the check or the reconciliation on a
+    healthy library. Fix: a request cancelled before the guard is tolerated by `Reconcile`, or a floor (about 20 ms
+    live); a self-check that cancels before the guard and stays green.
+50. **Accepted (medium): `cancellation` asserts no worst-case charge and no "next run starts without waiting".**
+    Record `ChargedAtWorstCase` before, require growth; bound the next run's start.
+51. **Accepted (medium): an empty answer after a spent output cap reads as fail** (probe, run, stream, raw-path).
+    Empty text with the output cap reached or reasoning tokens reported returns `inconclusive` (plan §8 risk row).
+52. **Accepted (low): model variance read as fail** (`SingleOrDefault` on decisions, `chat.Count == 2`,
+    `agents.Count == 2`; `ResumeAsync` skips its usage comparison silently). Map to inconclusive or a note.
+53. **Accepted as owner call's default (low): EUR caps apply only with prices.** Without prices the token caps (150k in,
+    40k out per run) bound the spend, far under 1 EUR at the chosen models' public prices. `owner-calls.md` lists it.
+54. **Accepted (low): spend mode exits 0 with no pass** (all skipped, blocked or inconclusive). Exit 1 when no check
+    passed or the wall time skipped any.
+55. **Rejected (low): `Tapped` records no status on streams.** Only the non-streaming fallback check reads it; no
+    failure today.
