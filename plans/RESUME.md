@@ -111,7 +111,7 @@ The successor's prompt:
 - The owner (2026-12-17, `request.md` last section) gave: the go for AGENTS.md (A1 landed `34d39a77`), prices
   (`live-provider/decisions.md` Endpoint), phase 7 (plain M.E.AI against Typeshift, more tokens, documented on the
   site) and phase 8 (the beta deployment), and allowed successor sessions.
-- **PC1 landed** (`3a74f1db..26840632`, rulings 14-16). **Next: PC2** (sonnet) beside the PC1 review.
+- **PC1, PC2 landed and reviewed** (rulings 14-31). PC3 (opus) running with PC1 fixes 17-21 first; PC4 takes PC2 fixes 25-31 and ChainToolset (ruling 23).
   1-13 in `perf-compare/`. A1 needs no review. Phase 7 changes tools and docs only: no CHANGELOG line, the beta.1
   section stays as it is until R1 re-dates it.
 - Phase 7 may take two sessions (6 slices); end one at about 90 calls as usual.

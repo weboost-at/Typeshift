@@ -70,3 +70,31 @@ or the key into this file or any other file of the repository. The model ids and
 21. **C1 skips M4 at 8 rounds (low): accepted**, one more case in C1.
 
 Fixes 17-21 go to PC3's builder as its first step (PC2 was already running).
+
+## Orchestrator, PC2 hand-back (2026-12-17)
+
+22. **C1 allows three differences, not ruling 15's one:** `$.messages[n].name` (agent name), M7's
+    `$.messages[n].content` (M.E.AI sends a string tool result as quoted JSON text, Typeshift as text) and M12's
+    `$.response_format.json_schema.schema.$schema` (M.E.AI writes it). Accepted: the plain side stays as an app
+    writes it. PC5's page lists all three as what Typeshift sends differently. Listed in `owner-calls.md`.
+23. **`Toolsets/ChainToolset.cs` not built** (only PC4's live 8-round M4 needs it): moved to PC4.
+24. **`SummarizingChatReducer` is evaluation-only in 10.11.1** (MEAI001 suppressed with its reason) and marks the
+    messages it summarizes, so each run clones the history: accepted; the page names the clone as harness cost.
+
+## Review of PC2 (`26840632..b37ac981`, reviewer sonnet, no high severity)
+
+25. **C1's `content` allowance applies to every message and throws on non-string content (medium): accepted.** Only
+    for M7's `tool`-role messages; a `JsonException` is a difference, not a crash. A `check` case proves both.
+26. **M11's sides do different work after the cancel (medium): accepted.** A keeps a message list that holds the
+    cancelled turn and sends the next ask on it, as an app that keeps history would; the row's note says what it
+    measures. Proven by equal model-call counts and a request-bytes ratio within the row's note.
+27. **M6 compacts to different sizes (medium): accepted.** Choose `KeptMessages` and `Threshold` so plain's final
+    request is about Typeshift's 2,000-token target, and print both final request sizes in the row's note.
+28. **M12's gap is the reflection path (low): accepted**, a note on the row: plain builds its schema and parses by
+    reflection per call, as `GetResponseAsync<T>` does.
+29. **`$schema` allowance accepts any string (low): accepted**, pinned to the draft URL M.E.AI writes.
+30. **Hand-copied `order_agent` literals; C10's M7 instruction differs from the scenario's (low): accepted in part.**
+    The literals stay (C1 catches drift); C10 uses the scenario's instruction.
+31. **The reducer runs on every model call (low): noted**, no change; a comment where it is wired says so.
+
+Fixes 25-31 go to PC4's builder as its first step.
