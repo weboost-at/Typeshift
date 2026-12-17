@@ -147,3 +147,11 @@ every output path checked clean. 34, 36 and 37 ride in front of LP4.
 38. **Accepted as a limit (low): only the configured host's spellings are hidden,** not a resolved IP or another
     host in a provider's error body. Ruling 9 covers the configured endpoint; LP5's reviewer greps its output and
     the spend ledger for any host.
+
+## LP3's hand-back (ruled 2026-12-17, phase 3 session)
+
+39. **M5: a stored run grows with its history** (B minus A 85 us empty, 11.9 ms at 1,600 entries, about 9.4 us per
+    entry against 1.7 raw). Not a defect of this milestone; LP4 adds a "Known gaps" entry to `status.md` that links
+    the M5 row, so a later slice can profile the load path. No owner call.
+40. **A ledger write that throws refuses later requests** (`BudgetAccount.RecordFailure`). LP4's `smoke` and LP5's
+    commands report it at their end and exit non-zero.
