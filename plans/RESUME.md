@@ -105,18 +105,16 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-17, end of the phase 7 session)
+## Latest state (2026-12-17, end of the phase 7 session, CX done)
 
-- The build's branch: `claude/exciting-edison-ez1nds`. Phases 1-7 done: PC1-PC6 with PC4-fix and PC6-fix landed and
-  reviewed (perf-compare rulings 14-88); last code commit `d7bdc679`. Phase 7 spent 1.4602 EUR of 20; the tool's
-  ledger reads about 1.48 of 21.
-- **Next: slice CX** (row 24c, strongest, alone): the smoke's `cancellation` empty answer after a cancelled stream
-  (ruling 86). Its reviewer also reads `4d0a9f68..d7bdc679` (ruling 87). Then phase 8, R1.
-- The owner asked (2026-12-17) whether the beta can be released now; they were told phase 7 lands first by default
-  and offered opening the release PR at once. No answer yet: if one arrives saying "release now", run CX's
-  investigation only if it fits before R1, otherwise go straight to R1 and list CX in the PR's description.
-- Phase 8: R1 opens the PR and asks the owner once before merge and tag (owner call 23); `STATE` `owner` while
-  waiting.
+- The build's branch: `claude/exciting-edison-ez1nds`. Phases 1-7 done, CX included: the smoke's `cancellation`
+  failures were the model, not the library (perf-compare 89); last code commit `dac6e511`. Phase 7 spent 1.4604 EUR
+  of 20; the tool's ledger reads 1.4770 of 21.
+- The owner answered the release question (2026-12-17): "Check cancellation first". Done; R1 is next.
+- **Next: phase 8, R1** (row 25): first perf-compare rulings 90 and 92 (a role assertion in
+  `ConversationRunTests`, a rewrap in `status.md`), then the release steps of the row. R1 asks the owner once before
+  merge and tag (owner call 23); `STATE` `owner` while waiting. Owner call 24 (CX's partial answer) is open with its
+  default.
 - Not fixed and known: `docs/contributing/decisions.md:2519` runs 121 columns. Commit messages `20809090` (body 73-74)
   and `7004b6c2` (subject 76) exceed the limits; not rewritten.
 - Prices for live runs are not in the environment: briefs give them as command variables

@@ -259,3 +259,19 @@ failure (`plans/tmp/pc6-live-g1.out`, "Failed: M12 ... InvalidOperationException
     CX's reviewer reads `4d0a9f68..d7bdc679` with CX's range.
 88. **glm M12: the plain side failed in the rerun, Typeshift's did not**; PC6's three failures stay unattributed (a row
     stops at its first failure). No Known gaps entry.
+
+## Orchestrator, CX hand-back and review (2026-12-17, phase 7 resumed; owner: "Check cancellation first")
+
+89. **CX's verdict is the model, not the library**: `bbf9fa6d..dac6e511` (5 commits), 2,692 tests x3 + da-DK, `check`
+    102, FULL GREEN at `dac6e511`; `cancellation` alone on qwen passed (finish `stop`, 149 output tokens), 0.0002
+    EUR, ledger 1.4770. Verified: no `src` change since PC6. After a cancel Typeshift sends the partial assistant text,
+    plain M.E.AI does not; documented in `conversations.md`. No CHANGELOG line, no Known gaps entry. Owner call 24.
+90. **Review finding 1 accepted (low):** the regression test also asserts the roles of the request's messages, in a
+    statement of its own, so a partial text re-sent as a user message fails it. Rides first in R1.
+91. **Review finding 2 rejected:** `RequireAnswer` turns an empty answer into inconclusive only with reasoning tokens
+    or output at the cap, by design (ruling 56) and stated in `status.md`; it never reports pass on an empty answer.
+92. **Review finding 3 accepted (low):** rewrap `docs/contributing/status.md:216-219` and drop the stray "and".
+    Rides first in R1.
+93. **Review finding 4 done** by the orchestrator: `owner-calls.md`'s PC6 line now says the check reran alone.
+94. **PC6-fix (`4d0a9f68..d7bdc679`) reviewed beside CX**, no finding of its own (ruling 87 closed).
+
