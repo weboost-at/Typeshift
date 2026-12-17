@@ -245,7 +245,7 @@ public sealed class TelemetryTests : AgentTestBase
     public async Task Given_Message_Capture_A_Run_Tags_The_Tool_Span_With_Arguments_And_Result()
     {
         // Arrange
-        await CaptureMessagesAsync(true);
+        await Host<ProbeAgent>().CaptureMessagesAsync(true, Ct);
 
         ChatClient
             .Reply(Call(Data.Tool.CallId, "probe", ("query", Data.Tool.Query)))
@@ -262,7 +262,7 @@ public sealed class TelemetryTests : AgentTestBase
     public async Task Given_Message_Capture_A_Streaming_Run_Tags_The_Tool_Span_With_Arguments_And_Result()
     {
         // Arrange
-        await CaptureMessagesAsync(true);
+        await Host<ProbeAgent>().CaptureMessagesAsync(true, Ct);
 
         ChatClient
             .Reply(Call(Data.Tool.CallId, "probe", ("query", Data.Tool.Query)))
@@ -279,7 +279,7 @@ public sealed class TelemetryTests : AgentTestBase
     public async Task Given_No_Message_Capture_A_Run_Leaves_Arguments_And_Result_Off_The_Tool_Span()
     {
         // Arrange
-        await CaptureMessagesAsync(false);
+        await Host<ProbeAgent>().CaptureMessagesAsync(false, Ct);
 
         ChatClient
             .Reply(Call(Data.Tool.CallId, "probe", ("query", Data.Tool.Query)))
@@ -929,16 +929,6 @@ public sealed class TelemetryTests : AgentTestBase
             .WithConversationId(Data.Agent.ConversationId)
             .RunStreamingAsync<ProbeSettings>(Data.Tool.Question, cancellationToken: Ct)
             .ToListAsync(Ct);
-
-    // Capture as OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT sets it for a process, here for this test's host
-    private async Task CaptureMessagesAsync(bool capture)
-    {
-        var host = Host<ProbeAgent>();
-        var options = await host.ResolveOptionsAsync(cancellationToken: Ct);
-        using var client = await host.CreateChatClientAsync(options, Ct);
-
-        client.GetService<OpenTelemetryChatClient>()!.EnableSensitiveData = capture;
-    }
 
     private Activity ToolSpan() =>
         Activities.Under(Activities.Run(Data.Agent.ConversationId))
