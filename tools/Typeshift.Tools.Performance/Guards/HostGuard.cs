@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Typeshift.Tools.Performance.Guards;
 
 // The handler under every HttpClient the tool builds: a request leaves only for the configured endpoint, over https,
@@ -7,9 +9,16 @@ internal sealed class HostGuard(Uri? endpoint, bool allowLoopback) : DelegatingH
 {
     public const string Loopback = "127.0.0.1";
 
+    // The request of the budget's call in flight, which the guard marks when it lets the request through, so that a
+    // cancelled call knows whether it reached the network
+    private static readonly AsyncLocal<StrongBox<bool>?> Passage = new();
+
     private int _sent;
 
     public int Sent => Volatile.Read(ref _sent);
+
+    // Called by the budget before it sends: the box reads true once a guard let the call's request through
+    public static StrongBox<bool> Watch() => Passage.Value = new StrongBox<bool>();
 
     protected override Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
@@ -24,6 +33,7 @@ internal sealed class HostGuard(Uri? endpoint, bool allowLoopback) : DelegatingH
                 "Refused a request: this run only calls the configured endpoint and the loopback.");
 
         Interlocked.Increment(ref _sent);
+        if (Passage.Value is { } passage) passage.Value = true;
 
         return base.SendAsync(request, cancellationToken);
     }

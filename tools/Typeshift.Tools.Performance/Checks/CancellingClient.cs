@@ -2,15 +2,17 @@ using Microsoft.Extensions.AI;
 
 namespace Typeshift.Tools.Performance.Checks;
 
-// A client that cancels its caller's token and throws before it sends anything, as a timeout that fires between the
-// budget's slot and the guard does
-internal sealed class CancelledBeforeSending(CancellationTokenSource timeout) : IChatClient
+// A client that cancels its caller's token and throws, as a timeout does: before it sends anything, as one that fires
+// between the budget's slot and the guard, or, given a client over a guard, after the guard let its request through
+internal sealed class CancellingClient(CancellationTokenSource timeout, HttpClient? guarded = null) : IChatClient
 {
     public async Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+        if (guarded is not null) await guarded.GetAsync("http://127.0.0.1/v1/models", cancellationToken);
+
         await timeout.CancelAsync();
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -28,4 +30,11 @@ internal sealed class CancelledBeforeSending(CancellationTokenSource timeout) : 
     public void Dispose()
     {
     }
+}
+
+// The network under a guard in a check: it answers every request at once
+internal sealed class AnsweringHandler : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+        Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK));
 }

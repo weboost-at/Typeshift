@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
+using Typeshift.Tools.Performance.Guards;
 
 namespace Typeshift.Tools.Performance.Budget;
 
@@ -20,6 +21,7 @@ internal sealed class BudgetChatClient(IChatClient inner, BudgetAccount account)
             cancellationToken);
 
         UsageDetails? usage = null;
+        var passage = HostGuard.Watch();
         try
         {
             var response = await base.GetResponseAsync(sent, capped, cancellationToken);
@@ -29,7 +31,7 @@ internal sealed class BudgetChatClient(IChatClient inner, BudgetAccount account)
         }
         catch (OperationCanceledException)
         {
-            account.Cancel(reservation, usage);
+            account.Cancel(reservation, usage, passage.Value);
             throw;
         }
         finally
@@ -53,6 +55,7 @@ internal sealed class BudgetChatClient(IChatClient inner, BudgetAccount account)
 
         UsageDetails? usage = null;
         var completed = false;
+        var passage = HostGuard.Watch();
         try
         {
             await foreach (var update in base.GetStreamingResponseAsync(sent, capped, cancellationToken))
@@ -67,8 +70,10 @@ internal sealed class BudgetChatClient(IChatClient inner, BudgetAccount account)
         }
         finally
         {
-            if (!completed && cancellationToken.IsCancellationRequested) account.Cancel(reservation, null);
-            else account.Settle(reservation, completed ? usage : null);
+            if (!completed && cancellationToken.IsCancellationRequested)
+                account.Cancel(reservation, null, passage.Value);
+            else
+                account.Settle(reservation, completed ? usage : null);
         }
     }
 

@@ -95,8 +95,7 @@ internal sealed class SmokeCommand(TimeProvider time)
     // The requests the guard let through to the target against the ones the budget counted: a client that bypassed the
     // budget would show here. A request cancelled after its slot and before the guard, as a short timeout can, is
     // counted by the budget alone
-    public static bool Reconciles(int sent, int counted, int cancelled) =>
-        sent <= counted && sent >= counted - cancelled;
+    public static bool Reconciles(int sent, int counted, int cancelled) => sent == counted - cancelled;
 
     private static bool Reconcile(SmokeEnvironment env, TextWriter output)
     {

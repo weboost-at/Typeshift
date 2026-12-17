@@ -1,6 +1,7 @@
 using Microsoft.Extensions.AI;
 using Typeshift.Tools.Performance.Budget;
 using Typeshift.Tools.Performance.Configuration;
+using Typeshift.Tools.Performance.Guards;
 using Typeshift.Tools.Performance.Smoke;
 
 namespace Typeshift.Tools.Performance.Checks;
@@ -27,6 +28,8 @@ internal sealed partial class SelfCheck
             Given_A_Check_Over_Its_Plan_The_Offline_Smoke_Exits_Non_Zero),
         (nameof(Given_A_Request_Cancelled_Before_The_Guard_The_Counts_Still_Reconcile),
             Given_A_Request_Cancelled_Before_The_Guard_The_Counts_Still_Reconcile),
+        (nameof(Given_A_Request_Cancelled_After_The_Guard_It_Does_Not_Excuse_A_Bypass),
+            Given_A_Request_Cancelled_After_The_Guard_It_Does_Not_Excuse_A_Bypass),
         (nameof(Given_An_Empty_Answer_That_Reasoned_The_Check_Is_Inconclusive),
             Given_An_Empty_Answer_That_Reasoned_The_Check_Is_Inconclusive),
         (nameof(Given_An_Empty_Answer_That_Spent_Nothing_The_Check_Fails),
@@ -51,7 +54,7 @@ internal sealed partial class SelfCheck
     {
         var account = new BudgetAccount(new Caps(), LedgerTotals.None);
         using var timeout = new CancellationTokenSource();
-        using var client = new BudgetChatClient(new CancelledBeforeSending(timeout), account);
+        using var client = new BudgetChatClient(new CancellingClient(timeout), account);
 
         await Throws<OperationCanceledException>(() =>
             client.GetResponseAsync("hello", cancellationToken: timeout.Token));
@@ -60,6 +63,26 @@ internal sealed partial class SelfCheck
         Expect(account.Cancelled == 1, $"the budget counted {account.Cancelled} cancelled requests");
         Expect(SmokeCommand.Reconciles(sent: 0, account.Sent, account.Cancelled), "the counts did not reconcile");
         Expect(!SmokeCommand.Reconciles(sent: 1, counted: 0, cancelled: 0), "a request past the budget reconciled");
+    }
+
+    // A request the guard let through is on the network even when its call is cancelled, so a request that bypassed
+    // the budget does not hide behind it
+    private async Task Given_A_Request_Cancelled_After_The_Guard_It_Does_Not_Excuse_A_Bypass()
+    {
+        var account = new BudgetAccount(new Caps(), LedgerTotals.None);
+        using var timeout = new CancellationTokenSource();
+        var guard = new HostGuard(endpoint: null, allowLoopback: true) { InnerHandler = new AnsweringHandler() };
+        using var guarded = new HttpClient(guard);
+        using var client = new BudgetChatClient(new CancellingClient(timeout, guarded), account);
+
+        await Throws<OperationCanceledException>(() =>
+            client.GetResponseAsync("hello", cancellationToken: timeout.Token));
+
+        Expect(account.Cancelled == 0, $"the budget counted {account.Cancelled} requests cancelled before the guard");
+        Expect(SmokeCommand.Reconciles(guard.Sent, account.Sent, account.Cancelled), "the counts did not reconcile");
+        Expect(
+            !SmokeCommand.Reconciles(guard.Sent + 1, account.Sent + 1, account.Cancelled + 1),
+            "a bypass beside a request cancelled before the guard reconciled");
     }
 
     private Task Given_An_Empty_Answer_That_Reasoned_The_Check_Is_Inconclusive()
