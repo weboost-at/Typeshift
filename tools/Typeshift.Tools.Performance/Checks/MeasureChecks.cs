@@ -72,7 +72,8 @@ internal sealed partial class SelfCheck
     }
 
     // measure live with a loopback in the provider's place: the command ends without a stop, every first request of
-    // L1 and every call of L5 reports its input tokens, and L2 to L4 each have a row for the stand-in and the loopback
+    // L1 and every call of L5 reports its input tokens, L2 to L4 each have a row for the stand-in and the loopback, and
+    // every run of L4 called the tool
     private async Task Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row()
     {
         using var output = new StringWriter();
@@ -94,6 +95,9 @@ internal sealed partial class SelfCheck
             Expect(
                 lines.Count(line => line.StartsWith($"| {id} ", StringComparison.Ordinal)) == 2,
                 $"{id} does not have two rows");
+        Expect(
+            lines.All(line => !line.Contains("no tool call", StringComparison.Ordinal)),
+            "an L4 run answered without calling the tool");
     }
 
     private Task Given_Known_Samples_Median_P95_And_Ci_Ranks_Match()

@@ -131,11 +131,13 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
                     $"Streaming, {where}",
                     "raw / Typeshift",
                     await StreamAsync(rig, sampler, ct)));
+                var calls = new ToolCalls();
                 report.Add(Report.PairRow(
                     "L4",
                     $"Tool round trip, {where}",
                     "FICC / toolset",
-                    await ToolAsync(rig, tools, ct)));
+                    await ToolAsync(rig, tools, calls, ct),
+                    calls.Missed));
             }
 
             return null;
@@ -238,14 +240,16 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
             ct);
     }
 
-    private static async Task<PairResult> ToolAsync(Rig rig, Sampler sampler, CancellationToken ct)
+    private static async Task<PairResult> ToolAsync(Rig rig, Sampler sampler, ToolCalls calls, CancellationToken ct)
     {
         await using var host = rig.Host<LiveToolsAgent>();
         var raw = await rig.RawAsync(host);
 
         return await sampler.PairAsync(
-            Variant.Of("raw", token => raw.AskAsync(ToolPrompt, token)),
-            Variant.Of("Typeshift", token => host.RunAsync(ToolPrompt, cancellationToken: token)),
+            Variant.Of("raw", async token => calls.Read(await raw.AskAsync(ToolPrompt, token))),
+            Variant.Of(
+                "Typeshift",
+                async token => calls.Read(await host.RunAsync(ToolPrompt, cancellationToken: token))),
             ct);
     }
 
@@ -302,4 +306,22 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
     private static string Tokens(long? count) => count is { } known ? Invariant($"{known:N0}") : "-";
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+}
+
+// The runs of L4 whose answer holds a call of a tool: a run the model answered without one timed no round trip, and
+// its row says so
+internal sealed class ToolCalls
+{
+    private int _runs;
+    private int _missed;
+
+    public string? Missed =>
+        _missed == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"no tool call in {_missed} of {_runs} runs");
+
+    public void Read(ChatResponse response)
+    {
+        Interlocked.Increment(ref _runs);
+        if (!response.Messages.SelectMany(message => message.Contents).OfType<FunctionCallContent>().Any())
+            Interlocked.Increment(ref _missed);
+    }
 }
