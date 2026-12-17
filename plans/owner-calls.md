@@ -62,3 +62,5 @@ list at the end, in one pass.
 - **PC2 (perf-compare ruling 22):** the performance page lists three request differences between plain M.E.AI and
   Typeshift (agent name, a string tool result's quoting, the schema's `$schema`). Default: list them as they are.
 - **PC3 (perf-compare ruling 32):** without `TYPESHIFT_LIVE_PRICE_CACHED`, cached input is priced as full input.
+- **PC3 review (perf-compare ruling 37):** the smoke's fallback check to an unknown model is reserved and charged at
+  the dearest priced model.

@@ -106,3 +106,26 @@ Fixes 25-31 go to PC4's builder as its first step.
 34. **`dry-run` exits 1 when a plan passes a EUR cap; smoke keeps 15 minutes of wall time, `measure live` 120**:
     accepted.
 35. **`20809090`'s body has lines of 73 and 74 characters**: known, not rewritten (history is not amended).
+
+## Review of PC3 (`b37ac981..1f9e31d0`, reviewer opus, no high severity)
+
+Verified: `Caps.Eur` (`Configuration/Caps.cs:77`) accepts `0` (only `AllowDecimalPoint`, no lower bound).
+
+36. **A price of 0, or one given per token, makes the EUR caps never bind (medium): accepted.** Input and output prices
+    must be above 0 and at least 0.001 EUR per million (a plausibility floor; a per-token price fails it); the cached
+    price above 0. `check` cases for 0, below the floor and a valid price.
+37. **The smoke's fallback check to an unknown model is refused by `Reserve` (medium): accepted, safe default.** The
+    unknown model is priced at the dearest priced model for reservation and settlement, and only for that check.
+    Listed in `owner-calls.md`. A `check` case proves the smoke's fallback reserves and is not skipped.
+38. **The dry run passes where `--spend` would refuse, and leaves out the smoke's retries (low): accepted.** The dry
+    run calls `caps.Require(target.Models)` and adds `RetryRequests` to the smoke's worst case.
+39. **Old ledger entries priced at today's dearest model (low): accepted.** An entry without EUR that names a model
+    the price book does not hold is charged at a fixed ceiling of 1 EUR per million input and 4 per million output.
+40. **Caps checked only at reservation; up to 4 in-flight reservations lost on a kill (low, pre-existing): rejected**
+    as bounded by `Plan.WorstInput` and four requests; the page states the ledger is written at settle.
+41. **Duplicate model ids with different prices (low): accepted**, `ReadPrices` throws.
+42. **`@""""` read as a raw string by C7 (low): accepted**, a verbatim string's opening counts one quote; a `check`
+    case.
+43. **`UsageTap` loses usage of a stream disposed early (low): accepted**, `Seen` in a `finally`.
+
+Fixes 36-39 and 41-43 go to PC5's builder as its first step, so PC5's reviewer sees them before PC6 spends.
