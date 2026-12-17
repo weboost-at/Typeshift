@@ -56,3 +56,6 @@ list at the end, in one pass.
   models and providers row, "See it run"), the rules of the models page's rewrite for `writing.md` (call 5), the
   pages beyond models.md (`models-page/plan.md` 5.3).
 - Delete `plans/` from main after the release, or keep it as the build's record.
+
+- **PC1 (perf-compare ruling 14):** `measure M1` run alone flags its rows unstable on a shared VM (warm-up). Default:
+  warm-up unchanged; full `measure` runs M0 first and M1 is stable there.

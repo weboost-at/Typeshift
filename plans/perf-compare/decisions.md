@@ -43,3 +43,12 @@ or the key into this file or any other file of the repository. The model ids and
     median and the phase stays under 20 EUR; its report says how many ran and why.
 13. **Rulings 1-11 are taken as the safe defaults** and listed in `owner-calls.md`; the owner reviews them with the
     release pull request.
+
+## Orchestrator, PC1 hand-back (2026-12-17)
+
+14. **`measure M1` alone exits 1 for instability only** (warm-up when M1 starts the process; stable after M0 in a full
+    run). Default: warm-up unchanged (LP ruling 22); an exit for `unstable` rows is not a slice failure. Listed in
+    `owner-calls.md`.
+15. **C1's one allowed difference is `$.messages[n].name`**, the agent's name Typeshift sets on its answers; tool
+    names, descriptions and schemas match byte for byte. Accepted; the page (PC5) lists it as what Typeshift adds.
+16. **Live L2-L4 already use the plain pipeline** since `Rig.RawAsync` is gone; PC4 reworks them. Accepted.
