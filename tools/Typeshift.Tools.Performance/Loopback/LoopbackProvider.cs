@@ -47,6 +47,9 @@ internal sealed class LoopbackProvider : IAsyncDisposable
     // Answers 500 on every path while set, for the check that the SDK sends one request per attempt
     public bool Failing { get; set; }
 
+    // Answers a completion with 302 to this location while set, for the check that no handler follows a redirect
+    public Uri? RedirectTo { get; set; }
+
     // Awaited before each answer while set, so a check holds requests in flight until it opens the gate
     public Task? Hold { get; set; }
 
@@ -106,6 +109,12 @@ internal sealed class LoopbackProvider : IAsyncDisposable
 
         try
         {
+            if (RedirectTo is { } location)
+            {
+                context.Response.Redirect(location.AbsoluteUri);
+                return;
+            }
+
             await AnswerAsync(context, context.RequestAborted);
         }
         finally

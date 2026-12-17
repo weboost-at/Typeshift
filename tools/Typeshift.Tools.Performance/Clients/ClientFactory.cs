@@ -9,7 +9,8 @@ namespace Typeshift.Tools.Performance.Clients;
 
 // Builds every chat client the tool calls, each over an HttpClient whose first handler is the guard, with the SDK's
 // retries off so that each attempt Typeshift makes is one request the budget sees, and the endpoint and the key set
-// explicitly, never left to the SDK's own lookup in the environment
+// explicitly, never left to the SDK's own lookup in the environment. A handler under the guard follows no redirect,
+// which would send a second request the guard never sees
 internal sealed class ClientFactory : IDisposable
 {
     private const string LoopbackKey = "loopback";
@@ -23,8 +24,14 @@ internal sealed class ClientFactory : IDisposable
     public ClientFactory(LiveTarget? target = null)
     {
         _target = target;
-        _liveGuard = new HostGuard(target?.Endpoint) { InnerHandler = new SocketsHttpHandler() };
-        _loopbackGuard = new HostGuard(endpoint: null) { InnerHandler = new SocketsHttpHandler { UseProxy = false } };
+        _liveGuard = new HostGuard(target?.Endpoint)
+        {
+            InnerHandler = new SocketsHttpHandler { AllowAutoRedirect = false }
+        };
+        _loopbackGuard = new HostGuard(endpoint: null)
+        {
+            InnerHandler = new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false }
+        };
         _live = new HttpClient(_liveGuard);
         _loopback = new HttpClient(_loopbackGuard);
     }

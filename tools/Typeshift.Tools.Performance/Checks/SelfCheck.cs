@@ -45,6 +45,8 @@ internal sealed partial class SelfCheck(TimeProvider time)
                 Given_Options_Of_The_Caller_The_Output_Cap_Lands_On_A_Copy),
             (nameof(Given_Another_Host_The_Guard_Refuses_Before_Sending),
                 Given_Another_Host_The_Guard_Refuses_Before_Sending),
+            (nameof(Given_A_Redirect_To_Another_Host_No_Second_Request_Leaves),
+                Given_A_Redirect_To_Another_Host_No_Second_Request_Leaves),
             (nameof(Given_Http_To_A_Remote_Host_The_Guard_Refuses_It),
                 Given_Http_To_A_Remote_Host_The_Guard_Refuses_It),
             (nameof(Given_A_Key_In_An_Exception_Message_It_Is_Redacted),
@@ -221,6 +223,19 @@ internal sealed partial class SelfCheck(TimeProvider time)
             refused.Message);
         Expect(!refused.Message.Contains(Configured.Host, StringComparison.Ordinal), "the refusal names the endpoint");
         Expect(factory.Sent == 0, $"the guard let {factory.Sent} requests through");
+    }
+
+    // localhost is another host to the guard and the same listener to the loopback, which counts a followed redirect
+    private async Task Given_A_Redirect_To_Another_Host_No_Second_Request_Leaves()
+    {
+        await using var rig = await Rig.StartAsync(time, new Caps(OutputPerRequest: 64));
+        rig.Loopback.RedirectTo = new Uri($"http://localhost:{rig.Loopback.Endpoint.Port}/v1/models");
+
+        var failed = await Throws<ClientResultException>(() => rig.Client.GetResponseAsync(Question));
+
+        Expect(failed.Status == 302, $"the client saw {failed.Status}");
+        Expect(rig.Loopback.Requests == 1, $"the loopback got {rig.Loopback.Requests} requests");
+        Expect(rig.Factory.Sent == 1, $"the guard let {rig.Factory.Sent} requests through");
     }
 
     private async Task Given_Http_To_A_Remote_Host_The_Guard_Refuses_It()
