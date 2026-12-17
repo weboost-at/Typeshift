@@ -155,3 +155,22 @@ every output path checked clean. 34, 36 and 37 ride in front of LP4.
     the M5 row, so a later slice can profile the load path. No owner call.
 40. **A ledger write that throws refuses later requests** (`BudgetAccount.RecordFailure`). LP4's `smoke` and LP5's
     commands report it at their end and exit non-zero.
+
+## Review of LP3 (ruled 2026-12-17, phase 3 session)
+
+Reviewer (sonnet) on `7ae23f1c~1..679346c4`: 0 high, 1 medium, 5 low. Budget, ledger, M9, the guard, status.md's
+honesty (the recorded run is not the best of four, flags visible), D93 and the bans checked clean. 42-46 ride in
+front of the next builder (LP5, or E1 if phase 5 runs first).
+
+41. **Accepted (medium): releasing.md, AGENTS.md's Layout row and D93 name `smoke`, `smoke --spend` and `measure
+    live` before they exist.** LP4 adds `smoke`; `measure live` comes with LP5. LP5 checks every sentence against
+    `Program.cs`. If LP5 is "not run: no key" for beta.1, E5 marks `measure live` as not built yet on those pages.
+42. **Accepted (low): releasing.md repeats status.md's reading rules and gives another duration.** Link
+    `status.md#measurements` for the reading rules; one duration, status.md's.
+43. **Accepted (low): `how-a-run-works.md` "What a run costs": a 127-column line, link text that is a page title,
+    "the steps above" that points at no steps.** Rewrap; name what the last bullet means.
+44. **Accepted (low): the ledger's temp file stays when the move fails.** Delete it in a `catch` and rethrow.
+45. **Accepted (low): the Threads column counts threads kept from earlier levels.** Say so in the column's header in
+    status.md.
+46. **Accepted (low): the thread-peak check is not proven to need the timer.** Drive it with a fake clock or an
+    explicit `Sample()`, and prove it fails without the timer.
