@@ -129,3 +129,13 @@ Verified: `Caps.Eur` (`Configuration/Caps.cs:77`) accepts `0` (only `AllowDecima
 43. **`UsageTap` loses usage of a stream disposed early (low): accepted**, `Seen` in a `finally`.
 
 Fixes 36-39 and 41-43 go to PC5's builder as its first step, so PC5's reviewer sees them before PC6 spends.
+
+## Orchestrator, PC4 hand-back (2026-12-17)
+
+44. **Output cap per live request 512** (plan §7), raised from 384: accepted.
+45. **M5's longest history stays 1,600 entries**; the context windows were not read offline. PC6 reads each model's
+    context first and lowers `LiveSizes.HistoryEntries` if smaller (ruling 6).
+46. **M12 live stops its rows on invalid JSON (`.Result`)**: accepted for now; PC6 reports it if it happens and the
+    page says so.
+47. **M6's plain side keeps 104 messages**, so both final requests are about 2.9k tokens (11,740 B and 11,785 B):
+    accepted, closes ruling 27.
