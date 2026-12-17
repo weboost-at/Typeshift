@@ -105,15 +105,24 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-17, phase 5 session, running)
+## Latest state (2026-12-17, end of the phase 5 session)
 
 - The build's branch: `claude/exciting-edison-ez1nds`.
-- Phase 4 done; LP5b reviewed (live-provider decisions 67-71; 67, 69, 71 ride in E2).
-- Phase 5: E1 landed (`438ba1c..d41028d`, opus, FULL GREEN, 2668 tests, D94), reviewed (extras decisions 10-13;
-  10, 11, 13 ride in E3). E2 landed (`d867b25..00a1c64`, sonnet, FULL GREEN), reviewed (extras 14-17; 15-17 ride in
-  E4). E3 landed (`74c369c..cde5dbe`, opus, FULL GREEN, 2684 tests, D95), reviewed (extras 18-25). E4 landed
-  (`b4320d5..488c144`, sonnet, FULL GREEN). Running: E4's reviewer beside the E3-fix builder (extras 18-24).
+- Phase 5 is done: E1 (`438ba1c..d41028d`, opus, D94), E2 (`d867b25..00a1c64`, sonnet), E3 (`74c369c..cde5dbe`,
+  opus, D95), E4 (`b4320d5..488c144`, sonnet), E3-fix (`17094dc..aeea0e2`, opus), each FULL GREEN; 2691 tests.
+  Reviews of LP5b, E1, E2, E3, E4 ruled (live-provider 67-71, extras 10-29).
+- **Open review: E3-fix**, range `17094dc6~1..aeea0e23` (6 commits). Spec: extras decisions 18-24. Look hardest at:
+  the catches only set `_stopped` and the listener is still disposed by the container; the four line-kind tests
+  (fallback, settled, plan, question) assert the text the page states and would fail without the code (they passed
+  on first run, never seen failing); the `SpanListeners` collection; ruling 18's test guards a contract .NET 11
+  already keeps. Run its reviewer beside E5's builder.
+- **E5's builder does first:** extras decision 28 (the AOT sample's traced run `Expect`s the same text as the first
+  run). Then E5 per `master-sequence.md` row 17 and the extras decisions 1, 2, 4, 8, 9. Pass `model: "opus"` if the
+  API diff since the last release has a `-` line.
+- Per extras decision 8, E5's reviewer runs in the same session after E5, and its accepted fixes (plus E3-fix's) are
+  built before `STATE` `done`.
+- Not fixed and known: `docs/contributing/decisions.md:2519` runs 121 columns (another entry; docs:check passes).
 - The offline numbers are unstable on this VM (ruling 22, owner call 15). M5 growth is a known gap (ruling 39).
-- Builders commit subjects over 72 characters at times (ruling 16); every brief says never.
-- The endpoint: credential and environment variables saved; prices open (owner calls 16, 17, 18).
+  `measure live` was not rerun after rulings 59 and 64 (release checklist says so).
+- The endpoint: credential and environment variables saved; prices open (owner calls 16, 17, 18). E5 spends nothing.
 - The owner asked the build to run autonomously: take defaults, ask nothing.

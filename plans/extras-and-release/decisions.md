@@ -85,3 +85,13 @@ Answers and rulings, newest section last.
     names, or drop the sentence. The `traceparent` note likewise. E3-fix.
 25. **Rejected (low): 1697b3ee edits D94 apart from its code commit.** Both landed in one slice; history is not
     rewritten. Its line past 120 columns is rewrapped by E3-fix.
+
+## Review of E4 (sonnet, 2026-12-17, phase 5 session): 0 high/medium, 3 low (+1 note)
+
+26. **Rejected (low): 26fa53cc deletes `ConsoleSpans.cs` before the demos stop naming it.** The tip builds, the
+    demos are outside the solution, and history on the branch is not rewritten.
+27. **No code (low): the null-`CallId` branch is shown only in the snippet,** as ruling 16 asked.
+28. **Accepted (low): the AOT sample's traced run checks only a non-empty answer.** Fix: `Expect` the traced run's
+    text equals the first run's. Rides in E5, first.
+29. **Rejected (note): the commit trailer names a model the reviewer did not expect.** Builders copy the attribution
+    lines of the orchestrator's system reminder verbatim, as `RESUME.md` says.

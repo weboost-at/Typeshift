@@ -37,3 +37,7 @@ Not history: `master-sequence.md` holds what landed. A fact a user or a later co
 - E1: `ApprovalDecision`'s constructor is internal, so a test of a decision's JSON wraps one from a run. A type the
   library's JSON context does not know serializes the same with either resolver order; only the app's own contract
   for `DecisionRequestContent` shows the order (test A5).
+- E3-fix: on .NET 11.0.0, disposing an `ActivityListener` inside its own `ActivityStopped` gives no second stop to an
+  earlier listener and skips no later one (test and a standalone probe). The trace still leaves disposal to the
+  container (extras decisions 18).
+- E3-fix: `ConsoleTraceTests` runs in the non-parallel collection `SpanListeners` (about 2 s more per suite run).
