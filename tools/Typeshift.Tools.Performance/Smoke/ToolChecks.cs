@@ -16,9 +16,9 @@ internal static class ToolChecks
 
     public static IReadOnlyList<SmokeCheck> All { get; } =
     [
-        new("tool-call", 2, 1_000, 64, true, ToolCallAsync),
-        new("approval", 2, 700, 64, true, ApprovalAsync),
-        new("question", 2, 2_200, 64, true, QuestionAsync)
+        new("tool-call", 2, 1_000, SmokeCheck.OneWordOutput, true, ToolCallAsync),
+        new("approval", 2, 700, SmokeCheck.OneWordOutput, true, ApprovalAsync),
+        new("question", 2, 2_200, SmokeCheck.OneWordOutput, true, QuestionAsync)
     ];
 
     private static async Task<SmokeOutcome> ToolCallAsync(SmokeRun run)

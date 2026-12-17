@@ -18,5 +18,9 @@ internal sealed record SmokeCheck(
     bool Retries,
     Func<SmokeRun, Task<SmokeOutcome>> Run)
 {
+    // The output of a request that asks for a word or a sentence: room for a model that reasons first, which spent
+    // 16 and 64 tokens on reasoning alone and left no text
+    public const int OneWordOutput = 256;
+
     public long OutputTokens => (long)Requests * OutputPerRequest;
 }

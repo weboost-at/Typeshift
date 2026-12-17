@@ -12,7 +12,7 @@ internal static class ConversationChecks
 
     public static IReadOnlyList<SmokeCheck> All { get; } =
     [
-        new("resume", 2, 600, 64, true, ResumeAsync),
+        new("resume", 2, 600, SmokeCheck.OneWordOutput, true, ResumeAsync),
         new("compaction", 2, 1_700, 160, false, CompactionAsync)
     ];
 

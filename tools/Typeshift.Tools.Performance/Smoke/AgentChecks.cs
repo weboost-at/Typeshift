@@ -7,8 +7,8 @@ internal static class AgentChecks
 {
     public static IReadOnlyList<SmokeCheck> All { get; } =
     [
-        new("sub-agent", 3, 1_000, 64, true, SubAgentAsync),
-        new("handoff", 2, 600, 64, true, HandoffAsync)
+        new("sub-agent", 3, 1_000, SmokeCheck.OneWordOutput, true, SubAgentAsync),
+        new("handoff", 2, 600, SmokeCheck.OneWordOutput, true, HandoffAsync)
     ];
 
     private static async Task<SmokeOutcome> SubAgentAsync(SmokeRun run)

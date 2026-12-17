@@ -10,11 +10,11 @@ internal static class RunChecks
 {
     public static IReadOnlyList<SmokeCheck> All { get; } =
     [
-        new("probe", 1, 200, 16, false, ProbeAsync),
-        new("run", 1, 200, 64, false, RunAsync),
-        new("stream", 1, 200, 64, false, StreamAsync),
+        new("probe", 1, 200, SmokeCheck.OneWordOutput, false, ProbeAsync),
+        new("run", 1, 200, SmokeCheck.OneWordOutput, false, RunAsync),
+        new("stream", 1, 200, SmokeCheck.OneWordOutput, false, StreamAsync),
         new("structured-output", 1, 300, 160, true, StructuredAsync),
-        new("raw-path", 1, 200, 16, false, RawAsync)
+        new("raw-path", 1, 200, SmokeCheck.OneWordOutput, false, RawAsync)
     ];
 
     private static async Task<SmokeOutcome> ProbeAsync(SmokeRun run)

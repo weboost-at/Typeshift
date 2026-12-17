@@ -11,13 +11,13 @@ internal static class ProviderChecks
 {
     public static IReadOnlyList<SmokeCheck> All { get; } =
     [
-        new("connector", 2, 400, 16, false, ConnectorAsync),
-        new("resolved-default-provider", 2, 400, 16, false, ResolverAsync),
-        new("fallback-unknown-model", 2, 400, 16, false, FallbackAsync),
-        new("timeout-fallback", 1, 200, 16, false, TimeoutFallbackAsync),
-        new("timeout", 2, 400, 16, false, TimeoutAsync),
-        new("cancellation", 2, 500, 64, false, CancellationAsync),
-        new("burst", 4, 800, 16, false, BurstAsync)
+        new("connector", 2, 400, SmokeCheck.OneWordOutput, false, ConnectorAsync),
+        new("resolved-default-provider", 2, 400, SmokeCheck.OneWordOutput, false, ResolverAsync),
+        new("fallback-unknown-model", 2, 400, SmokeCheck.OneWordOutput, false, FallbackAsync),
+        new("timeout-fallback", 1, 200, SmokeCheck.OneWordOutput, false, TimeoutFallbackAsync),
+        new("timeout", 2, 400, SmokeCheck.OneWordOutput, false, TimeoutAsync),
+        new("cancellation", 2, 500, SmokeCheck.OneWordOutput, false, CancellationAsync),
+        new("burst", 4, 800, SmokeCheck.OneWordOutput, false, BurstAsync)
     ];
 
     private static async Task<SmokeOutcome> ConnectorAsync(SmokeRun run)
