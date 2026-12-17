@@ -39,6 +39,7 @@ list at the end, in one pass.
 | 12 | The package validation baseline after beta.1 | Moves to each release, `1.0.0-beta.1` first, once nuget.org lists it | Stays 0.1.0-alpha.8 until 1.0, so a beta may take back a beta's addition | `extras-and-release/decisions.md` 2 |
 | 13 | Merging the build branch | A pull request, merged without squashing; the orchestrator opens it only on your word | A direct merge or fast-forward; CI then runs on main only | `extras-and-release/decisions.md` 3 |
 | 14 | The changelog date | E5's own day; you fix it on main if the tag comes later | `[Unreleased]` left for you to rename | `extras-and-release/decisions.md` 4 |
+| 15 | The offline numbers on this shared cloud VM drift more than 10% between runs (LP2: 7, 4, 2 `unstable` rows) | LP3 records them with their `unstable` flags and B minus A within a run, says they come from a shared 4-core VM, and leaves the 10% rule as the plan's | Rerun `measure` three times on a quiet machine before quoting absolute numbers, or widen the tolerance | `live-provider/decisions.md` 22 |
 
 ## At the end of the build
 

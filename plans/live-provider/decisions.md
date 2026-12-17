@@ -94,3 +94,12 @@ LP5 spends.
 
 13-15 (the guard and the host) go to a fresh strongest builder alone, after LP2 hands back and before LP3. 16-21 ride
 in front of LP3.
+
+## LP2's hand-back (ruled 2026-12-17, phase 3 session)
+
+22. **Accepted as a deviation: the stability criterion of §6.2 is not met on this VM.** Three full `measure` runs
+    exited 1 with 7, 4 and 2 `unstable` rows, medians drifting down run over run, while one scenario twice back to
+    back agreed within 3%. The builder lengthened warm-up (at least 5 s) and rows (3 s or 1,000 pairs) beyond §2.6.
+    Default: the tool and its criterion stay as planned; LP3 records the numbers of its own run with the `unstable`
+    flags shown, leads with B minus A within a run, and says they come from a shared 4-core cloud VM. Owner call 15.
+    LP3 runs `measure` once more with nothing else running and records that run.
