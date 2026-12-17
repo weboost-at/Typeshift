@@ -2685,23 +2685,26 @@ The table lists every entry by its ID, with the section that holds it and whethe
   what Typeshift adds to a run is a small part of one millisecond, so timing runs against a real provider measure the
   provider. The allocation budgets hold bytes on a scripted client and say nothing of time, streaming or load.
 - **Decision:** `tools/Typeshift.Tools.Performance`, a console app outside the solution and the checks of a pull
-  request, measures runs against a loopback server that answers as an OpenAI-compatible provider with a fixed delay.
-  It compares Typeshift with the raw `IChatClient` on the same request, in interleaved pairs, as medians, p95 and a
-  confidence interval of the difference, with CPU time, allocations and a run's self time, which is its time outside
-  its model calls and tools. A real provider checks that the self time holds, measures the time to the first streamed
-  update and the tokens Typeshift adds to a request, and runs a smoke of every call path a release uses. The tool
-  reads its target from `TYPESHIFT_LIVE_*` variables, calls only that host and the loopback, never reads a key a proxy
-  injects, and stops before the caps that a committed ledger carries across sessions. Its one use of the real clock
-  is `TimeProvider.System` in `Program.cs`, under a pragma. The numbers go to
-  [Status](./status.md#measurements), and a number there names the API shape and the model id, never the endpoint.
+  request, measures runs against a loopback server that answers as an OpenAI-compatible provider with a fixed delay. It
+  compares Typeshift with plain Microsoft.Extensions.AI, written as an app writes it, on the same request, in
+  interleaved pairs, as medians, p95 and a confidence interval of the difference, with CPU time, allocations and a run's
+  self time, which is its time outside its model calls and tools. A real provider checks that the self time holds,
+  measures the time to the first streamed update and the tokens Typeshift adds to a request, and runs a smoke of every
+  call path a release uses. The tool reads its target from `TYPESHIFT_LIVE_*` variables, calls only that host and the
+  loopback, never reads a key a proxy injects, and stops before the caps that a committed ledger carries across
+  sessions: a EUR cap for each invocation and for the ledger, and prices for each model, since a request is priced by
+  the model it names. Its one use of the real clock is `TimeProvider.System` in `Program.cs`, under a pragma. The
+  numbers go to [Performance](../guide/performance.md), and a number there names the API shape and the model id, never
+  the endpoint.
 - **Alternatives:** a test project with live tests, which would skip without a key and need one in CI, and `AGENTS.md`
   forbids a skipped test; BenchmarkDotNet, a package for micro-benchmarks with no place for an HTTP server, a budget
   or live pairs; the real provider as the instrument, whose variation hides the overhead and whose calls cost money;
   a scripted `IChatClient` in process, which skips the SDK's serialization and the stream parsing an app pays for, and
   which the allocation budgets cover already; the loopback in a child process, which gives cleaner numbers and is
   harder to script.
-- **Where:** `tools/Typeshift.Tools.Performance`, `docs/contributing/status.md#measurements`,
-  `docs/contributing/releasing.md`, `docs/guide/how-a-run-works.md#what-a-run-costs`.
+- **Where:** `tools/Typeshift.Tools.Performance`, `docs/guide/performance.md`,
+  `docs/contributing/status.md#measurements`, `docs/contributing/releasing.md`,
+  `docs/guide/how-a-run-works.md#what-a-run-costs`.
 
 ## Withdrawn
 

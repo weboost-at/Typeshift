@@ -125,13 +125,13 @@ tokens are the part you can change.
 - **Tools.** Each tool the agent offers sends its name, description and parameter schema with every request, so the
   tokens grow with the number of tools and the words you give them. An agent that offers only the tools it needs, with
   short descriptions, costs less on every call, and [designing your toolsets](./toolsets.md#design-your-toolsets)
-  shows how to pick them. Measured against a real provider, three tools with one parameter each added about 700
-  input tokens to a request whose instructions and question took under 50.
+  shows how to pick them. An app that writes the same tools with Microsoft.Extensions.AI alone pays the same, since
+  the schema is what the provider needs; Typeshift sends the same names, descriptions and parameters.
 - **Built-in tools.** `UseQuestions()` adds the tool `ask_user`, which
   [asks the user](./tool-approval.md#asking-the-user), and a [sub-agent or a handoff](./multi-agent.md) is a tool of
-  its own as well. Each is one more schema in every request of the agents that offer it: about 550 input tokens for
-  `ask_user` and 470 for a sub-agent in the same measurement. A run pays for `ask_user` only where the linked section
-  says the tool is offered.
+  its own as well. Each is one more schema in every request of the agents that offer it, and an app that wrote the
+  same tool by hand would send it too. A run pays for `ask_user` only where the linked section says the tool is
+  offered.
 - **Structured output.** `RunAsync<T>` sends the JSON schema of `T` as the response format, which the measured
   provider did not count as input tokens. Another provider may count it.
 - **A stored conversation.** The model sees the whole stored history on each call until
@@ -142,8 +142,8 @@ tokens are the part you can change.
   tools, the tool loop and storing each entry. It is the time of a run outside its model calls and your tools, which
   the run's [spans](./observability.md) show.
 
-[Status](../contributing/status.md#measurements) holds the measured numbers, taken against a loopback provider and
-against a real one, and the tool that measures them.
+[Performance](./performance.md) holds the measured numbers, from a loopback provider and from real ones, and how to
+measure on your machine.
 
 ## Related
 
@@ -153,4 +153,4 @@ against a real one, and the tool that measures them.
 - [Conversations](./conversations.md): storing, resuming and steering runs.
 - [How Typeshift reads your code](./how-typeshift-reads-your-code.md): what the build writes before any run.
 - [Architecture](../contributing/architecture.md#a-run): the same pipeline from the code's side.
-- [Status](../contributing/status.md#measurements): what a run costs, as measured numbers.
+- [Performance](./performance.md): what a run costs beside the model, as measured numbers.

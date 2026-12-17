@@ -323,6 +323,7 @@ production your app exports to your tracing backend instead, with the same regis
 ## Related
 
 - [How a run works](./how-a-run-works.md): the steps the spans of a run cover.
+- [Performance](./performance.md): the self time of a run, read from these spans, as measured numbers.
 - [Wrapping a client](./models.md#wrapping-a-client): why `UseOpenTelemetry()` on your client records each call twice.
 - [Conversations](./conversations.md#live-updates): live updates of a run, for a UI.
 - [Native AOT](./native-aot.md): publishing your app ahead of time.
