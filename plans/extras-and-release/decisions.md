@@ -109,3 +109,14 @@ Answers and rulings, newest section last.
     `RecordedActivities` seeing no other test's spans). Rides with E5's review fixes.
 33. **Accepted (low): the second-call test's first two assertions pass without `RemoveAll`.** Fix: keep only
     `ContainSingle` and name the test for it (one rule per test). Rides with E5's review fixes.
+
+## Review of E5 (sonnet, 2026-12-17, phase 6 session): 0 high, 1 medium, 3 low
+
+34. **Accepted (medium): two commit subjects over 72 characters.** Fixed by the orchestrator before any push: the
+    unpushed range reworded by `--msg-filter` (trees unchanged), now `710c5483` and `52d72094`.
+35. **Accepted (low): `docs/contributing/releasing.md:15` runs 170 columns.** Fix: rewrap at 120. E5-fix.
+36. **Accepted (low): `Directory.Build.props:23` comment names `0.1.0-alpha.0.N` for untagged builds,** stale once
+    `v1.0.0-beta.1` exists. Fix: say untagged builds take the next patch's prerelease after the last tag, without a
+    version number. E5-fix.
+37. **Rejected (low): trailers name Opus 5.5.** They are the orchestrator's attribution lines, copied verbatim as
+    `RESUME.md` says; the reviewer's expectation was wrong.

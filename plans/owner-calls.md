@@ -44,6 +44,8 @@ list at the end, in one pass.
 | 17 | The smoke's model is a reasoning model; one-word checks ran out of output tokens | LP5b gives those checks 256 output tokens and reruns once | Pick a non-reasoning model for `TYPESHIFT_LIVE_MODEL` | `live-provider/decisions.md` 56 |
 | 18 | What "a passing smoke" means before an `[Experimental]` mark is lifted | Each check of that feature passes in the smoke's table; the exit code alone is not enough | Exit non-zero unless every check passes | `live-provider/decisions.md` 61 |
 | 19 | A ruling-18 test that cannot fail on .NET 11 | Kept as a contract test, its comment saying so (only if E5's revert check shows green) | Drop the test | `extras-and-release/decisions.md` 30 |
+| 20 | `measure`'s M10 crashed once on its 50 ms policy timeout under VM load (E5) | Left; a rerun finished | Widen M10's timeout in the tool | `plans/reports/E5.md` |
+| 21 | AGENTS.md rows on the beta promise (plan 4.2 item 6) | Not edited: agents never edit the instruction files; proposed text in `plans/reports/E5.md` "Not done" | Apply the proposal | `extras-and-release/plan.md` 4.2 |
 
 ## At the end of the build
 

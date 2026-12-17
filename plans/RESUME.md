@@ -105,24 +105,14 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-17, end of the phase 5 session)
+## Latest state (2026-12-17, end of the phase 6 session; the build is done)
 
-- The build's branch: `claude/exciting-edison-ez1nds`.
-- Phase 5 is done: E1 (`438ba1c..d41028d`, opus, D94), E2 (`d867b25..00a1c64`, sonnet), E3 (`74c369c..cde5dbe`,
-  opus, D95), E4 (`b4320d5..488c144`, sonnet), E3-fix (`17094dc..aeea0e2`, opus), each FULL GREEN; 2691 tests.
-  Reviews of LP5b, E1, E2, E3, E4 ruled (live-provider 67-71, extras 10-29).
-- **Open review: E3-fix**, range `17094dc6~1..aeea0e23` (6 commits). Spec: extras decisions 18-24. Look hardest at:
-  the catches only set `_stopped` and the listener is still disposed by the container; the four line-kind tests
-  (fallback, settled, plan, question) assert the text the page states and would fail without the code (they passed
-  on first run, never seen failing); the `SpanListeners` collection; ruling 18's test guards a contract .NET 11
-  already keeps. Run its reviewer beside E5's builder.
-- **E5's builder does first:** extras decision 28 (the AOT sample's traced run `Expect`s the same text as the first
-  run). Then E5 per `master-sequence.md` row 17 and the extras decisions 1, 2, 4, 8, 9. Pass `model: "opus"` if the
-  API diff since the last release has a `-` line.
-- Per extras decision 8, E5's reviewer runs in the same session after E5, and its accepted fixes (plus E3-fix's) are
-  built before `STATE` `done`.
-- Not fixed and known: `docs/contributing/decisions.md:2519` runs 121 columns (another entry; docs:check passes).
-- The offline numbers are unstable on this VM (ruling 22, owner call 15). M5 growth is a known gap (ruling 39).
-  `measure live` was not rerun after rulings 59 and 64 (release checklist says so).
-- The endpoint: credential and environment variables saved; prices open (owner calls 16, 17, 18). E5 spends nothing.
-- The owner asked the build to run autonomously: take defaults, ask nothing.
+- The build's branch: `claude/exciting-edison-ez1nds`, pushed; tip is the ledger commit after `e73940b6`.
+- Phase 6 is done: E5 (`dc01f42c..52d72094`, sonnet) and E5-fix (`bc9ac062..e73940b6`, sonnet), FULL GREEN,
+  2691 tests. E3-fix and E5 reviewed and ruled (extras decisions 30-37). Nothing lands after E5-fix.
+- `STATE` is `done`. What remains is the owner's: `release-checklist.md` (merge by pull request, tag, release) and
+  `owner-calls.md` (open defaults, 19-21 new: ruling 30's contract test, `measure`'s M10 flake, the AGENTS.md beta
+  rows proposed in `reports/E5.md`), and the README beta note proposed there.
+- Not fixed and known: `docs/contributing/decisions.md:2519` runs 121 columns. M5 growth is a known gap (ruling 39).
+  `measure live` was not rerun after rulings 59 and 64. The endpoint's prices are still open (owner calls 16-18).
+- If a session resumes this build anyway: nothing to run; report the owner calls and stop.
