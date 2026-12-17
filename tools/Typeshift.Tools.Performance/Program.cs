@@ -3,6 +3,7 @@ using Typeshift;
 using Typeshift.Tools.Performance.Budget;
 using Typeshift.Tools.Performance.Checks;
 using Typeshift.Tools.Performance.Configuration;
+using Typeshift.Tools.Performance.Live;
 using Typeshift.Tools.Performance.Measuring;
 using Typeshift.Tools.Performance.Smoke;
 
@@ -19,7 +20,9 @@ return args switch
     ["measure", "--quick"] => await new MeasureCommand(time).RunAsync(Effort.Quick),
     ["measure", ['M', ..] id] => await new MeasureCommand(time).RunAsync(Effort.Full, id),
     ["smoke", "--offline"] => await new SmokeCommand(time).RunOfflineAsync(),
-    ["smoke", "--spend"] => await Spend(time),
+    ["smoke", "--spend"] => await Spend(() => new SmokeCommand(time).RunSpendAsync(Environment.GetEnvironmentVariable)),
+    ["measure", "live", "--spend"] =>
+        await Spend(() => new LiveMeasureCommand(time).RunAsync(Environment.GetEnvironmentVariable)),
     ["dry-run", "smoke"] => DryRun(Plan.Smoke),
     ["dry-run", "measure", "live"] => DryRun(Plan.MeasureLive),
     _ => Usage()
@@ -44,8 +47,7 @@ static int DryRun(Plan plan)
 
         Console.WriteLine($"Typeshift {version}, dry-run {plan.Command}: spends nothing");
         Console.WriteLine($"Target: {target.Describe()}");
-        Console.WriteLine(plan.Describe(caps.Prices)
-            + (plan.Estimated ? " The numbers are the plan's estimate until its checks are built." : ""));
+        Console.WriteLine(plan.Describe(caps.Prices));
         if (plan.Command == "smoke")
             Console.WriteLine(
                 $"A check that ends inconclusive runs once more: up to {SmokeCatalog.RetryRequests} more requests.");
@@ -65,11 +67,11 @@ static int DryRun(Plan plan)
 }
 
 // Spends within the caps, so a configuration that is missing or wrong refuses before any request
-static async Task<int> Spend(TimeProvider time)
+static async Task<int> Spend(Func<Task<int>> command)
 {
     try
     {
-        return await new SmokeCommand(time).RunSpendAsync(Environment.GetEnvironmentVariable);
+        return await command();
     }
     catch (ConfigurationException exception)
     {
@@ -104,6 +106,10 @@ static int Usage()
               The smoke's checks against the scripted loopback provider: every row must pass
           smoke --spend
               The same checks against the provider of TYPESHIFT_LIVE_*, within the caps and the ledger: it spends
+          measure live --spend
+              Against the provider of TYPESHIFT_LIVE_*, within the caps and the ledger: the tokens a run adds to its
+              first request, a run, a stream and a tool round trip as raw and Typeshift pairs beside the same pairs
+              against the loopback, and a seeded conversation with and without compaction: it spends
           dry-run smoke|measure live
               The plan of a live command from TYPESHIFT_LIVE_*: its requests, worst-case tokens and EUR, the caps and
               the ledger's balance; spends nothing and prints neither the endpoint nor the key

@@ -34,7 +34,10 @@ internal sealed class SmokeCommand(TimeProvider time)
         var version = typeof(ChatProvider).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
 
-        var account = new BudgetAccount(caps, ledger.Before, totals => ledger.Record(Entry(target, version, totals)));
+        var account = new BudgetAccount(
+            caps,
+            ledger.Before,
+            totals => ledger.Record(LedgerEntries.Of("smoke", target, version, totals, time.GetUtcNow())));
         await using var env = await SmokeEnvironment.CreateAsync(time, target, account);
         using var wall = new CancellationTokenSource(WallTime, time);
 
@@ -112,18 +115,4 @@ internal sealed class SmokeCommand(TimeProvider time)
             Enum.GetValues<SmokeStatus>()
                 .Where(status => report.Count(status) > 0)
                 .Select(status => $"{report.Count(status)} {status.ToString().ToLowerInvariant()}"));
-
-    private LedgerEntry Entry(LiveTarget target, string version, BudgetTotals totals) =>
-        new(
-            At: time.GetUtcNow(),
-            Command: "smoke",
-            Typeshift: version,
-            Api: target.Api,
-            Models: [.. new[] { target.Model, target.SecondModel }.OfType<string>().Distinct(StringComparer.Ordinal)],
-            Requests: totals.Requests,
-            InputTokens: totals.InputTokens,
-            CachedInputTokens: totals.CachedInputTokens,
-            OutputTokens: totals.OutputTokens,
-            ChargedAtWorstCase: totals.ChargedAtWorstCase,
-            Eur: totals.Eur);
 }

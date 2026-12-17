@@ -24,7 +24,7 @@ internal static class StreamingScenario
     }
 
     // Reads the stream to its end and returns the time to the first update that holds text
-    private static async Task<TimeSpan?> FirstAsync(IAsyncEnumerable<ChatResponseUpdate> updates, TimeProvider time)
+    internal static async Task<TimeSpan?> FirstAsync(IAsyncEnumerable<ChatResponseUpdate> updates, TimeProvider time)
     {
         var started = time.GetTimestamp();
         TimeSpan? first = null;

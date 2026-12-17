@@ -18,8 +18,7 @@ internal static class SmokeCatalog
         "smoke",
         All.Sum(check => check.Requests),
         All.Sum(check => check.InputTokens),
-        All.Sum(check => check.OutputTokens),
-        Estimated: false);
+        All.Sum(check => check.OutputTokens));
 
     // A check that retries runs again when its first run is inconclusive: the requests that would add
     public static int RetryRequests => All.Where(check => check.Retries).Sum(check => check.Requests);

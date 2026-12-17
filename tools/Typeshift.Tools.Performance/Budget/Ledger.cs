@@ -109,6 +109,28 @@ internal sealed record LedgerEntry(
     int ChargedAtWorstCase,
     decimal? Eur);
 
+internal static class LedgerEntries
+{
+    public static LedgerEntry Of(
+        string command,
+        LiveTarget target,
+        string version,
+        BudgetTotals totals,
+        DateTimeOffset at) =>
+        new(
+            At: at,
+            Command: command,
+            Typeshift: version,
+            Api: target.Api,
+            Models: [.. new[] { target.Model, target.SecondModel }.OfType<string>().Distinct(StringComparer.Ordinal)],
+            Requests: totals.Requests,
+            InputTokens: totals.InputTokens,
+            CachedInputTokens: totals.CachedInputTokens,
+            OutputTokens: totals.OutputTokens,
+            ChargedAtWorstCase: totals.ChargedAtWorstCase,
+            Eur: totals.Eur);
+}
+
 internal sealed record LedgerTotals(
     int Requests,
     long InputTokens,

@@ -5,16 +5,21 @@ using Typeshift.Tools.Performance.Smoke;
 
 namespace Typeshift.Tools.Performance.Budget;
 
-// What a command may spend at worst: its requests, their worst input and their output caps. A command whose checks
-// or scenarios are not built yet plans from the estimate of the plan, marked as such
-internal sealed record Plan(string Command, int Requests, long InputTokens, long OutputTokens, bool Estimated)
+// What a command may spend at worst: its requests, their worst input and their output caps
+internal sealed record Plan(string Command, int Requests, long InputTokens, long OutputTokens)
 {
     private const int CharactersPerToken = 3;
     private const int Overhead = 100;
 
     public static Plan Smoke => SmokeCatalog.Plan;
 
-    public static Plan MeasureLive { get; } = new("measure live", 81, 41_000, 7_300, Estimated: true);
+    // L1 6 requests and up to 4 more for a tool or a sub-agent, L5 3, L2 and L3 22 each, L4 24: 81, each with
+    // measure live's output cap, and the input of the plan's 2.7 rounded up
+    public static Plan MeasureLive { get; } = new(
+        Live.LiveMeasureCommand.Command,
+        81,
+        41_000,
+        81 * Live.LiveMeasureCommand.OutputPerRequest);
 
     // Three characters per token, where English runs near four: the estimate errs toward a higher reservation
     public static long WorstInput(IEnumerable<ChatMessage> messages, ChatOptions? options)

@@ -33,12 +33,15 @@ internal sealed class Rig : IAsyncDisposable
 
     public ITypeshiftStore<Guid> Store => _services.GetRequiredService<ITypeshiftStore<Guid>>();
 
-    public static async Task<Rig> CreateAsync(LoopbackProvider loopback)
+    // measure live passes the client of the real provider and the factory that made it, and the loopback idles
+    public static async Task<Rig> CreateAsync(
+        LoopbackProvider loopback,
+        (ClientFactory Factory, IChatClient Client)? live = null)
     {
         await loopback.StartAsync();
 
-        var factory = new ClientFactory();
-        var client = factory.CreateLoopback(loopback.Endpoint, LoopbackProvider.DefaultModel);
+        var factory = live?.Factory ?? new ClientFactory();
+        var client = live?.Client ?? factory.CreateLoopback(loopback.Endpoint, LoopbackProvider.DefaultModel);
 
         var services = new ServiceCollection();
         services.AddChatClient(client);
