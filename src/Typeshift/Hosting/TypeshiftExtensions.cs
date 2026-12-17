@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.AI;
 
 namespace Typeshift;
@@ -84,6 +86,36 @@ public static class TypeshiftExtensions
         /// </summary>
         public bool IsBackgroundAnswer =>
             message.AdditionalProperties?.ContainsKey(ConversationRun.BackgroundCall) is true;
+    }
+
+    // D94: the app's resolvers answer first, for every type they know, and Typeshift's contract of the content comes
+    // last. The setter throws on read-only options before anything changes
+    extension(JsonSerializerOptions options)
+    {
+        /// <summary>
+        /// Adds <see cref="DecisionRequestContent"/>, the content a run's response and its last update carry decisions
+        /// in, to the <see cref="AIContent"/> types these options write and read, with a contract of its own, so a
+        /// whole <see cref="ChatResponse"/> or update that waits serializes, in an app published with Native AOT too.
+        /// Call it once for each options instance of your own, such as a copy of
+        /// <see cref="AIJsonUtilities.DefaultOptions"/> for an AG-UI endpoint or the options of
+        /// <c>ConfigureHttpJsonOptions</c>, before their first use.
+        /// More in the guide:
+        /// <see href="https://weboost-at.github.io/Typeshift/guide/chat-endpoint#serialize-a-whole-response">Serialize
+        /// a whole response</see>.
+        /// </summary>
+        /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// The options are read-only: made so, or used already.
+        /// </exception>
+        public void AddTypeshiftContentTypes()
+        {
+            ArgumentNullException.ThrowIfNull(options);
+
+            options.TypeInfoResolver = JsonTypeInfoResolver.Combine(
+                options.TypeInfoResolver ?? AIJsonUtilities.DefaultOptions.TypeInfoResolver,
+                DecisionContentJsonContext.Default);
+            options.AddAIContentType<DecisionRequestContent>(DecisionRequestContent.TypeDiscriminator);
+        }
     }
 
     // D30: the call's options are the run's, which hold the run, so a tool middleware reads it without a parameter of

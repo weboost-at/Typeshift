@@ -123,6 +123,7 @@ The table lists every entry by its ID, with the section that holds it and whethe
 | D91 | [From the first beta, every release only adds](#d91) | Repository | In force |
 | D92 | [A default provider resolved for each run](#d92) | Runtime | In force |
 | D93 | [A run's cost is measured against a loopback provider and checked against a real one](#d93) | Repository | In force |
+| D94 | [A decision's content leaves Typeshift by a call on your JSON options, and names its call](#d94) | Conversations | In force |
 
 ## Registration and the generator
 
@@ -2497,7 +2498,8 @@ The table lists every entry by its ID, with the section that holds it and whethe
   copies calls as they arrive; its decisions travel in the run's last update, after the run's end is stored, so
   every decision your app sees can be answered, and that update keeps the ids, the model and the finish reason of
   the response that asked. In a response, a decision is a `DecisionRequestContent`, derived from
-  `InputRequestContent`; it is never stored and never sent to a provider, and input that carries a request for
+  `InputRequestContent`; it is never stored and never sent to a provider; it names the call it waits for in `CallId`,
+  and a call on an app's options writes it as JSON (D94). Input that carries a request for
   input or an answer to one throws `ArgumentException`, naming `AnswerAsync`. New input expires a batch that still
   waits, and so does steering input the run takes after it asked: each call of the batch gets a result that says it
   did not run, the model reads them with the new input, and an answer recorded before grants nothing. A started
@@ -2556,6 +2558,33 @@ The table lists every entry by its ID, with the section that holds it and whethe
   a conversation of an agent that declares questions before its first model call, as one that offers a tool that
   requires approval fails (D81), which turns a chat agent that a job or a one-shot call reuses into one that only
   runs in a conversation, while a question, unlike such a tool, is never offered there.
+
+### D94. A decision's content leaves Typeshift by a call on your JSON options, and names its call {#d94}
+
+- **Status:** owner, for 1.0.0-beta.1.
+- **Context:** a response that waits carries each decision as a `DecisionRequestContent` (D81). A serializer of
+  Microsoft.Extensions.AI's types, such as AG-UI's conversion, an endpoint that returns a `ChatResponse` or a
+  `LoggingChatClient` at trace level, writes `AIContent` by its derived types and throws on one it does not know.
+  Microsoft.Extensions.AI adds a type only to options that are not read-only (`AddAIContentType`), and its
+  `DefaultOptions` are read-only from the start. That call alone fails under Native AOT too, where no resolver has the
+  type's contract. AG-UI's own approval binds a prompt to the call it shows by the model's call id, which a decision
+  does not carry (D80).
+- **Decision:** `options.AddTypeshiftContentTypes()` on options of the app's. It appends Typeshift's source-generated
+  contract of the content after the options' resolvers (Microsoft.Extensions.AI's defaults when they have none) and
+  adds the content to the derived types of `InputRequestContent` and `AIContent` under `decisionRequest`, through
+  `AddAIContentType`. Each content also carries `CallId`, the id of the model's call it waits for as the response
+  names it, after a reused id was renamed (D59); the decision's id stays the one to answer by.
+- **Details:** call it once for each options instance; a second call fails at their first use, with
+  System.Text.Json's message. Read-only options throw before anything changes. The discriminator follows
+  Microsoft.Extensions.AI's names for its own contents. The content is still never stored and never sent to a
+  provider.
+- **Where:** `Hosting/TypeshiftExtensions.cs`, `Decisions/DecisionContentJsonContext.cs`,
+  `Decisions/DecisionRequestContent.cs`, `Conversations/ConversationChatClient.cs`.
+- **Alternatives:** a module initializer, which finds no options to change and would be static mutable state;
+  Typeshift's own tool options, which never serialize a response; a ready-made read-only options instance, which an
+  app cannot combine with AG-UI's resolvers or its own contexts; Microsoft.Extensions.AI's `ToolApprovalRequestContent`
+  beside or in place of the decision, which the tool loop reads as a pause (D81), makes AG-UI repeat the call's events
+  and covers approvals only; the AG-UI mapping in the library, which would make every app depend on an AG-UI package.
 
 ## Repository
 

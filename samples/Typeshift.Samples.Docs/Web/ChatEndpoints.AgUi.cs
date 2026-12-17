@@ -23,7 +23,7 @@ internal static partial class ChatEndpoints
     {
         var json = new JsonSerializerOptions(AIJsonUtilities.DefaultOptions) { WriteIndented = false };
         json.TypeInfoResolverChain.Insert(0, AGUIJsonUtilities.DefaultTypeInfoResolver);
-        AIJsonUtilities.AddAIContentType<DecisionRequestContent>(json, "decision");
+        json.AddTypeshiftContentTypes();
         json.MakeReadOnly();
         return json;
     }

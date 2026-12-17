@@ -807,6 +807,7 @@ public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithStore<TStore>(T
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithStore<TStore>(bool replace = false) where TStore : class
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithToolMiddleware<TMiddleware>() where TMiddleware : class, Typeshift.IToolMiddleware
 public static class Typeshift.TypeshiftExtensions
+public static void Typeshift.TypeshiftExtensions.AddTypeshiftContentTypes(System.Text.Json.JsonSerializerOptions options)
 public static Typeshift.ModelFailure Typeshift.TypeshiftExtensions.FromStatus(int status)
 public static TId Typeshift.TypeshiftExtensions.GetConversationId<TId>(Microsoft.Extensions.AI.ChatResponse response) where TId : notnull, System.IParsable<TId>
 public static Typeshift.TypeshiftExtensions.extension(Microsoft.Extensions.AI.ChatMessage)
@@ -821,6 +822,8 @@ public System.Collections.Generic.IReadOnlyList<Typeshift.Decision> Typeshift.Ty
 public bool Typeshift.TypeshiftExtensions.extension(Microsoft.Extensions.AI.ChatResponseUpdate).EndsRun { get; }
 public static Typeshift.TypeshiftExtensions.extension(Microsoft.Extensions.AI.FunctionInvocationContext)
 public Typeshift.AgentRun Typeshift.TypeshiftExtensions.extension(Microsoft.Extensions.AI.FunctionInvocationContext).Run { get; }
+public static Typeshift.TypeshiftExtensions.extension(System.Text.Json.JsonSerializerOptions)
+public void Typeshift.TypeshiftExtensions.extension(System.Text.Json.JsonSerializerOptions).AddTypeshiftContentTypes()
 public static Typeshift.TypeshiftExtensions.extension(Typeshift.ModelFailure)
 public static Typeshift.ModelFailure Typeshift.TypeshiftExtensions.extension(Typeshift.ModelFailure).FromStatus(int status)
 public static bool Typeshift.TypeshiftExtensions.get_ConversationIncomplete(Microsoft.Extensions.AI.ChatResponse response)

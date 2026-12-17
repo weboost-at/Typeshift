@@ -455,6 +455,28 @@ private static async IAsyncEnumerable<ChatResponseUpdate> Rest(
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.cs#L98-L129' title='Snippet source file'>snippet source</a> | <a href='#snippet-chat-stream-start' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+## Serialize a whole response
+
+The endpoints above answer with records of your own, so the content that carries a decision never reaches their
+JSON. Code that writes Microsoft.Extensions.AI's types as they are does meet it: AG-UI's conversion below, an
+endpoint that returns a `ChatResponse`, or a `LoggingChatClient` at trace level with its `JsonSerializerOptions`.
+Microsoft.Extensions.AI writes an `AIContent` by its derived type and throws on one it does not know, so a response
+that waits does not serialize until its options know Typeshift's content.
+
+- Each decision of a response that waits, and of a streamed run's last update, is a `DecisionRequestContent`. It is
+  written under the type name `decisionRequest`, with the decision's JSON in `decision`, the model's call in
+  `callId` and the decision's id in `requestId`.
+- Microsoft.Extensions.AI's own options, `AIJsonUtilities.DefaultOptions`, are read-only and do not know the
+  content. Call `AddTypeshiftContentTypes()` once on options of your own, such as
+  `builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.AddTypeshiftContentTypes())`,
+  before their first use. The AG-UI options below show the call on a copy of the defaults.
+- The call brings Typeshift's own contract of the content, so it works in an app published with
+  [Native AOT](./native-aot.md) too. Your options' resolvers keep answering first for every type they know.
+- A second call on the same options fails at their first use, and read-only options throw
+  `InvalidOperationException` at once.
+- `CallId` names the model's call the decision waits for, the id its `FunctionCallContent` carries in the same
+  response, so a UI can show the prompt beside the call. Answer by the decision's id, never by the call's.
+
 ## Serve an AG-UI client
 
 [AG-UI](https://github.com/ag-ui-protocol/ag-ui) is an open protocol between agents and the UIs that show them. A
@@ -523,7 +545,7 @@ private static JsonSerializerOptions CreateAgUiJson()
 {
     var json = new JsonSerializerOptions(AIJsonUtilities.DefaultOptions) { WriteIndented = false };
     json.TypeInfoResolverChain.Insert(0, AGUIJsonUtilities.DefaultTypeInfoResolver);
-    AIJsonUtilities.AddAIContentType<DecisionRequestContent>(json, "decision");
+    json.AddTypeshiftContentTypes();
     json.MakeReadOnly();
     return json;
 }
@@ -546,7 +568,8 @@ private static AGUIInterrupt? Interrupt(AIContent content) =>
   result, all of them Microsoft.Extensions.AI's types. So the JSON options resolve those as well as AG-UI's own. With
   AG-UI's context alone, even an answer without a tool call ends in `RUN_ERROR`.
 - The last update of a run that asks holds a `DecisionRequestContent`, the content that carries a decision, which
-  Microsoft.Extensions.AI's JSON does not know. The options add it, or that run ends in `RUN_ERROR` too.
+  Microsoft.Extensions.AI's JSON does not know. The options add it with `AddTypeshiftContentTypes()`, or that run
+  ends in `RUN_ERROR` too.
 - `MapInterrupt` turns each decision into an AG-UI interrupt, so the run ends with `RUN_FINISHED` and the outcome
   `interrupt`. The interrupt's metadata is the decision's JSON as the [reply](#return-the-answer) holds it, so the UI
   shows the same prompt as the chat UI.

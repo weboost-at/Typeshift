@@ -44,7 +44,7 @@ that no row names, and on a name that is no test class.
 | Stores and their contract | `StoreExtensionsTests`, `FileAgentSettingsStoreTests`, `DecisionStoreTests` |
 | Conversations: storage, resume, steering, live updates | `ConversationRunTests`, `ConversationStoreTests`, `ConversationHistoryTests`, `PersistAllConversationsTests`, `ChatMessagesTests` |
 | Approval, rules and modes | `ToolApprovalTests`, `ModeTests`, `LegacyApprovalTests` |
-| Decisions: answers, expiry, recovery, standing approvals | `DecisionAnswerTests`, `DecisionLedgerTests`, `ExpiredDecisionTests`, `CancelledDecisionTests`, `DecisionRecoveryTests`, `DecisionConcurrencyTests`, `StandingApprovalTests`, `ToolLoopGuardTests` |
+| Decisions: answers, expiry, recovery, standing approvals, their content as JSON | `DecisionAnswerTests`, `DecisionContentJsonTests`, `DecisionLedgerTests`, `ExpiredDecisionTests`, `CancelledDecisionTests`, `DecisionRecoveryTests`, `DecisionConcurrencyTests`, `StandingApprovalTests`, `ToolLoopGuardTests` |
 | Questions to the user | `QuestionTests` |
 | Middleware and context providers | `RunMiddlewareTests`, `ToolMiddlewareTests`, `ContextProviderTests` |
 | Compaction | `CompactionTests`, `SummaryTranscriptTests` |
