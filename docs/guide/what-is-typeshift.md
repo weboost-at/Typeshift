@@ -10,9 +10,11 @@ docs and each agent as a small class that names its model, its instructions and 
 them into what Microsoft.Extensions.AI runs, so a mistake such as configuring a tool the agent doesn't offer fails
 the build, and an analyzer reports others while you type.
 
-::: warning Typeshift is in alpha
-The API may change between releases. The [changelog](https://github.com/weboost-at/Typeshift/blob/main/CHANGELOG.md)
-lists what changed in each release, and [Known gaps](../contributing/status.md#known-gaps) lists what is open.
+::: warning Typeshift is in beta
+From 1.0.0-beta.1 on, each release only adds: no member is removed or changed, and what your stores keep still
+reads. Members marked experimental, such as the model policy, may still change, and the
+[changelog](https://github.com/weboost-at/Typeshift/blob/main/CHANGELOG.md) says so. [Known
+gaps](../contributing/status.md#known-gaps) lists what is open.
 
 These pages describe the `main` branch, so they can be ahead of the package you installed. The version beside the
 Typeshift logo is the newest package.
