@@ -95,3 +95,17 @@ Answers and rulings, newest section last.
     text equals the first run's. Rides in E5, first.
 29. **Rejected (note): the commit trailer names a model the reviewer did not expect.** Builders copy the attribution
     lines of the orchestrator's system reminder verbatim, as `RESUME.md` says.
+
+## Review of E3-fix (opus, 2026-12-17, phase 6 session): 0 high, 1 medium, 3 low
+
+30. **Accepted (medium): ruling 18's test was never seen failing.** Fix: the builder reverts only the src hunk of
+    17094dc6 locally (not committed), runs `..._A_Listener_Before_It_Sees_Each_Span_Stop_Once`, restores, and
+    records red or green in its report. Green: the fix stays as contract (safe default) and the test's comment says
+    it pins a contract .NET 11 keeps; owner call 19. Rides with E5's review fixes.
+31. **Accepted (low): the catch comment in `ConsoleTrace.cs` omits that a stopped trace's listener keeps sampling
+    `AllData` until the container is disposed.** Fix: half a sentence there. Rides with E5's review fixes.
+32. **Accepted (low): the `SpanListeners` collection serialises all of `ConsoleTraceTests`, and its comment names one
+    reason.** Fix: one clause at `ConsoleTraceTests.cs` class comment naming both (sampling, and ruling 18's
+    `RecordedActivities` seeing no other test's spans). Rides with E5's review fixes.
+33. **Accepted (low): the second-call test's first two assertions pass without `RemoveAll`.** Fix: keep only
+    `ContainSingle` and name the test for it (one rule per test). Rides with E5's review fixes.
