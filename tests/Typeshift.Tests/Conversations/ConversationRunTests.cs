@@ -310,6 +310,10 @@ public class ConversationRunTests : AgentTestBase
         ChatClient.Requests[1].Select(message => message.Text)
             .Should()
             .Equal(Data.Tool.Question, Data.Tool.Answer, Data.Agent.FollowUp);
+
+        ChatClient.Requests[1].Select(message => message.Role)
+            .Should()
+            .Equal(ChatRole.User, ChatRole.Assistant, ChatRole.User);
     }
 
     [Fact]
