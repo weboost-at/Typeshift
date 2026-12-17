@@ -133,7 +133,9 @@ internal sealed class LiveMeasureCommand(TimeProvider time)
         };
 
         await using (var host = rig.Host<SmokeAgent>())
-            await host.RunAsync<OrderSummary>(Question, cancellationToken: ct);
+            await host
+                .WithConversationId(Guid.CreateVersion7())
+                .RunAsync<OrderSummary>(Question, cancellationToken: ct);
         rows.Add(("An agent without tools, with structured output", First(tap)));
 
         Console.WriteLine();
@@ -210,8 +212,9 @@ internal sealed class LiveMeasureCommand(TimeProvider time)
     private static async Task<long?> FirstAsync<TAgent>(Rig rig, UsageTap tap, CancellationToken ct)
         where TAgent : Agent
     {
+        // On a conversation, since a run without one is not offered ask_user: it has nowhere to keep the question
         await using var host = rig.Host<TAgent>();
-        await host.RunAsync(Question, cancellationToken: ct);
+        await host.WithConversationId(Guid.CreateVersion7()).RunAsync(Question, cancellationToken: ct);
 
         return First(tap);
     }
