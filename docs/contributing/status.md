@@ -182,6 +182,10 @@ that no row names, and on a name that is no test class.
   client of an API with hosted MCP. Other clients, such as OpenAI's Chat Completions client and Anthropic's default
   adapter, drop it without an error, and Typeshift neither logs nor throws. The guide warns about it; a check
   against the client that serves the run would need a decision next to D35.
+- **A stored run grows with its history.** A run on a conversation of 1,600 entries costs about 11.9 ms more than the
+  same history sent by hand from memory, about 9.4 µs per entry against 1.7 µs raw, while an empty one costs 85 µs
+  ([row M5](#offline)). The load path of the store and the mapping of the entries are where a later slice starts to
+  profile.
 
 ## Measurements
 

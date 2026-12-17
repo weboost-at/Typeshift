@@ -53,6 +53,8 @@ internal sealed partial class SelfCheck(TimeProvider time)
                 Given_A_Key_In_An_Exception_Message_It_Is_Redacted),
             (nameof(Given_The_Host_In_An_Inner_Exception_It_Is_Redacted),
                 Given_The_Host_In_An_Inner_Exception_It_Is_Redacted),
+            (nameof(Given_An_Idn_Host_On_Another_Port_Every_Spelling_Is_Hidden),
+                Given_An_Idn_Host_On_Another_Port_Every_Spelling_Is_Hidden),
             (nameof(Given_A_Server_Error_The_Sdk_Sends_One_Request), Given_A_Server_Error_The_Sdk_Sends_One_Request),
             (nameof(Given_A_Ledger_It_Round_Trips), Given_A_Ledger_It_Round_Trips),
             (nameof(Given_A_Corrupt_Ledger_Live_Commands_Refuse), Given_A_Corrupt_Ledger_Live_Commands_Refuse),
@@ -88,7 +90,7 @@ internal sealed partial class SelfCheck(TimeProvider time)
             catch (Exception exception)
             {
                 failed++;
-                Console.WriteLine($"FAIL  {name}: {Redaction.Describe(exception)}");
+                Console.WriteLine($"FAIL  {name}: {Redaction.Describe(exception, null)}");
             }
         }
 
@@ -236,11 +238,12 @@ internal sealed partial class SelfCheck(TimeProvider time)
         Expect(factory.Sent == 0, $"the guard let {factory.Sent} requests through");
     }
 
-    // localhost is another host to the guard and the same listener to the loopback, which counts a followed redirect
+    // The redirect goes to 127.0.0.1 on another path, which the loopback's own guard allows: with redirects on, the
+    // client follows it and the request counts below are what fails
     private async Task Given_A_Redirect_To_Another_Host_No_Second_Request_Leaves()
     {
         await using var rig = await Rig.StartAsync(time, new Caps(OutputPerRequest: 64));
-        rig.Loopback.RedirectTo = new Uri($"http://localhost:{rig.Loopback.Endpoint.Port}/v1/models");
+        rig.Loopback.RedirectTo = new Uri($"http://127.0.0.1:{rig.Loopback.Endpoint.Port}/v1/models");
 
         var failed = await Throws<ClientResultException>(() => rig.Client.GetResponseAsync(Question));
 
@@ -299,6 +302,30 @@ internal sealed partial class SelfCheck(TimeProvider time)
         Expect(!described.Contains(Configured.Host, StringComparison.OrdinalIgnoreCase),
             $"it holds the host: {described}");
         Expect(described.Contains("plantedInner", StringComparison.Ordinal), $"it skips the inner one: {described}");
+
+        return Task.CompletedTask;
+    }
+
+    private Task Given_An_Idn_Host_On_Another_Port_Every_Spelling_Is_Hidden()
+    {
+        var endpoint = new Uri("https://b\u00fccher.example.test:8443/v1");
+        var target = Target() with { Endpoint = endpoint };
+        string[] spellings =
+        [
+            endpoint.Host,
+            endpoint.IdnHost,
+            endpoint.Authority,
+            $"{endpoint.IdnHost}:8443",
+            $"{endpoint.Host}:8443"
+        ];
+
+        foreach (var spelling in spellings)
+        {
+            var described = Redaction.Describe(new HttpRequestException($"failed ({spelling}) at {spelling}"), target);
+
+            Expect(!described.Contains("example.test", StringComparison.OrdinalIgnoreCase), $"it holds {described}");
+            Expect(!described.Contains("cher", StringComparison.OrdinalIgnoreCase), $"it holds {described}");
+        }
 
         return Task.CompletedTask;
     }
@@ -598,7 +625,7 @@ internal sealed partial class SelfCheck(TimeProvider time)
             T expected => expected,
             null => throw new InvalidOperationException($"Expected {typeof(T).Name}, and nothing was thrown."),
             var other => throw new InvalidOperationException(
-                $"Expected {typeof(T).Name}, got {Redaction.Describe(other)}")
+                $"Expected {typeof(T).Name}, got {Redaction.Describe(other, null)}")
         };
 
     private static T Throws<T>(Action act) where T : Exception

@@ -15,7 +15,7 @@ internal static partial class Redaction
     private const string Hidden = "[redacted]";
     private const string HiddenEndpoint = "[endpoint]";
 
-    public static string Redact(string text, LiveTarget? target = null)
+    public static string Redact(string text, LiveTarget? target)
     {
         var redacted = target?.ApiKey is { Length: > 0 } key
             ? text.Replace(key, Hidden, StringComparison.Ordinal)
@@ -28,7 +28,7 @@ internal static partial class Redaction
 
     // The type, the HTTP status when the exception carries one, and the start of the message, redacted, for the
     // exception and up to two of its inner ones
-    public static string Describe(Exception exception, LiveTarget? target = null) =>
+    public static string Describe(Exception exception, LiveTarget? target) =>
         string.Join(" <- ", Chain(exception).Take(Depth).Select(each => DescribeOne(each, target)));
 
     private static string DescribeOne(Exception exception, LiveTarget? target)
