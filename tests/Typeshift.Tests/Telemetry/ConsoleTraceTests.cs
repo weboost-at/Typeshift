@@ -8,14 +8,16 @@ using Typeshift.Tests.Approval.Support;
 using Typeshift.Tests.Hosting.Support;
 using Typeshift.Tests.MultiAgent.Support;
 using Typeshift.Tests.Telemetry.Support;
+using Typeshift.Tests.Testing;
 using FluentAssertions;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Typeshift.Tests.Telemetry;
 
-// D95: the trace writes what the spans of its own runtime's runs hold; tests running alongside run in containers
-// of their own, so every line here is one of this test's runs
+// D95: the trace writes what the spans of its own runtime's runs hold, so every line here is one of this test's runs.
+// The class runs beside no other test, whose listener would record the spans a test here reads the sampling of
+[Collection(SpanListeners.Collection)]
 public sealed class ConsoleTraceTests : MultiAgentTestBase
 {
     private const string Duration = @"\d+\.\d{2} s";
@@ -271,16 +273,28 @@ public sealed class ConsoleTraceTests : MultiAgentTestBase
     }
 
     [Fact]
-    public void Given_The_Trace_It_Samples_Spans_Without_Recording_Them()
+    public async Task Given_The_Trace_As_The_Only_Listener_A_Run_Is_Not_Recorded()
     {
         // Arrange
-        var options = default(ActivityCreationOptions<ActivityContext>);
+        Activity? call = null;
+        var client = CreateScriptedClient();
+        client.Reply(Text(Data.Tool.Answer));
+        var watched = client.AsBuilder()
+            .Use((messages, options, next, ct) =>
+            {
+                call = Activity.Current;
+                return next(messages, options, ct);
+            })
+            .Build();
+        await using var runtime = TypeshiftRuntime.Create(
+            watched,
+            typeshift => typeshift.WithConsoleTrace(new TraceLines()));
 
         // Act
-        var sampled = ConsoleTrace.Sample(ref options);
+        await runtime.CreateHost<ModelOnlyAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
 
         // Assert
-        sampled.Should().Be(ActivitySamplingResult.AllData);
+        RunOf(call!).Recorded.Should().BeFalse();
     }
 
     [Fact]
@@ -342,6 +356,7 @@ public sealed class ConsoleTraceTests : MultiAgentTestBase
         // Assert
         first.Lines.Should().BeEmpty();
         last.Lines.Should().HaveCount(3);
+        runtime.Services.GetServices<ConsoleTrace>().Should().ContainSingle();
     }
 
     protected override ValueTask DisposeCoreAsync()
@@ -349,6 +364,9 @@ public sealed class ConsoleTraceTests : MultiAgentTestBase
         Trace.Dispose();
         return ValueTask.CompletedTask;
     }
+
+    private static Activity RunOf(Activity span) =>
+        span.GetTagItem("gen_ai.operation.name") is "invoke_agent" ? span : RunOf(span.Parent!);
 
     private string ToolStep(string tool) => Trace.Steps.Single(step => step.StartsWith($"tool {tool},"));
 

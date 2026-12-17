@@ -30,9 +30,6 @@ internal sealed class ConsoleTrace : IDisposable
         ActivitySource.AddActivityListener(_listener);
     }
 
-    public static ActivitySamplingResult Sample(ref ActivityCreationOptions<ActivityContext> options) =>
-        ActivitySamplingResult.AllData;
-
     // Before the run's first child span, so every span under the run finds the mark by its parents
     public void Started(Activity? run)
     {
@@ -57,6 +54,9 @@ internal sealed class ConsoleTrace : IDisposable
         _stopped = true;
         _listener.Dispose();
     }
+
+    private static ActivitySamplingResult Sample(ref ActivityCreationOptions<ActivityContext> options) =>
+        ActivitySamplingResult.AllData;
 
     // On the thread that stops the span, which is the run's own: nothing may escape it
     private void Stopped(Activity span)
