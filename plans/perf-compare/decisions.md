@@ -161,3 +161,11 @@ Verified: `LiveSizes.ShapeRequests` is 12 (`Live/LiveSizes.cs:27`), its comment 
 
 Two high: 48-54 go to a fresh strongest builder alone, after PC5 and before PC6 (slice PC4-fix), reviewed beside PC6's
 first offline steps. PC6 does not spend until the fix is reviewed.
+
+## Orchestrator, PC5 hand-back (2026-12-17)
+
+55. **`7004b6c2`'s subject is 76 characters**: known, not rewritten.
+56. **`.claude/skills/add-runtime-feature/SKILL.md:46` still points the numbers at `status.md#measurements`**: PC4-fix
+    points it at `docs/guide/performance.md` (a repository playbook, not the owner's instruction file).
+57. **Ruling 46's note (M12 live stops on invalid JSON) is moot after ruling 50**: PC6 writes on the page what
+    happened, if anything.
