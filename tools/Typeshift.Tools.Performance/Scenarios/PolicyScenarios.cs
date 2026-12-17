@@ -93,3 +93,5 @@ internal static class PolicyScenarios
             note: configured == TimeSpan.Zero ? "time of the path" : "time beyond the configured wait of 50 ms");
     }
 }
+
+#pragma warning restore TYPESHIFT001

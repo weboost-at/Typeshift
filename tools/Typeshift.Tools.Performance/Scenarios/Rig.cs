@@ -127,3 +127,5 @@ internal sealed record RawPipeline(IChatClient Client, ChatOptions Options)
     public IAsyncEnumerable<ChatResponseUpdate> StreamAsync(string prompt, CancellationToken ct) =>
         Client.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, prompt)], Options, ct);
 }
+
+#pragma warning restore TYPESHIFT001
