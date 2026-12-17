@@ -183,6 +183,101 @@ that no row names, and on a name that is no test class.
   adapter, drop it without an error, and Typeshift neither logs nor throws. The guide warns about it; a check
   against the client that serves the run would need a decision next to D35.
 
+## Measurements
+
+What a run costs beside the model, measured against a loopback provider on a shared cloud VM: a run without tools
+takes about 117 µs more through Typeshift than the same call on the raw `IChatClient`, a tool round trip about 131 µs
+more, and a stored conversation adds time in step with its length. [D93](./decisions.md#d93) explains why the tool
+measures against a loopback and not against a provider. The generator's own table is under [Known gaps](#known-gaps).
+
+### How to read the numbers
+
+- **The loopback** is a local server in `tools/Typeshift.Tools.Performance` that answers like an OpenAI-compatible
+  Chat Completions provider, after a fixed delay where a row says so. No number here includes a network or a model.
+- **A and B** are two ways to make the same request, which the tool's `check` proves byte for byte. A is the raw
+  `IChatClient` with Microsoft.Extensions.AI's tool loop, B is a run through Typeshift. They run in interleaved pairs,
+  so a slowdown of the machine hits both alike.
+- **Read B - A within one run first.** The medians of A and B drift together from run to run on this VM, and the
+  difference between them drifts much less. A median of another machine, or of another run, is not comparable to
+  these.
+- **Self time** is the wall time of a run minus its model calls and its tools, read from the run's spans. It is the
+  part Typeshift and the SDK spend themselves. CPU time and bytes are those of the whole process, the loopback
+  included.
+- **`unstable`** marks a row whose samples, cut in thirds in time order, disagree by more than 10%. The tool exits 1
+  when a row is flagged.
+
+### Offline
+
+- **Version:** 0.1.0-alpha.8.76, with the tool at commit `0d359f70`.
+- **Date:** 2026-12-17.
+- **Machine:** 4 cores, Ubuntu 24.04.5 LTS, .NET 11.0.0, a shared 4-core cloud VM with nothing else running.
+- **Command:** `dotnet run --project tools/Typeshift.Tools.Performance -c Release -- measure`, which took about three
+  minutes and exited 1.
+
+The VM does not meet the 10% rule. Three earlier full runs flagged 7, 4 and 2 rows, with medians drifting down from
+one run to the next, and this one, the fourth, flagged 7 of the 17 rows below and 0 of the 10 concurrency rows. A run
+on a quiet machine is the one a release records. Times are microseconds of wall time unless a column says otherwise.
+
+| Row | Pairs | A median | B median | B - A median [95% CI] | Bytes A / B | Self A / B | Flag and note |
+|---|---|---|---|---|---|---|---|
+| M0 HTTP floor | 1,000 | 214.8 | - | - | 6,656 | 253.0 |  |
+| M1 A run, no tools | 1,000 | 149.4 | 268.1 | 116.8 [114.8, 119.4] | 22,720 / 39,448 | 35.5 / 110.9 | unstable |
+| M2 A run with a conversation | 1,000 | 139.6 | 167.1 | 23.6 [22.5, 25.0] | 39,264 / 48,648 | 64.4 / 75.1 |  |
+| M3 Streaming | 100 | 67,955 | 67,872 | 62.6 [-364.4, 308.0] | 101,960 / 131,424 | 64.7 / 254.7 | first update A / B: 500.4 / 631.6 |
+| M4 Tool round trip, 1 round | 1,000 | 433.2 | 573.4 | 130.6 [124.3, 137.4] | 68,560 / 89,872 | 55.1 / 140.4 | unstable |
+| M4 Tool round trip, 4 rounds | 1,000 | 1,270 | 1,550 | 262.1 [247.1, 281.8] | 188,808 / 222,872 | 96.8 / 255.9 | unstable; each further round adds 43.8 µs to B - A |
+| M5 Stored history of 0 entries | 100 | 116.4 | 207.1 | 85.2 [81.9, 95.4] | 22,752 / 48,648 | 37.9 / 88.1 |  |
+| M5 Stored history of 100 entries | 100 | 319.4 | 856.8 | 530.4 [522.6, 540.0] | 203,592 / 536,656 | 40.4 / 496.7 | unstable |
+| M5 Stored history of 400 entries | 100 | 750.0 | 2,448 | 1,688 [1,666, 1,718] | 758,904 / 1,984,336 | 51.6 / 1,657 |  |
+| M5 Stored history of 1,600 entries | 100 | 2,765 | 14,922 | 11,854 [11,336, 12,438] | 2,984,832 / 7,825,576 | 176.0 / 11,474 | unstable; slope of the stored run over the four lengths: 9.38 µs per entry |
+| M6 Compaction | 100 | 556.4 | 1,593 | 1,047 [1,029, 1,073] | 389,360 / 1,228,360 | 276.8 / 1,062 | the histories differ; B - A is the summary call |
+| M7 Sub-agent | 1,000 | 612.9 | - | - | 117,712 | 170.9 |  |
+| M8 Handoff | 1,000 | 574.4 | - | - | 120,160 | 221.0 | unstable |
+| M10 Timeout then fallback | 200 | 1,991 | - | - | 150,336 | 345.3 | time beyond the configured wait of 50 ms; its self time still holds that wait |
+| M10 Retry then fallback on a 429 | 1,000 | 849.8 | - | - | 90,112 | 164.2 | unstable; time of the path |
+| M10 Fallback on a 404 | 1,000 | 465.3 | - | - | 65,336 | 105.4 | time of the path |
+| M11 Cancellation | 1,000 | 1,312 | - | - | 452,736 | 718.0 | first is Cancel() to the exception: 536.0 |
+
+- **M1 and M2:** a run through Typeshift adds about 117 µs to the raw call, and keeping its conversation about 24 µs
+  more. The run's self time is about 111 µs against 36 µs.
+- **M3:** the whole stream takes as long as the loopback's pacing, and its interval for B - A holds 0. The first update
+  arrives about 131 µs later through Typeshift.
+- **M4:** the first tool round adds about 131 µs, each further one about 44 µs.
+- **M5:** B - A grows with the stored history, from 85 µs for an empty conversation to about 11.9 ms for 1,600
+  entries. A sends the same history by hand from memory, so the difference includes loading and mapping the stored
+  entries.
+- **M6:** B - A is the summary call's client-side cost, and the histories differ, so it is not a fixed price.
+- **M7, M8, M10 and M11** have no raw counterpart and report one variant.
+
+Under concurrency the loopback holds each answer for 200 ms and each of c workers makes its runs one after the other,
+so c runs are in flight. Each level is warmed per variant and taken three times with raw and Typeshift in turn first;
+a row is the repetition of median throughput.
+
+| Variant | c | Runs/s | Ideal | p50 ms | p95 ms | CPU use | Threads | Bytes/run | Self p50 µs | Flag |
+|---|---|---|---|---|---|---|---|---|---|---|
+| raw | 1 | 5.0 | 5.0 | 200.5 | 204.7 | 1% | 5 | 23,042 | 34.0 |  |
+| Typeshift | 1 | 5.0 | 5.0 | 200.0 | 201.9 | 1% | 5 | 39,578 | 220.6 |  |
+| raw | 4 | 20.0 | 20.0 | 199.9 | 202.2 | 1% | 6 | 22,992 | 21.4 |  |
+| Typeshift | 4 | 20.0 | 20.0 | 199.8 | 202.7 | 1% | 6 | 39,525 | 201.5 |  |
+| raw | 16 | 79.8 | 80.0 | 200.5 | 202.5 | 1% | 6 | 23,029 | 6.4 |  |
+| Typeshift | 16 | 79.7 | 80.0 | 200.7 | 202.9 | 1% | 6 | 39,575 | 52.2 |  |
+| raw | 64 | 318.2 | 320.0 | 200.7 | 203.9 | 2% | 10 | 23,033 | 4.4 |  |
+| Typeshift | 64 | 315.8 | 320.0 | 201.7 | 204.8 | 2% | 10 | 39,590 | 31.0 |  |
+| raw | 256 | 1256.2 | 1280.0 | 202.8 | 207.2 | 3% | 13 | 24,067 | 3.3 |  |
+| Typeshift | 256 | 1252.1 | 1280.0 | 203.4 | 207.4 | 5% | 13 | 40,370 | 24.3 |  |
+
+Typeshift's throughput stays within 1% of raw's, and within 2.5% of the ideal c / 200 ms up to 256 runs at once. The
+process uses at most 5% of the four cores, so the CPU is not what limits a level. Typeshift allocates about 16 KB more
+per run, the same at every level.
+
+`--quick` is a smoke of the tool, not a measurement: it takes few runs and warms little, so its rows are not
+comparable with these.
+
+### Against a real provider
+
+No run against a real provider is recorded yet. Its table goes here with the date, version, API shape and model id,
+and no endpoint.
+
 ## Related
 
 - [Decisions](./decisions.md): why the built behavior is shaped the way it is.

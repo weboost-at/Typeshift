@@ -116,6 +116,29 @@ code goes on on the thread pool. The code that started the run still comes back 
 answers, so a UI updates from there as usual. A tool or middleware that changes the UI itself posts to it, for
 example with `Dispatcher.InvokeAsync`.
 
+## What a run costs
+
+Beside the model's own time and tokens, a run costs you the tokens of what Typeshift adds to a request and a small
+amount of time of its own. The time is far less than one model call takes, so a provider's variation hides it. The
+tokens are the part you can change.
+
+- **Tools.** Each tool the agent offers sends its name, description and parameter schema with every request, so the
+  tokens grow with the number of tools and the words you give them. An agent that offers only the tools it needs, with
+  short descriptions, costs less on every call ([Design your toolsets](./toolsets.md#design-your-toolsets)).
+- **Built-in tools.** `UseQuestions()` adds `ask_user` ([Asking the user](./tool-approval.md#asking-the-user)), and a
+  sub-agent or a handoff is a tool of its own as well ([Sub-agents and handoffs](./multi-agent.md)). Each is one more schema in
+  every request of the agents that offer it.
+- **A stored conversation.** The model sees the whole stored history on each call until
+  [compaction](./conversations.md#compaction) shrinks it, so a long conversation costs input tokens in step with its
+  length, and Typeshift's own time grows with it too.
+- **Compaction.** A history that needs a summary costs one more model call, and clearing old tool results does not.
+- **Typeshift's own time.** It goes to the steps above: loading and mapping the conversation, resolving the options,
+  creating the tools, the tool loop, and storing each entry. It is the time of a run outside its model calls and
+  your tools, which the run's spans show ([Observability](./observability.md)).
+
+[Status](../contributing/status.md#measurements) holds the measured numbers, taken against a loopback provider, and
+the tool that measures them.
+
 ## Related
 
 - [Running an agent](./running-agents.md): the calls that start a run, and the raw path.
@@ -124,3 +147,4 @@ example with `Dispatcher.InvokeAsync`.
 - [Conversations](./conversations.md): storing, resuming and steering runs.
 - [How Typeshift reads your code](./how-typeshift-reads-your-code.md): what the build writes before any run.
 - [Architecture](../contributing/architecture.md#a-run): the same pipeline from the code's side.
+- [Status](../contributing/status.md#measurements): what a run costs, as measured numbers.
