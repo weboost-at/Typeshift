@@ -5,9 +5,9 @@ using Typeshift.Tools.Performance.Plain;
 
 namespace Typeshift.Tools.Performance.Scenarios;
 
-// M7: a caller that asks a sub-agent, three model calls, against a tool of the function-invoking loop that runs a second
-// plain pipeline; M8: a triage agent that hands off to billing, two, which has no plain counterpart. Self time per run
-// is the figure: what is spent beside the model calls
+// M7: a caller that asks a sub-agent, three model calls, against a tool of the function-invoking loop that runs a
+// second plain pipeline; M8: a triage agent that hands off to billing, two, which has no plain counterpart. Self time
+// per run is the figure: what is spent beside the model calls
 internal static class AgentScenarios
 {
     public static async Task SubAgentAsync(ScenarioContext context, CancellationToken ct)
