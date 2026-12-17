@@ -124,17 +124,18 @@ tokens are the part you can change.
 
 - **Tools.** Each tool the agent offers sends its name, description and parameter schema with every request, so the
   tokens grow with the number of tools and the words you give them. An agent that offers only the tools it needs, with
-  short descriptions, costs less on every call ([Design your toolsets](./toolsets.md#design-your-toolsets)).
-- **Built-in tools.** `UseQuestions()` adds `ask_user` ([Asking the user](./tool-approval.md#asking-the-user)), and a
-  sub-agent or a handoff is a tool of its own as well ([Sub-agents and handoffs](./multi-agent.md)). Each is one more schema in
-  every request of the agents that offer it.
+  short descriptions, costs less on every call, and [designing your toolsets](./toolsets.md#design-your-toolsets)
+  shows how to pick them.
+- **Built-in tools.** `UseQuestions()` adds the tool `ask_user`, which
+  [asks the user](./tool-approval.md#asking-the-user), and a [sub-agent or a handoff](./multi-agent.md) is a tool of
+  its own as well. Each is one more schema in every request of the agents that offer it.
 - **A stored conversation.** The model sees the whole stored history on each call until
   [compaction](./conversations.md#compaction) shrinks it, so a long conversation costs input tokens in step with its
   length, and Typeshift's own time grows with it too.
 - **Compaction.** A history that needs a summary costs one more model call, and clearing old tool results does not.
-- **Typeshift's own time.** It goes to the steps above: loading and mapping the conversation, resolving the options,
-  creating the tools, the tool loop, and storing each entry. It is the time of a run outside its model calls and
-  your tools, which the run's spans show ([Observability](./observability.md)).
+- **Typeshift's own time.** It goes to loading and mapping the conversation, resolving the options, creating the
+  tools, the tool loop and storing each entry. It is the time of a run outside its model calls and your tools, which
+  the run's [spans](./observability.md) show.
 
 [Status](../contributing/status.md#measurements) holds the measured numbers, taken against a loopback provider, and
 the tool that measures them.
