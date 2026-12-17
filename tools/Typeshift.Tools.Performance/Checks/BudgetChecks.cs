@@ -249,7 +249,12 @@ internal sealed partial class SelfCheck
             using var output = new StringWriter();
             using var error = new StringWriter();
 
-            var over = DryRunCommand.Run(new Plan("measure live", 1, 80_000_000, 0), 1, OwnersPrices(path), output, error);
+            var over = DryRunCommand.Run(
+                new Plan("measure live", 1, 80_000_000, 0),
+                1,
+                OwnersPrices(path),
+                output,
+                error);
             var planned = DryRunCommand.Run(Plan.MeasureLive, 1, OwnersPrices(path), output, TextWriter.Null);
 
             var worst = Plan.MeasureLive.Eur(Caps.Read(OwnersPrices(path)).Prices, Qwen);

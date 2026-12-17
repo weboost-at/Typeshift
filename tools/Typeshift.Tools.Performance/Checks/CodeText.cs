@@ -66,7 +66,10 @@ internal static class CodeText
         return quotes is 1 or 2 ? (dollars, verbatim, 1, at + 1) : (dollars, verbatim, quotes, at + quotes);
     }
 
-    private static int String(string source, (int Dollars, bool Verbatim, int Quotes, int Text) start, StringBuilder code)
+    private static int String(
+        string source,
+        (int Dollars, bool Verbatim, int Quotes, int Text) start,
+        StringBuilder code)
     {
         var (dollars, verbatim, quotes, index) = start;
         var raw = quotes >= 3;

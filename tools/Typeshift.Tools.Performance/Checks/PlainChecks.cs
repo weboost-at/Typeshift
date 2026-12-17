@@ -130,7 +130,9 @@ internal sealed partial class SelfCheck
 
             string[] expected = ["Agent", "Rig", "Variant", "Sampler", "Report", "Parity", "Effort"];
             var missed = expected.Where(name => !named.Contains($"Nested/Shapes.cs: {name}")).ToList();
-            Expect(missed.Count == 0, $"the check misses {string.Join(", ", missed)} and finds {string.Join(", ", named)}");
+            Expect(
+                missed.Count == 0,
+                $"the check misses {string.Join(", ", missed)} and finds {string.Join(", ", named)}");
             Expect(named.Count == expected.Length, $"the check finds {string.Join(", ", named)}");
         }
         finally
