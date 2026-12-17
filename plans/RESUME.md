@@ -39,7 +39,9 @@ The owner is present when the first session starts; later sessions run without t
    work outside `plans/` means a worker was cut off: read its `progress/` file, and inspect the change before keeping
    it.
 3. `pgrep -a dotnet | head`: stop only what this build started, by PID, after `dotnet build-server shutdown`.
-4. The branch: `git branch --show-current` must be the branch "Latest state" names. If it is not, stop and tell the
+4. The branch: `git branch --show-current` must be the branch "Latest state" names. A fresh clone can leave HEAD
+   detached at the remote tip with a stale local branch (phase 4): when `git merge-base --is-ancestor
+   origin/<branch> HEAD` holds, `git branch -f <branch> HEAD && git checkout <branch>`. Otherwise stop and tell the
    owner.
 5. Read `master-sequence.md` and the decisions sections the next slice needs. Do not read the plans: briefs point
    there, and the builders read them.
@@ -103,24 +105,22 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-17, end of the phase 3 session)
+## Latest state (2026-12-17, end of the phase 4 session)
 
 - The build's branch: `claude/exciting-edison-ez1nds`.
-- Phase 3 is done: LP1 (`60c88a6..3ec31a1`), LP1-fix (`bd7a8d6..21e75aa`, the guard and host leaks, opus), LP2
-  (`6fbd001..6f55143`), LP3 (`7ae23f1..679346c`, D93), LP4 (`0ae37a6..7286c15`), each FULL GREEN; 2652 tests; the
-  tool's `check` (54) and `smoke --offline` (19) run in `check.sh full`. Every review but LP4's ruled
-  (`live-provider/decisions.md` 13-46, `models-page/decisions.md` 17-22).
-- **Open review: LP4**, range `0ae37a6f~1..7286c154` without `plans/` (6 commits). Spec `live-provider/plan.md` §6.4,
-  §2.5, §2.7; rulings 1, 9, 10, 34, 36, 37, 39, 40, 47. Run its reviewer beside LP5's builder.
-- **LP5's builder does first:** `live-provider/decisions.md` 42-46 (LP3 review, small docs and tool fixes), 48 (run
-  `check` five times before any spend), then 41 (every sentence naming `smoke`/`measure live` true against
-  `Program.cs`). A high-severity finding of LP4's review goes to a strongest fix builder before LP5 spends.
-- Next: phase 4, LP5 (strongest), against the real provider. The probe passed (200) in phase 1; the credential and
-  the environment variables are saved. Caps: ruling 7. The spend ledger is committed after every `--spend` run, in a
-  commit of its own (ruling 11). LP5's brief names `TYPESHIFT_LIVE_ENDPOINT` from the environment, never the URL.
+- Phase 4 is done: LP5 (`fa020f7..fbc31b5`, opus; `measure live` built, L1-L5) and LP5b (`cd4ea72..951c71d`, opus,
+  the smoke rerun), each FULL GREEN; 2652 tests; tool `check` 67. Live smoke observed: 18 pass, 1 blocked
+  (`fallback-unknown-model`: the provider answers 401 for an unknown model, ruling 58), 0 fail. Ledger: 4 entries,
+  248 requests, 53,589 input and 21,381 output tokens; EUR unknown (no prices, owner call 16). LP4 and LP5 reviews
+  ruled (`live-provider/decisions.md` 49-66).
+- **Open review: LP5b**, range `cd4ea722~1..951c71d0` without `plans/` (9 commits). Spec: rulings 56-65; plan §6.5.
+  Look hardest at: no host, URL, key, `Bearer` or `sk-` in the diff; the observed table matches the ledger entry of
+  d42c443f; ruling 60's narrowing; ruling 63's AsyncLocal guard flag (a send from a fresh execution context
+  miscounts). Run its reviewer beside E1's builder.
+- **E1's builder does first:** `live-provider/decisions.md` 66 (ruling 45's note in the column header, ruling 46's
+  check proven to fail without the timer).
+- Next: phase 5, E1 (strongest), then E2, E3 (strongest), E4. `measure live` was not rerun after ruling 64.
 - The offline numbers are unstable on this VM (ruling 22, owner call 15). M5 growth is a known gap (ruling 39).
-- Builders commit subjects over 72 characters at times (ruling 16); every brief says never. One slip in phase 3
-  (`6f55143`, 74).
-- The endpoint: answered, credential saved, probe 200, environment variables saved. Prices open (owner); LP5
-  records tokens without cost.
+- Builders commit subjects over 72 characters at times (ruling 16); every brief says never. No slip in phase 4.
+- The endpoint: credential and environment variables saved; prices open (owner calls 16, 17, 18).
 - The owner asked the build to run autonomously: take defaults, ask nothing.
