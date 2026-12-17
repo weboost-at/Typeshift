@@ -217,17 +217,21 @@ internal sealed partial class SelfCheck
         Expect(single.ServerMostInFlight == 1, $"one worker after them: the server saw {single.ServerMostInFlight}");
     }
 
-    private async Task Given_A_Burst_Of_Threads_The_Peak_Is_Sampled_During_It()
+    // The timer fires by hand: without it, the reading at the start and at the end would both be 3
+    private Task Given_A_Burst_Of_Threads_The_Peak_Is_Sampled_During_It()
     {
         var reading = 3;
-        using var gauge = new PeakGauge(time, () => Volatile.Read(ref reading), TimeSpan.FromMilliseconds(5));
+        var timers = new ManualTimers();
+        using var gauge = new PeakGauge(timers, () => reading, TimeSpan.FromMilliseconds(5));
 
-        Volatile.Write(ref reading, 7);
-        await Task.Delay(TimeSpan.FromMilliseconds(100), time);
-        Volatile.Write(ref reading, 3);
+        reading = 7;
+        timers.Fire();
+        reading = 3;
         var peak = gauge.Peak;
 
         Expect(peak == 7, $"the peak of a burst that ended before the run did reads {peak}");
+
+        return Task.CompletedTask;
     }
 
     private Task Given_Repetitions_The_Level_Is_The_Median_And_A_Spread_Over_10_Percent_Is_Unstable()
