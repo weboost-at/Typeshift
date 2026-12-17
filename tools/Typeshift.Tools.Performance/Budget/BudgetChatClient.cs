@@ -18,6 +18,7 @@ internal sealed class BudgetChatClient(IChatClient inner, BudgetAccount account)
         var reservation = await account.EnterAsync(
             Plan.WorstInput(sent, capped),
             capped.MaxOutputTokens!.Value,
+            Model(capped),
             cancellationToken);
 
         UsageDetails? usage = null;
@@ -51,6 +52,7 @@ internal sealed class BudgetChatClient(IChatClient inner, BudgetAccount account)
         var reservation = await account.EnterAsync(
             Plan.WorstInput(sent, capped),
             capped.MaxOutputTokens!.Value,
+            Model(capped),
             cancellationToken);
 
         UsageDetails? usage = null;
@@ -76,6 +78,10 @@ internal sealed class BudgetChatClient(IChatClient inner, BudgetAccount account)
                 account.Settle(reservation, completed ? usage : null);
         }
     }
+
+    // The model a request names, else the one its client calls by default
+    private string? Model(ChatOptions options) =>
+        options.ModelId ?? InnerClient.GetService<ChatClientMetadata>()?.DefaultModelId;
 
     private (IList<ChatMessage> Messages, ChatOptions Options) Prepare(
         IEnumerable<ChatMessage> messages,

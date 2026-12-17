@@ -16,12 +16,32 @@ internal static class Statistics
         return sorted[Math.Clamp(rank - 1, 0, sorted.Length - 1)];
     }
 
-    // [d[k], d[n - 1 - k]] with k = floor((n - 1.96 sqrt(n)) / 2), 0-based, on the sorted differences
+    // [d[k], d[n - 1 - k]], 0-based, on the sorted differences, with k the largest count whose binomial tail
+    // P(X <= k) for X ~ B(n, 1/2) stays within 2.5%: the exact ranks of the tables, where the normal approximation
+    // floor((n - 1.96 sqrt(n)) / 2) is one rank too narrow at some n, such as 60
     public static (double Low, double High) MedianInterval(IReadOnlyList<double> differences)
     {
         var sorted = Sorted(differences);
-        var k = Math.Max(0, (int)Math.Floor((sorted.Length - 1.96 * Math.Sqrt(sorted.Length)) / 2));
+        var k = Rank(sorted.Length);
         return (sorted[k], sorted[sorted.Length - 1 - k]);
+    }
+
+    // The tail is summed in logarithms, since 2^-n leaves a double past about a thousand pairs
+    private static int Rank(int n)
+    {
+        var logPmf = -n * Math.Log(2);
+        var tail = Math.Exp(logPmf);
+        var k = 0;
+        while (k < n / 2)
+        {
+            logPmf += Math.Log((double)(n - k) / (k + 1));
+            if (tail + Math.Exp(logPmf) > 0.025) break;
+
+            tail += Math.Exp(logPmf);
+            k++;
+        }
+
+        return tail > 0.025 ? 0 : k;
     }
 
     // Whether the medians of the three consecutive thirds of the samples, in the order they were taken, agree within

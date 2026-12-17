@@ -23,42 +23,24 @@ return args switch
     ["smoke", "--spend"] => await Spend(() => new SmokeCommand(time).RunSpendAsync(Environment.GetEnvironmentVariable)),
     ["measure", "live", "--spend"] =>
         await Spend(() => new LiveMeasureCommand(time).RunAsync(Environment.GetEnvironmentVariable)),
+    ["measure", "live", "--spend", "--model", "2"] =>
+        await Spend(() => new LiveMeasureCommand(time).RunAsync(Environment.GetEnvironmentVariable, model: 2)),
     ["dry-run", "smoke"] => DryRun(Plan.Smoke),
     ["dry-run", "measure", "live"] => DryRun(Plan.MeasureLive),
+    ["dry-run", "measure", "live", "--model", "2"] => DryRun(Plan.MeasureLive, model: 2),
     _ => Usage()
 };
 
-// The plan of a live command from the environment, with the caps and the ledger's balance; it sends nothing, and
-// prints neither the endpoint nor the key
-static int DryRun(Plan plan)
+static int DryRun(Plan plan, int model = 1)
 {
     try
     {
-        var target = LiveTarget.Read(Environment.GetEnvironmentVariable);
-        var caps = Caps.Read(Environment.GetEnvironmentVariable);
-        var ledger = Ledger.Read(
-            Environment.GetEnvironmentVariable("TYPESHIFT_LIVE_LEDGER") is { Length: > 0 } path
-                ? path
-                : Ledger.DefaultPath,
-            caps.Prices);
-        var before = ledger.Before;
-        var version = typeof(ChatProvider).Assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-
-        Console.WriteLine($"Typeshift {version}, dry-run {plan.Command}: spends nothing");
-        Console.WriteLine($"Target: {target.Describe()}");
-        Console.WriteLine(plan.Describe(caps.Prices));
-        if (plan.Command == "smoke")
-            Console.WriteLine(
-                $"A check that ends inconclusive runs once more: up to {SmokeCatalog.RetryRequests} more requests.");
-
-        Console.WriteLine($"Caps: {caps.Describe()}");
-        Console.WriteLine(FormattableString.Invariant(
-            $"Ledger: {ledger.Entries.Count} entries, {before.Requests:N0} requests, {before.InputTokens:N0} input ")
-            + FormattableString.Invariant(
-                $"and {before.OutputTokens:N0} output tokens, {before.Eur:0.0000} EUR at known prices"));
-
-        return 0;
+        return DryRunCommand.Run(
+            plan,
+            model,
+            Environment.GetEnvironmentVariable,
+            Console.Out,
+            Console.Error);
     }
     catch (ConfigurationException exception)
     {
@@ -105,14 +87,17 @@ static int Usage()
           smoke --offline
               The smoke's checks against the scripted loopback provider: every row must pass
           smoke --spend
-              The same checks against the provider of TYPESHIFT_LIVE_*, within the caps and the ledger: it spends
-          measure live --spend
+              The same checks against the provider of TYPESHIFT_LIVE_*, within the caps and the ledger: it spends,
+              and needs the prices of both models
+          measure live --spend [--model 2]
               Against the provider of TYPESHIFT_LIVE_*, within the caps and the ledger: the tokens a run adds to its
-              first request, a run, a stream and a tool round trip as raw and Typeshift pairs beside the same pairs
-              against the loopback, and a seeded conversation with and without compaction: it spends
-          dry-run smoke|measure live
-              The plan of a live command from TYPESHIFT_LIVE_*: its requests, worst-case tokens and EUR, the caps and
-              the ledger's balance; spends nothing and prints neither the endpoint nor the key
+              first request, a run, a stream and a tool round trip as plain and Typeshift pairs beside the same pairs
+              against the loopback, and a seeded conversation with and without compaction: it spends, on
+              TYPESHIFT_LIVE_MODEL or with --model 2 on TYPESHIFT_LIVE_MODEL_2, and needs that model's prices
+          dry-run smoke|measure live [--model 2]
+              The plan of a live command from TYPESHIFT_LIVE_*: its requests, worst-case tokens and EUR per model, the
+              caps and the ledger's balance; exits 1 when the worst case passes a EUR cap; spends nothing and prints
+              neither the endpoint nor the key
         """);
 
     return 2;

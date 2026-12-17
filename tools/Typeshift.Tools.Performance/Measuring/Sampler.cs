@@ -1,14 +1,16 @@
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.AI;
+using Typeshift.Tools.Performance.Live;
 
 namespace Typeshift.Tools.Performance.Measuring;
 
 // Runs variants and measures each run: wall time around the call, the CPU time and the bytes the process spent
 // meanwhile (every thread, the loopback's included, which the HTTP floor bounds), the self time of its spans, and the
-// model calls and request bytes its loopback counted, which hold because runs of a sampler go one at a time. A pair
-// runs A then B, then the next pair B then A, so drift hits both alike; warm-up comes before every scenario
-internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort)
+// model calls and request bytes its loopback counted, which hold because runs of a sampler go one at a time, and the
+// tokens a live provider reported for the run's trace. A pair runs A then B, then the next pair B then A, so drift hits
+// both alike; warm-up comes before every scenario
+internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort, UsageTap? usage = null)
 {
     private static readonly ActivitySource Source = new(SpanClock.RunSource);
 
@@ -113,6 +115,7 @@ internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort)
         var bytes = GC.GetTotalAllocatedBytes(precise: true) - bytesBefore;
         run?.Stop();
         var self = run is null ? double.NaN : spans.TakeSelfTime(run.TraceId);
+        var tokens = run is null ? null : usage?.Take(run.TraceId);
         var read = variant.Read(raw);
         var outcome = read with
         {
@@ -128,6 +131,9 @@ internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort)
             self,
             outcome.First?.TotalMicroseconds ?? double.NaN,
             outcome.RequestBytes ?? double.NaN,
+            tokens?.Input ?? double.NaN,
+            tokens?.Cached ?? double.NaN,
+            tokens?.Output ?? double.NaN,
             outcome);
     }
 

@@ -99,7 +99,7 @@ internal sealed class LoopbackReplies
             writer.WriteString("finish_reason", reply.IsToolCall ? "tool_calls" : "stop");
             writer.WriteEndObject();
             writer.WriteEndArray();
-            if (usage) WriteUsage(writer, prompt, CompletionTokens(reply));
+            if (usage) WriteUsage(writer, model, prompt, CompletionTokens(reply));
             writer.WriteEndObject();
         });
 
@@ -156,7 +156,7 @@ internal sealed class LoopbackReplies
         WriteHead(writer, id, "chat.completion.chunk", model);
         writer.WriteStartArray("choices");
         writer.WriteEndArray();
-        WriteUsage(writer, prompt, completion);
+        WriteUsage(writer, model, prompt, completion);
         writer.WriteEndObject();
     }
 
@@ -192,12 +192,20 @@ internal sealed class LoopbackReplies
         writer.WriteEndObject();
     }
 
-    private static void WriteUsage(Utf8JsonWriter writer, int prompt, int completion)
+    // The model loopback-cached reports half of each prompt as read from the provider's cache, as OpenAI's API does
+    private static void WriteUsage(Utf8JsonWriter writer, string model, int prompt, int completion)
     {
         writer.WriteStartObject("usage");
         writer.WriteNumber("prompt_tokens", prompt);
         writer.WriteNumber("completion_tokens", completion);
         writer.WriteNumber("total_tokens", prompt + completion);
+        if (model == LoopbackProvider.CachedModel)
+        {
+            writer.WriteStartObject("prompt_tokens_details");
+            writer.WriteNumber("cached_tokens", prompt / 2);
+            writer.WriteEndObject();
+        }
+
         writer.WriteEndObject();
     }
 

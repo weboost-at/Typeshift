@@ -59,8 +59,8 @@ internal sealed partial class SelfCheck(TimeProvider time)
             (nameof(Given_A_Ledger_It_Round_Trips), Given_A_Ledger_It_Round_Trips),
             (nameof(Given_A_Corrupt_Ledger_Live_Commands_Refuse), Given_A_Corrupt_Ledger_Live_Commands_Refuse),
             (nameof(Given_A_Missing_Ledger_Live_Commands_Refuse), Given_A_Missing_Ledger_Live_Commands_Refuse),
-            (nameof(Given_An_Entry_Without_Eur_It_Is_Priced_From_Its_Tokens),
-                Given_An_Entry_Without_Eur_It_Is_Priced_From_Its_Tokens),
+            (nameof(Given_An_Entry_Without_Eur_It_Is_Priced_At_The_Dearest_Model),
+                Given_An_Entry_Without_Eur_It_Is_Priced_At_The_Dearest_Model),
             (nameof(Given_A_Ledger_Write_That_Throws_The_Request_Slot_Comes_Back),
                 Given_A_Ledger_Write_That_Throws_The_Request_Slot_Comes_Back),
             (nameof(Given_A_Cancelled_Wait_For_A_Slot_Its_Reservation_Is_Released),
@@ -78,6 +78,7 @@ internal sealed partial class SelfCheck(TimeProvider time)
                 Given_An_Api_Other_Than_OpenAi_The_Configuration_Is_Refused),
             (nameof(Given_The_Loopback_Each_Reply_Shape_Parses_In_The_OpenAI_Client),
                 Given_The_Loopback_Each_Reply_Shape_Parses_In_The_OpenAI_Client),
+            .. BudgetChecks(),
             .. MeasureChecks(),
             .. SmokeSelfChecks()
         ];
@@ -407,10 +408,14 @@ internal sealed partial class SelfCheck(TimeProvider time)
         return Task.CompletedTask;
     }
 
-    private Task Given_An_Entry_Without_Eur_It_Is_Priced_From_Its_Tokens()
+    private Task Given_An_Entry_Without_Eur_It_Is_Priced_At_The_Dearest_Model()
     {
         var path = Path.Combine(Path.GetTempPath(), $"typeshift-ledger-{Guid.NewGuid():N}.json");
-        var prices = new Prices(Input: 2m, Output: 10m, Cached: 1m);
+        var prices = new PriceBook(
+        [
+            ("cheap", new Prices(Input: 1m, Output: 5m, Cached: 0.5m)),
+            ("dear", new Prices(Input: 2m, Output: 10m, Cached: 1m))
+        ]);
         try
         {
             File.WriteAllText(path, Json([Entry(requests: 1) with { Eur = null }]));
@@ -433,7 +438,7 @@ internal sealed partial class SelfCheck(TimeProvider time)
     {
         var failure = new IOException("disk full");
         var account = new BudgetAccount(new Caps(Concurrency: 1), LedgerTotals.None, _ => throw failure);
-        var reservation = await account.EnterAsync(100, 10, CancellationToken.None);
+        var reservation = await account.EnterAsync(100, 10, null, CancellationToken.None);
 
         account.Settle(reservation, usage: null);
 
@@ -442,7 +447,7 @@ internal sealed partial class SelfCheck(TimeProvider time)
         Expect(account.RecordFailure == failure, "the failed write was not kept");
 
         var refused = await Throws<BudgetExhaustedException>(
-            () => account.EnterAsync(100, 10, CancellationToken.None));
+            () => account.EnterAsync(100, 10, null, CancellationToken.None));
 
         Expect(refused.Message.Contains("ledger could not be written", StringComparison.Ordinal), refused.Message);
     }
@@ -450,9 +455,9 @@ internal sealed partial class SelfCheck(TimeProvider time)
     private async Task Given_A_Cancelled_Wait_For_A_Slot_Its_Reservation_Is_Released()
     {
         var account = new BudgetAccount(new Caps(Concurrency: 1), LedgerTotals.None);
-        var first = await account.EnterAsync(100, 10, CancellationToken.None);
+        var first = await account.EnterAsync(100, 10, null, CancellationToken.None);
         using var leaving = new CancellationTokenSource();
-        var waiting = account.EnterAsync(100, 10, leaving.Token);
+        var waiting = account.EnterAsync(100, 10, null, leaving.Token);
         leaving.Cancel();
 
         await Throws<OperationCanceledException>(() => waiting);

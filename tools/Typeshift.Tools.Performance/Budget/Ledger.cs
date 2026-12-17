@@ -36,8 +36,9 @@ internal sealed class Ledger
     public static Ledger Empty(string path) => new(path, []);
 
     // A missing file reads as nothing spent, which would lift the lifetime caps, so it refuses like one that does not
-    // parse. An entry without a EUR amount is priced from its tokens at the current prices, when there are any
-    public static Ledger Read(string path, Prices? prices = null)
+    // parse. An entry without a EUR amount, written before prices were known, is priced from its tokens at the dearest
+    // of the current prices, when there are any
+    public static Ledger Read(string path, PriceBook? prices = null)
     {
         if (!File.Exists(path))
             throw new ConfigurationException(
@@ -109,6 +110,7 @@ internal sealed record LedgerEntry(
     int ChargedAtWorstCase,
     decimal? Eur);
 
+// An invocation's entry names the models it may call: measure live measures one, the smoke calls both
 internal static class LedgerEntries
 {
     public static LedgerEntry Of(
@@ -122,7 +124,7 @@ internal static class LedgerEntries
             Command: command,
             Typeshift: version,
             Api: target.Api,
-            Models: [.. new[] { target.Model, target.SecondModel }.OfType<string>().Distinct(StringComparer.Ordinal)],
+            Models: target.Models,
             Requests: totals.Requests,
             InputTokens: totals.InputTokens,
             CachedInputTokens: totals.CachedInputTokens,
@@ -140,7 +142,7 @@ internal sealed record LedgerTotals(
 {
     public static LedgerTotals None { get; } = new(0, 0, 0, 0, 0m);
 
-    public static LedgerTotals Of(IEnumerable<LedgerEntry> entries, Prices? prices = null) =>
+    public static LedgerTotals Of(IEnumerable<LedgerEntry> entries, PriceBook? prices = null) =>
         entries.Aggregate(
             None,
             (totals, entry) => new LedgerTotals(
@@ -150,6 +152,6 @@ internal sealed record LedgerTotals(
                 totals.OutputTokens + entry.OutputTokens,
                 totals.Eur
                 + (entry.Eur
-                    ?? prices?.Cost(entry.InputTokens, entry.CachedInputTokens, entry.OutputTokens)
+                    ?? prices?.Dearest(entry.InputTokens, entry.CachedInputTokens, entry.OutputTokens)
                     ?? 0m)));
 }

@@ -29,7 +29,7 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
     private const string ToolPrompt = "Where is my order A-1001? Look it up first.";
     private const int SeededEntries = 16;
 
-    private static readonly TimeSpan WallTime = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan WallTime = TimeSpan.FromMinutes(120);
 
     // One warm-up pair, then ten pairs, or five for the tool round trip
     private static readonly Effort LivePairs = new("live", 1, TimeSpan.Zero, TimeSpan.Zero, 10, 10, 10, Strict: false);
@@ -37,10 +37,12 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
     private readonly Effort _pairs = pairs ?? LivePairs;
     private readonly TextWriter _output = output ?? Console.Out;
 
-    public async Task<int> RunAsync(Func<string, string?> variable)
+    // Measures TYPESHIFT_LIVE_MODEL, or with model 2 TYPESHIFT_LIVE_MODEL_2, and refuses before any request
+    // without its prices
+    public async Task<int> RunAsync(Func<string, string?> variable, int model = 1)
     {
-        var target = LiveTarget.Read(variable);
-        var read = Caps.Read(variable);
+        var target = LiveTarget.Read(variable).Selected(model);
+        var read = Caps.Read(variable).Require(target.Model);
         var caps = read with { OutputPerRequest = Math.Min(read.OutputPerRequest, OutputPerRequest) };
         var ledger = Ledger.Read(
             variable("TYPESHIFT_LIVE_LEDGER") is { Length: > 0 } path ? path : Ledger.DefaultPath,
@@ -53,7 +55,8 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
             totals => ledger.Record(LedgerEntries.Of(Command, target, version, totals, time.GetUtcNow())));
         var factory = new ClientFactory(target);
 
-        _output.WriteLine($"Typeshift {version}, {Command} --spend: {Plan.MeasureLive.Describe(caps.Prices)}");
+        _output.WriteLine(
+            $"Typeshift {version}, {Command} --spend: {Plan.MeasureLive.Describe(caps.Prices, target.Models)}");
         _output.WriteLine($"Target: {target.Describe()}");
 
         var completed = await MeasureAsync(target, target.Model, factory, factory.CreateLive(), account, version);
@@ -118,8 +121,8 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
             await OverheadAsync(live, tap, ct);
             await CompactionAsync(live, tap, ct);
 
-            var sampler = new Sampler(time, spans, _pairs);
-            var tools = new Sampler(time, spans, _pairs.Limited(pairs: 5, warmup: 1));
+            var sampler = new Sampler(time, spans, _pairs, tap);
+            var tools = new Sampler(time, spans, _pairs.Limited(pairs: 5, warmup: 1), tap);
             foreach (var (rig, where) in new[] { (live, model), (loopback, "loopback") })
             {
                 report.Add(Report.PairRow(

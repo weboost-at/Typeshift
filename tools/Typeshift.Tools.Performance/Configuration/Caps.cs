@@ -2,19 +2,27 @@ using System.Globalization;
 
 namespace Typeshift.Tools.Performance.Configuration;
 
-// What an invocation and the ledger may spend. A variable can only lower a default: the stricter one wins
+// What an invocation and the ledger may spend. A variable can only lower a default: the stricter one wins. The EUR caps
+// bind a spending invocation, which needs the prices of the models it calls; the token caps only stop a runaway
 internal sealed record Caps(
     int OutputPerRequest = 512,
     int Concurrency = 4,
-    int Requests = 300,
-    long InputTokens = 150_000,
-    long OutputTokens = 40_000,
-    long LifetimeInputTokens = 800_000,
-    long LifetimeOutputTokens = 200_000,
-    decimal RunEur = 1.00m,
-    decimal BudgetEur = 4.00m,
-    Prices? Prices = null)
+    int Requests = 5_000,
+    long InputTokens = 40_000_000,
+    long OutputTokens = 4_000_000,
+    long LifetimeInputTokens = 200_000_000,
+    long LifetimeOutputTokens = 20_000_000,
+    decimal RunEur = 5.00m,
+    decimal BudgetEur = 21.00m,
+    PriceBook? Prices = null)
 {
+    // The variable of each model that prices can name, and the ending of its price variables
+    private static readonly (string Model, string Suffix)[] PricedModels =
+    [
+        ("TYPESHIFT_LIVE_MODEL", ""),
+        ("TYPESHIFT_LIVE_MODEL_2", "_2")
+    ];
+
     public static Caps Read(Func<string, string?> variable)
     {
         var defaults = new Caps();
@@ -35,15 +43,27 @@ internal sealed record Caps(
             Prices: ReadPrices(variable));
     }
 
+    // A spending invocation refuses before its first request unless every model it calls has its prices
+    public Caps Require(params IEnumerable<string> models)
+    {
+        var unpriced = models.Where(model => Prices?.For(model) is null).ToList();
+
+        return unpriced.Count == 0
+            ? this
+            : throw new ConfigurationException(
+                $"Spending needs the prices of model {string.Join(" and ", unpriced)}: set "
+                + "TYPESHIFT_LIVE_PRICE_INPUT, _OUTPUT and _CACHED for TYPESHIFT_LIVE_MODEL, and the same ending in _2 "
+                + "for TYPESHIFT_LIVE_MODEL_2.");
+    }
+
     public string Describe() =>
         FormattableString.Invariant(
             $"{OutputPerRequest:N0} output tokens per request, {Concurrency} in flight, {Requests:N0} requests, ")
         + FormattableString.Invariant(
             $"{InputTokens:N0} input and {OutputTokens:N0} output tokens per run, {LifetimeInputTokens:N0} input and ")
         + FormattableString.Invariant($"{LifetimeOutputTokens:N0} output tokens in the ledger")
-        + (Prices is null
-            ? "; prices unknown"
-            : FormattableString.Invariant($", {RunEur:0.00} EUR per run and {BudgetEur:0.00} EUR in the ledger"));
+        + FormattableString.Invariant($", {RunEur:0.00} EUR per run and {BudgetEur:0.00} EUR in the ledger")
+        + (Prices is null ? "; prices unknown, so nothing can be spent" : $"; prices: {Prices.Describe()}");
 
     private static long Lower(Func<string, string?> variable, string name, long cap) =>
         variable(name) switch
@@ -66,10 +86,30 @@ internal sealed record Caps(
             _ => throw new ConfigurationException($"{name} must be a number of EUR with a decimal point, such as 0.40.")
         };
 
-    private static Prices? ReadPrices(Func<string, string?> variable)
+    private static PriceBook? ReadPrices(Func<string, string?> variable)
     {
-        var input = Eur(variable, "TYPESHIFT_LIVE_PRICE_INPUT");
-        var output = Eur(variable, "TYPESHIFT_LIVE_PRICE_OUTPUT");
+        var models = new List<(string Model, Prices Prices)>();
+        foreach (var (name, suffix) in PricedModels)
+        {
+            if (ReadPrices(variable, suffix) is not { } prices) continue;
+
+            var model = variable(name)?.Trim();
+            if (string.IsNullOrEmpty(model))
+            {
+                throw new ConfigurationException(
+                    $"TYPESHIFT_LIVE_PRICE_INPUT{suffix} prices {name}, which is not set.");
+            }
+
+            models.Add((model, prices));
+        }
+
+        return models.Count == 0 ? null : new PriceBook(models);
+    }
+
+    private static Prices? ReadPrices(Func<string, string?> variable, string suffix)
+    {
+        var input = Eur(variable, $"TYPESHIFT_LIVE_PRICE_INPUT{suffix}");
+        var output = Eur(variable, $"TYPESHIFT_LIVE_PRICE_OUTPUT{suffix}");
 
         return (input, output) switch
         {
@@ -77,9 +117,9 @@ internal sealed record Caps(
             ({ } inPrice, { } outPrice) => new Prices(
                 inPrice,
                 outPrice,
-                Eur(variable, "TYPESHIFT_LIVE_PRICE_CACHED") ?? inPrice),
+                Eur(variable, $"TYPESHIFT_LIVE_PRICE_CACHED{suffix}") ?? inPrice),
             _ => throw new ConfigurationException(
-                "Set TYPESHIFT_LIVE_PRICE_INPUT and TYPESHIFT_LIVE_PRICE_OUTPUT together, or neither.")
+                $"Set TYPESHIFT_LIVE_PRICE_INPUT{suffix} and TYPESHIFT_LIVE_PRICE_OUTPUT{suffix} together, or neither.")
         };
     }
 }
@@ -89,4 +129,20 @@ internal sealed record Prices(decimal Input, decimal Output, decimal Cached)
 {
     public decimal Cost(long input, long cached, long output) =>
         ((input - cached) * Input + cached * Cached + output * Output) / 1_000_000m;
+
+    public override string ToString() =>
+        FormattableString.Invariant($"{Input} input, {Cached} cached and {Output} output EUR per million");
+}
+
+// The prices of each model by its id. A request is priced by the model it names; an amount that names no one model,
+// such as a ledger entry written before prices were per model, at the dearest, so that a balance errs high
+internal sealed class PriceBook(IReadOnlyList<(string Model, Prices Prices)> models)
+{
+    public Prices? For(string? model) =>
+        models.FirstOrDefault(priced => string.Equals(priced.Model, model, StringComparison.Ordinal)).Prices;
+
+    public decimal Dearest(long input, long cached, long output) =>
+        models.Max(priced => priced.Prices.Cost(input, cached, output));
+
+    public string Describe() => string.Join("; ", models.Select(priced => $"{priced.Model} at {priced.Prices}"));
 }

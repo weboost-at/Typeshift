@@ -56,9 +56,9 @@ internal sealed class BudgetAccount(Caps caps, LedgerTotals lifetime, Action<Bud
         }
     }
 
-    public async Task<Reservation> EnterAsync(long worstInput, long outputCap, CancellationToken ct)
+    public async Task<Reservation> EnterAsync(long worstInput, long outputCap, string? model, CancellationToken ct)
     {
-        var reservation = Reserve(worstInput, outputCap);
+        var reservation = Reserve(worstInput, outputCap, model);
 
         try
         {
@@ -104,7 +104,7 @@ internal sealed class BudgetAccount(Caps caps, LedgerTotals lifetime, Action<Bud
                 CachedInputTokens = _spent.CachedInputTokens + cachedTokens,
                 OutputTokens = _spent.OutputTokens + outputTokens,
                 ChargedAtWorstCase = _spent.ChargedAtWorstCase + (reported ? 0 : 1),
-                Eur = _spent.Eur + caps.Prices?.Cost(inputTokens, cachedTokens, outputTokens)
+                Eur = _spent.Eur + reservation.Prices?.Cost(inputTokens, cachedTokens, outputTokens)
             };
 
             try
@@ -120,9 +120,14 @@ internal sealed class BudgetAccount(Caps caps, LedgerTotals lifetime, Action<Bud
         if (reservation.Entered) _inFlight.Release();
     }
 
-    private Reservation Reserve(long worstInput, long outputCap)
+    // With prices, a request is priced at its model's, and one to a model without them never leaves
+    private Reservation Reserve(long worstInput, long outputCap, string? model)
     {
-        var eur = caps.Prices?.Cost(worstInput, 0, outputCap) ?? 0m;
+        var prices = caps.Prices is { } book
+            ? book.For(model) ?? throw new BudgetExhaustedException(
+                $"The budget stops here: model {model ?? "(none named)"} has no prices, so nothing is sent to it.")
+            : null;
+        var eur = prices?.Cost(worstInput, 0, outputCap) ?? 0m;
 
         lock (_gate)
         {
@@ -157,7 +162,7 @@ internal sealed class BudgetAccount(Caps caps, LedgerTotals lifetime, Action<Bud
             _reservedRequests++;
         }
 
-        return new Reservation(worstInput, outputCap, eur);
+        return new Reservation(worstInput, outputCap, eur, prices);
     }
 
     // A reservation whose request never got a slot: nothing was sent, so nothing is charged

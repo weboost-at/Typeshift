@@ -29,11 +29,14 @@ internal sealed record Plan(string Command, int Requests, long InputTokens, long
         return (characters + CharactersPerToken - 1) / CharactersPerToken + Overhead;
     }
 
-    public string Describe(Prices? prices)
+    // The worst case of the plan at the prices of each model it calls, or none without prices
+    public decimal? Eur(PriceBook? prices, string model) => prices?.For(model)?.Cost(InputTokens, 0, OutputTokens);
+
+    public string Describe(PriceBook? prices, IEnumerable<string> models)
     {
-        var eur = prices?.Cost(InputTokens, 0, OutputTokens) is { } cost
-            ? string.Create(CultureInfo.InvariantCulture, $" and {cost:0.0000} EUR")
-            : "";
+        var eur = string.Concat(models.Select(model => Eur(prices, model) is { } cost
+            ? string.Create(CultureInfo.InvariantCulture, $", {cost:0.0000} EUR at the prices of {model}")
+            : $", no prices for {model}"));
 
         return string.Create(
             CultureInfo.InvariantCulture,

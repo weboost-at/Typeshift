@@ -1,6 +1,7 @@
 namespace Typeshift.Tools.Performance.Measuring;
 
-// What one run of a variant cost, in microseconds and bytes, NaN where the measure does not apply, and what it did
+// What one run of a variant cost, in microseconds, bytes and the tokens a live provider reported, NaN where the
+// measure does not apply, and what it did
 internal readonly record struct Sample(
     double WallUs,
     double CpuUs,
@@ -8,6 +9,9 @@ internal readonly record struct Sample(
     double SelfUs,
     double FirstUs,
     double RequestBytes,
+    double InputTokens,
+    double CachedTokens,
+    double OutputTokens,
     RunOutcome Outcome);
 
 // The medians of a variant's samples; null where no sample had the measure
@@ -19,7 +23,10 @@ internal sealed record Summary(
     double BytesMedian,
     double? SelfMedianUs,
     double? FirstMedianUs,
-    double? RequestBytesMedian)
+    double? RequestBytesMedian,
+    double? InputTokensMedian = null,
+    double? CachedTokensMedian = null,
+    double? OutputTokensMedian = null)
 {
     public static Summary Of(IReadOnlyList<Sample> samples) =>
         new(
@@ -30,7 +37,10 @@ internal sealed record Summary(
             Statistics.Median([.. samples.Select(sample => sample.Bytes)]),
             MedianOrNull(samples.Select(sample => sample.SelfUs)),
             MedianOrNull(samples.Select(sample => sample.FirstUs)),
-            MedianOrNull(samples.Select(sample => sample.RequestBytes)));
+            MedianOrNull(samples.Select(sample => sample.RequestBytes)),
+            MedianOrNull(samples.Select(sample => sample.InputTokens)),
+            MedianOrNull(samples.Select(sample => sample.CachedTokens)),
+            MedianOrNull(samples.Select(sample => sample.OutputTokens)));
 
     private static double? MedianOrNull(IEnumerable<double> values) =>
         values.Where(value => !double.IsNaN(value)).ToList() is { Count: > 0 } known ? Statistics.Median(known) : null;

@@ -17,6 +17,9 @@ internal sealed class LoopbackProvider : IAsyncDisposable
 {
     public const string DefaultModel = "loopback";
 
+    // A model whose usage reports half of each prompt as cached input
+    public const string CachedModel = "loopback-cached";
+
     private readonly ConcurrentQueue<LoopbackReply> _enqueued = new();
     private readonly LoopbackReplies _replies = new();
     private readonly TimeProvider _time;

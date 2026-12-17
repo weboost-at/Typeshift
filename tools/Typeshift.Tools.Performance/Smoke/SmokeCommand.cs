@@ -27,7 +27,7 @@ internal sealed class SmokeCommand(TimeProvider time)
     public async Task<int> RunSpendAsync(Func<string, string?> variable)
     {
         var target = LiveTarget.Read(variable);
-        var caps = Caps.Read(variable);
+        var caps = Caps.Read(variable).Require(target.Models);
         var ledger = Ledger.Read(
             variable("TYPESHIFT_LIVE_LEDGER") is { Length: > 0 } path ? path : Ledger.DefaultPath,
             caps.Prices);
@@ -41,7 +41,8 @@ internal sealed class SmokeCommand(TimeProvider time)
         await using var env = await SmokeEnvironment.CreateAsync(time, target, account);
         using var wall = new CancellationTokenSource(WallTime, time);
 
-        Console.WriteLine($"Typeshift {version}, smoke --spend: {SmokeCatalog.Plan.Describe(caps.Prices)}");
+        Console.WriteLine(
+            $"Typeshift {version}, smoke --spend: {SmokeCatalog.Plan.Describe(caps.Prices, target.Models)}");
         Console.WriteLine($"Target: {target.Describe()}");
 
         var report = await new SmokeRunner(env, target, Console.Out).RunAsync(SmokeCatalog.All, wall.Token);

@@ -20,23 +20,26 @@ internal sealed record LiveTarget(
         ("TYPESHIFT_LIVE_ENDPOINT", "The API's base URL, https, such as https://api.example.com/v1. Required"),
         ("TYPESHIFT_LIVE_API", "The API shape: openai (Chat Completions), the default and the one this tool builds"),
         ("TYPESHIFT_LIVE_MODEL", "The model every check uses. Required: the tool never guesses one"),
-        ("TYPESHIFT_LIVE_MODEL_2", "A second model, for the model policy's fallback. Optional"),
+        ("TYPESHIFT_LIVE_MODEL_2", "A second model: the model policy's fallback, and measure live's with --model 2"),
         ("TYPESHIFT_LIVE_SUMMARY_MODEL", "The model of the compaction check. Optional"),
         ("TYPESHIFT_LIVE_KEY_SOURCE", "proxy (the default: the proxy injects the key) or env"),
         ("TYPESHIFT_LIVE_API_KEY", "The key, read only with TYPESHIFT_LIVE_KEY_SOURCE=env"),
         ("TYPESHIFT_LIVE_LEDGER", "The spend ledger's path, tools/Typeshift.Tools.Performance/ledger.json by default"),
         ("TYPESHIFT_LIVE_MAX_OUTPUT_PER_REQUEST", "Output tokens per request, at most 512"),
         ("TYPESHIFT_LIVE_CONCURRENCY", "Requests in flight, at most 4"),
-        ("TYPESHIFT_LIVE_MAX_REQUESTS", "Requests per invocation, at most 300"),
-        ("TYPESHIFT_LIVE_MAX_INPUT_TOKENS", "Input tokens per invocation, at most 150,000"),
-        ("TYPESHIFT_LIVE_MAX_OUTPUT_TOKENS", "Output tokens per invocation, at most 40,000"),
-        ("TYPESHIFT_LIVE_LIFETIME_INPUT_TOKENS", "Input tokens in the ledger, at most 800,000"),
-        ("TYPESHIFT_LIVE_LIFETIME_OUTPUT_TOKENS", "Output tokens in the ledger, at most 200,000"),
-        ("TYPESHIFT_LIVE_PRICE_INPUT", "EUR per million input tokens. Optional, with the output price"),
-        ("TYPESHIFT_LIVE_PRICE_OUTPUT", "EUR per million output tokens. Optional, with the input price"),
-        ("TYPESHIFT_LIVE_PRICE_CACHED", "EUR per million cached input tokens, the input price unless set"),
-        ("TYPESHIFT_LIVE_RUN_CAP_EUR", "EUR per invocation when prices are set, at most 1.00"),
-        ("TYPESHIFT_LIVE_BUDGET_EUR", "EUR in the ledger when prices are set, at most 4.00")
+        ("TYPESHIFT_LIVE_MAX_REQUESTS", "Requests per invocation, at most 5,000"),
+        ("TYPESHIFT_LIVE_MAX_INPUT_TOKENS", "Input tokens per invocation, at most 40,000,000"),
+        ("TYPESHIFT_LIVE_MAX_OUTPUT_TOKENS", "Output tokens per invocation, at most 4,000,000"),
+        ("TYPESHIFT_LIVE_LIFETIME_INPUT_TOKENS", "Input tokens in the ledger, at most 200,000,000"),
+        ("TYPESHIFT_LIVE_LIFETIME_OUTPUT_TOKENS", "Output tokens in the ledger, at most 20,000,000"),
+        ("TYPESHIFT_LIVE_PRICE_INPUT", "EUR per million input tokens of TYPESHIFT_LIVE_MODEL, such as 0.066"),
+        ("TYPESHIFT_LIVE_PRICE_OUTPUT", "EUR per million output tokens of TYPESHIFT_LIVE_MODEL"),
+        ("TYPESHIFT_LIVE_PRICE_CACHED", "EUR per million cached input tokens of TYPESHIFT_LIVE_MODEL, else input's"),
+        ("TYPESHIFT_LIVE_PRICE_INPUT_2", "EUR per million input tokens of TYPESHIFT_LIVE_MODEL_2"),
+        ("TYPESHIFT_LIVE_PRICE_OUTPUT_2", "EUR per million output tokens of TYPESHIFT_LIVE_MODEL_2"),
+        ("TYPESHIFT_LIVE_PRICE_CACHED_2", "EUR per million cached input tokens of model 2, else input's"),
+        ("TYPESHIFT_LIVE_RUN_CAP_EUR", "EUR per invocation, at most 5.00"),
+        ("TYPESHIFT_LIVE_BUDGET_EUR", "EUR in the ledger, at most 21.00")
     ];
 
     public static LiveTarget Read(Func<string, string?> variable)
@@ -64,6 +67,23 @@ internal sealed record LiveTarget(
     }
 
     public string Credential => ApiKey ?? ProxyKey;
+
+    // The models an invocation may call, each of which a spending one must have prices for
+    public IReadOnlyList<string> Models =>
+        [.. new[] { Model, SecondModel }.OfType<string>().Distinct(StringComparer.Ordinal)];
+
+    // The one model an invocation of measure live measures: TYPESHIFT_LIVE_MODEL, or with --model 2 the second
+    public LiveTarget Selected(int model) =>
+        model switch
+        {
+            1 => this with { SecondModel = null },
+            _ => this with
+            {
+                Model = SecondModel
+                    ?? throw new ConfigurationException("--model 2 needs TYPESHIFT_LIVE_MODEL_2."),
+                SecondModel = null
+            }
+        };
 
     public string Describe() =>
         $"the {Api} API shape, model {Model}, key: "
