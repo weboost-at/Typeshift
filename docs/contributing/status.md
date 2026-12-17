@@ -255,10 +255,9 @@ on a quiet machine is the one a release records. Times are microseconds of wall 
 
 Under concurrency the loopback holds each answer for 200 ms and each of c workers makes its runs one after the other,
 so c runs are in flight. Each level is warmed per variant and taken three times with raw and Typeshift in turn first;
-a row is the repetition of median throughput. The Threads column is the peak of the thread pool during a level, which
-keeps the threads that earlier levels added, so it never falls from one level to the next.
+a row is the repetition of median throughput.
 
-| Variant | c | Runs/s | Ideal | p50 ms | p95 ms | CPU use | Threads | Bytes/run | Self p50 µs | Flag |
+| Variant | c | Runs/s | Ideal | p50 ms | p95 ms | CPU use | Peak threads since the first level | Bytes/run | Self p50 µs | Flag |
 |---|---|---|---|---|---|---|---|---|---|---|
 | raw | 1 | 5.0 | 5.0 | 200.5 | 204.7 | 1% | 5 | 23,042 | 34.0 |  |
 | Typeshift | 1 | 5.0 | 5.0 | 200.0 | 201.9 | 1% | 5 | 39,578 | 220.6 |  |

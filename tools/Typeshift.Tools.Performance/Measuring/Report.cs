@@ -96,7 +96,8 @@ internal sealed class Report(string version, Effort effort)
     private void AppendConcurrency(StringBuilder text)
     {
         text.AppendLine();
-        text.AppendLine("| Variant | c | Runs | Runs/s | Ideal | p50 ms | p95 ms | CPU use | Threads | Locks/run "
+        text.AppendLine("| Variant | c | Runs | Runs/s | Ideal | p50 ms | p95 ms | CPU use "
+            + "| Peak threads since the first level | Locks/run "
             + "| Items/run | Bytes/run | Gen0/1/2 per 1,000 | Self p50 | Note |");
         text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
 
