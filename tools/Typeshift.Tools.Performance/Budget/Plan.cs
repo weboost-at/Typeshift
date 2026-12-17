@@ -32,11 +32,13 @@ internal sealed record Plan(string Command, int Requests, long InputTokens, long
     public decimal? Eur(PriceBook? prices, string model) => prices?.For(model)?.Cost(InputTokens, 0, OutputTokens);
 
     // The first cap the plan's worst case passes, at the dearest model it calls, or none: dry-run fails on it, and a
-    // live command refuses before its first request
-    public string? Refusal(Caps caps, IEnumerable<string> models, decimal ledgerEur)
+    // live command refuses before its first request. The ledger's caps count what earlier invocations spent
+    public string? Refusal(Caps caps, IEnumerable<string> models, LedgerTotals ledger)
     {
         var worst = models.Select(model => Eur(caps.Prices, model)).Max();
-        var left = caps.BudgetEur - ledgerEur;
+        var left = caps.BudgetEur - ledger.Eur;
+        var inputLeft = caps.LifetimeInputTokens - ledger.InputTokens;
+        var outputLeft = caps.LifetimeOutputTokens - ledger.OutputTokens;
 
         return worst switch
         {
@@ -46,6 +48,10 @@ internal sealed record Plan(string Command, int Requests, long InputTokens, long
                 Invariant($"{InputTokens:N0} input tokens at worst pass the cap of {caps.InputTokens:N0}"),
             _ when OutputTokens > caps.OutputTokens =>
                 Invariant($"{OutputTokens:N0} output tokens at worst pass the cap of {caps.OutputTokens:N0}"),
+            _ when InputTokens > inputLeft => Invariant(
+                $"{InputTokens:N0} input tokens at worst pass the {Math.Max(0, inputLeft):N0} the ledger has left"),
+            _ when OutputTokens > outputLeft => Invariant(
+                $"{OutputTokens:N0} output tokens at worst pass the {Math.Max(0, outputLeft):N0} the ledger has left"),
             null => null,
             _ when worst > caps.RunEur =>
                 Invariant($"{worst:0.0000} EUR at worst passes the run cap of {caps.RunEur:0.00} EUR"),

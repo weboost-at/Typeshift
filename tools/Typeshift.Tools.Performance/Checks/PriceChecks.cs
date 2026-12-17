@@ -28,6 +28,8 @@ internal sealed partial class SelfCheck
             Given_The_Smoke_Its_Dry_Run_Counts_The_Retries_In_The_Worst_Case),
         (nameof(Given_An_Entry_Without_Eur_Naming_An_Unpriced_Model_It_Is_Charged_At_The_Ceiling),
             Given_An_Entry_Without_Eur_Naming_An_Unpriced_Model_It_Is_Charged_At_The_Ceiling),
+        (nameof(Given_An_Entry_Without_Eur_Naming_No_Model_It_Is_Charged_At_The_Ceiling),
+            Given_An_Entry_Without_Eur_Naming_No_Model_It_Is_Charged_At_The_Ceiling),
         (nameof(Given_A_Stream_Disposed_Early_The_Usage_Seen_Is_Still_Taken),
             Given_A_Stream_Disposed_Early_The_Usage_Seen_Is_Still_Taken)
     ];
@@ -38,7 +40,8 @@ internal sealed partial class SelfCheck
         [
             ("TYPESHIFT_LIVE_PRICE_INPUT", "0"),
             ("TYPESHIFT_LIVE_PRICE_OUTPUT", "0.0005"),
-            ("TYPESHIFT_LIVE_PRICE_CACHED", "0")
+            ("TYPESHIFT_LIVE_PRICE_CACHED", "0"),
+            ("TYPESHIFT_LIVE_PRICE_CACHED", "0.0005")
         ];
 
         foreach (var (name, value) in refused)
@@ -161,6 +164,25 @@ internal sealed partial class SelfCheck
         try
         {
             File.WriteAllText(path, Json([Entry(requests: 1) with { Eur = null, Models = ["gone"] }]));
+
+            var charged = Ledger.Read(path, new PriceBook([("cheap", Cheap), ("dear", Dear)]));
+
+            Expect(charged.Before.Eur == 0.0014m, $"the entry counts {charged.Before.Eur} EUR, not 0.0014");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private Task Given_An_Entry_Without_Eur_Naming_No_Model_It_Is_Charged_At_The_Ceiling()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"typeshift-ledger-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, Json([Entry(requests: 1) with { Eur = null, Models = [] }]));
 
             var charged = Ledger.Read(path, new PriceBook([("cheap", Cheap), ("dear", Dear)]));
 

@@ -83,9 +83,15 @@ internal sealed class LiveRows(
         }
     }
 
-    // The budget refused a request, which a run may wrap: no later row could run either
+    // The budget refused a request, which a run may wrap, alone or among others: no later row could run either
     private static bool Exhausted(Exception exception) =>
-        exception is BudgetExhaustedException || (exception.InnerException is { } inner && Exhausted(inner));
+        exception switch
+        {
+            BudgetExhaustedException => true,
+            AggregateException aggregate => aggregate.InnerExceptions.Any(Exhausted),
+            { InnerException: { } inner } => Exhausted(inner),
+            _ => false
+        };
 
     private Task RowAsync(RigSource source, LiveSizes.Row size, string name, Func<Task> run, CancellationToken ct) =>
         GuardedAsync($"{size.Id} {name}, {source.Name}", size.RequestsAt(effort(size)), run, ct);

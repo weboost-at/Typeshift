@@ -34,6 +34,9 @@ internal sealed class SmokeCommand(TimeProvider time)
         var ledger = Ledger.Read(
             variable("TYPESHIFT_LIVE_LEDGER") is { Length: > 0 } path ? path : Ledger.DefaultPath,
             caps.Prices);
+        if (SmokeCatalog.WorstCase.Refusal(caps, target.Models, ledger.Before) is { } refusal)
+            throw new ConfigurationException($"The plan cannot run: {refusal}.");
+
         var version = typeof(ChatProvider).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
 

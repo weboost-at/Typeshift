@@ -6,6 +6,7 @@ using Typeshift.Tools.Performance.Configuration;
 using Typeshift.Tools.Performance.Live;
 using Typeshift.Tools.Performance.Loopback;
 using Typeshift.Tools.Performance.Measuring;
+using Typeshift.Tools.Performance.Smoke;
 
 namespace Typeshift.Tools.Performance.Checks;
 
@@ -43,7 +44,9 @@ internal sealed partial class SelfCheck
         (nameof(Given_Model_2_Dry_Run_Prices_The_Plan_At_The_Second_Model),
             Given_Model_2_Dry_Run_Prices_The_Plan_At_The_Second_Model),
         (nameof(Given_Caps_Under_The_Plan_Measure_Live_Refuses_Before_Sending),
-            Given_Caps_Under_The_Plan_Measure_Live_Refuses_Before_Sending)
+            Given_Caps_Under_The_Plan_Measure_Live_Refuses_Before_Sending),
+        (nameof(Given_Caps_Under_The_Plan_Smoke_Spend_Refuses_Before_Sending),
+            Given_Caps_Under_The_Plan_Smoke_Spend_Refuses_Before_Sending)
     ];
 
     // loopback-cached reports half of each prompt as cached, which the OpenAI adapter maps for a stream as for a reply
@@ -311,22 +314,32 @@ internal sealed partial class SelfCheck
         return Task.CompletedTask;
     }
 
-    // A cap of requests, of input tokens or of EUR that the plan of measure live passes refuses the command before it
-    // writes or sends anything, as dry-run fails on the same plan
+    // A cap of requests, of tokens or of EUR that the plan of measure live passes refuses the command before it writes
+    // or sends anything, as dry-run fails on the same plan. The ledger's caps count the entry already in it, so each
+    // of them passes without it
     private async Task Given_Caps_Under_The_Plan_Measure_Live_Refuses_Before_Sending()
     {
         var path = Path.Combine(Path.GetTempPath(), $"typeshift-ledger-{Guid.NewGuid():N}.json");
         var plan = Plan.MeasureLive;
+        var spent = Entry(requests: 1);
         var worst = plan.Eur(Caps.Read(OwnersPrices(path)).Prices, Qwen)!.Value;
         (string Name, string Value, string Refusal)[] caps =
         [
             ("TYPESHIFT_LIVE_MAX_REQUESTS", Invariant($"{plan.Requests - 1}"), "requests pass the cap of"),
             ("TYPESHIFT_LIVE_MAX_INPUT_TOKENS", Invariant($"{plan.InputTokens - 1}"), "input tokens at worst pass"),
-            ("TYPESHIFT_LIVE_RUN_CAP_EUR", Invariant($"{worst - 0.01m:0.00}"), "EUR at worst passes the run cap")
+            ("TYPESHIFT_LIVE_MAX_OUTPUT_TOKENS", Invariant($"{plan.OutputTokens - 1}"), "output tokens at worst pass"),
+            ("TYPESHIFT_LIVE_LIFETIME_INPUT_TOKENS",
+                Invariant($"{plan.InputTokens + spent.InputTokens - 1}"),
+                "input tokens at worst pass the"),
+            ("TYPESHIFT_LIVE_LIFETIME_OUTPUT_TOKENS",
+                Invariant($"{plan.OutputTokens + spent.OutputTokens - 1}"),
+                "output tokens at worst pass the"),
+            ("TYPESHIFT_LIVE_RUN_CAP_EUR", Invariant($"{worst - 0.01m:0.00}"), "EUR at worst passes the run cap"),
+            ("TYPESHIFT_LIVE_BUDGET_EUR", Invariant($"{worst + spent.Eur - 0.0001m}"), "EUR the ledger has left")
         ];
         try
         {
-            File.WriteAllText(path, Json([]));
+            File.WriteAllText(path, Json([spent]));
 
             foreach (var (name, value, refusal) in caps)
             {
@@ -341,6 +354,27 @@ internal sealed partial class SelfCheck
                 Expect(output.ToString().Length == 0, $"{name}: the command wrote {output}");
                 Expect(dryRun == 1, $"{name}: dry-run exited {dryRun}");
             }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // smoke --spend refuses a plan its caps cannot hold as dry-run smoke does, before it sends anything
+    private async Task Given_Caps_Under_The_Plan_Smoke_Spend_Refuses_Before_Sending()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"typeshift-ledger-{Guid.NewGuid():N}.json");
+        var requests = Invariant($"{SmokeCatalog.WorstCase.Requests - 1}");
+        try
+        {
+            File.WriteAllText(path, Json([]));
+            var lowered = With(OwnersPrices(path), "TYPESHIFT_LIVE_MAX_REQUESTS", requests);
+
+            var refused = await Throws<ConfigurationException>(() => new SmokeCommand(time)
+                .RunSpendAsync(lowered));
+
+            Expect(refused.Message.Contains("requests pass the cap of", StringComparison.Ordinal), refused.Message);
         }
         finally
         {

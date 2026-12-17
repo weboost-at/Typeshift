@@ -45,7 +45,7 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
             variable("TYPESHIFT_LIVE_LEDGER") is { Length: > 0 } path ? path : Ledger.DefaultPath,
             caps.Prices);
         var version = Version();
-        if (Plan.MeasureLive.Refusal(caps, [target.Model], ledger.Before.Eur) is { } refusal)
+        if (Plan.MeasureLive.Refusal(caps, [target.Model], ledger.Before) is { } refusal)
             throw new ConfigurationException($"The plan cannot run: {refusal}.");
 
         var account = new BudgetAccount(

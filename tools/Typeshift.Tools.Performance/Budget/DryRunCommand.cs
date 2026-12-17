@@ -37,7 +37,7 @@ internal static class DryRunCommand
             + Invariant($"and {before.OutputTokens:N0} output tokens, {before.Eur:0.0000} EUR at known prices"));
 
         var worstPlan = plan.Command == Plan.Smoke.Command ? SmokeCatalog.WorstCase : plan;
-        var refusal = worstPlan.Refusal(caps, target.Models, before.Eur);
+        var refusal = worstPlan.Refusal(caps, target.Models, before);
 
         if (refusal is null) return 0;
 

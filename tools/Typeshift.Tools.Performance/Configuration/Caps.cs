@@ -118,9 +118,6 @@ internal sealed record Caps(
             ? price
             : throw new ConfigurationException($"{name} is EUR per million tokens and at least {MinimumPrice}.");
 
-    private static decimal Above(decimal price, string name) =>
-        price > 0 ? price : throw new ConfigurationException($"{name} is EUR per million tokens and above 0.");
-
     private static Prices? ReadPrices(Func<string, string?> variable, string suffix)
     {
         var input = Eur(variable, $"TYPESHIFT_LIVE_PRICE_INPUT{suffix}");
@@ -133,7 +130,7 @@ internal sealed record Caps(
                 Floor(inPrice, $"TYPESHIFT_LIVE_PRICE_INPUT{suffix}"),
                 Floor(outPrice, $"TYPESHIFT_LIVE_PRICE_OUTPUT{suffix}"),
                 Eur(variable, $"TYPESHIFT_LIVE_PRICE_CACHED{suffix}") is { } cached
-                    ? Above(cached, $"TYPESHIFT_LIVE_PRICE_CACHED{suffix}")
+                    ? Floor(cached, $"TYPESHIFT_LIVE_PRICE_CACHED{suffix}")
                     : inPrice),
             _ => throw new ConfigurationException(
                 $"Set TYPESHIFT_LIVE_PRICE_INPUT{suffix} and TYPESHIFT_LIVE_PRICE_OUTPUT{suffix} together, or neither.")
@@ -161,12 +158,15 @@ internal sealed class PriceBook(IReadOnlyList<(string Model, Prices Prices)> mod
             ? models.MaxBy(priced => priced.Prices.Cost(1_000_000, 0, 1_000_000)).Prices
             : models.FirstOrDefault(priced => string.Equals(priced.Model, model, StringComparison.Ordinal)).Prices;
 
-    // An entry that names a model the book does not hold is charged at a ceiling of 1 EUR per million input tokens
-    // and 4 per million output
-    public decimal Dearest(IEnumerable<string> entryModels, long input, long cached, long output) =>
-        entryModels.Any(model => models.All(priced => !string.Equals(priced.Model, model, StringComparison.Ordinal)))
+    // An entry that names no model, or one the book does not hold, is charged at a ceiling of 1 EUR per million input
+    // tokens and 4 per million output
+    public decimal Dearest(IReadOnlyCollection<string> entryModels, long input, long cached, long output) =>
+        entryModels.Count == 0 || entryModels.Any(Unpriced)
             ? new Prices(Input: 1m, Output: 4m, Cached: 1m).Cost(input, cached, output)
             : models.Max(priced => priced.Prices.Cost(input, cached, output));
 
     public string Describe() => string.Join("; ", models.Select(priced => $"{priced.Model} at {priced.Prices}"));
+
+    private bool Unpriced(string model) =>
+        models.All(priced => !string.Equals(priced.Model, model, StringComparison.Ordinal));
 }
