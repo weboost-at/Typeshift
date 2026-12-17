@@ -34,8 +34,8 @@ internal sealed class BudgetAccount(Caps caps, LedgerTotals lifetime, Action<Bud
         }
     }
 
-    // A failed write of the ledger never hides the outcome of the request that settled it; it stops every later request,
-    // since spending that nothing records would lift the lifetime caps, and the command reports it at its end
+    // A failed write of the ledger never hides the outcome of the request that settled it; it stops every later
+    // request, since spending that nothing records would lift the lifetime caps, and the command reports it at its end
     public Exception? RecordFailure
     {
         get
