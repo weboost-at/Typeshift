@@ -268,10 +268,11 @@ failure (`plans/tmp/pc6-live-g1.out`, "Failed: M12 ... InvalidOperationException
     plain M.E.AI does not; documented in `conversations.md`. No CHANGELOG line, no Known gaps entry. Owner call 24.
 90. **Review finding 1 accepted (low):** the regression test also asserts the roles of the request's messages, in a
     statement of its own, so a partial text re-sent as a user message fails it. Rides first in R1.
+    Done in R1 `95e06a63`.
 91. **Review finding 2 rejected:** `RequireAnswer` turns an empty answer into inconclusive only with reasoning tokens
     or output at the cap, by design (ruling 56) and stated in `status.md`; it never reports pass on an empty answer.
 92. **Review finding 3 accepted (low):** rewrap `docs/contributing/status.md:216-219` and drop the stray "and".
-    Rides first in R1.
+    Rides first in R1. Done in R1 `c19a6efb`.
 93. **Review finding 4 done** by the orchestrator: `owner-calls.md`'s PC6 line now says the check reran alone.
 94. **PC6-fix (`4d0a9f68..d7bdc679`) reviewed beside CX**, no finding of its own (ruling 87 closed).
 
