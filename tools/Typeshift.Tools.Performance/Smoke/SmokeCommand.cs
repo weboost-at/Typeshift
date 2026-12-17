@@ -52,8 +52,8 @@ internal sealed class SmokeCommand(TimeProvider time)
         await using var env = await SmokeEnvironment.CreateAsync(time, target, account);
         using var wall = new CancellationTokenSource(WallTime, time);
 
-        Console.WriteLine(
-            $"Typeshift {version}, smoke --spend: {SmokeCatalog.PlanOf(checks, command).Describe(caps.Prices, target.Models)}");
+        var plan = SmokeCatalog.PlanOf(checks, command);
+        Console.WriteLine($"Typeshift {version}, {command} --spend: {plan.Describe(caps.Prices, target.Models)}");
         Console.WriteLine($"Target: {target.Describe()}");
 
         var report = await new SmokeRunner(env, target, Console.Out).RunAsync(checks, wall.Token);
