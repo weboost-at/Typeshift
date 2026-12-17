@@ -20,7 +20,8 @@
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
-    <!-- Versions come from git tags (v1.2.3) via MinVer; untagged builds are 0.1.0-alpha.0.N. -->
+    <!-- Versions come from git tags (v1.2.3) via MinVer; an untagged build is a prerelease of the next patch
+         after the last tag. -->
     <MinVerTagPrefix>v</MinVerTagPrefix>
     <MinVerMinimumMajorMinor>0.1</MinVerMinimumMajorMinor>
     <MinVerDefaultPreReleaseIdentifiers>alpha.0</MinVerDefaultPreReleaseIdentifiers>
