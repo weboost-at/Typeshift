@@ -33,6 +33,17 @@ every hand-back: the commits, the test count, the model it ran on, the review's 
 | **6** | **Phase 6: the release** | | | |
 | 17 | E5 prepare 1.0.0-beta.1: `releasing.md` steps 1 to 5, the beta wording, the consumer's float, the numbers for the release checklist; reviewed in the same session | extras-and-release §4, §5.6; decisions 1, 2, 4, 8, 9 | sonnet; strongest if the API diff has a `-` line | landed `dc01f42c..52d72094` (5 commits; 2 subjects reworded before push, ruling 34), 2691 tests green x3 + da-DK, FULL GREEN, no public API change, no `-` API line since alpha.8, ruling 28 included; sonnet; reviewed (sonnet): 0 high, 1 medium + 3 low, rulings 34-37 |
 | 17b | E5-fix: extras decisions 30-33 (E3-fix review) and 35-36 (E5 review) | extras decisions 30-36 | sonnet | landed `bc9ac062..e73940b6` (3 commits), FULL GREEN, no public API; ruling 30's test green without the fix (owner call 19); comments, test rename and docs only, not reviewed again (extras decision 8 asks fixes built, not reviewed) |
+| **7** | **Phase 7: plain Microsoft.Extensions.AI against Typeshift (owner, 2026-12-17)** | | | |
+| 18 | A1 AGENTS.md beta rows (owner's go) | extras-and-release §4.2 item 6; `reports/E5.md` | sonnet | landed `34d39a77`, docs:check green; not reviewed (Markdown, 3 rows) |
+| 19 | PC1 plain A for M1, M3, M4 (1, 4, 8 rounds), M5, M9; outcome parity, request bytes | perf-compare plan; decisions 3 | strongest | |
+| 20 | PC2 the other plain sides: M2, compaction via `SummarizingChatReducer`, sub-agent as `AIFunction`, cancellation, M12 structured output | perf-compare plan; decisions 4, 5 | sonnet | |
+| 21 | PC3 prices per model with cached input, caps 5/run and 20 for the phase, prices required to spend, stream usage, `--model 2` | perf-compare plan; decisions 1, 2 | strongest | |
+| 22 | PC4 live scenario set at its sizes, per-token table, `dry-run` | perf-compare plan; decision 6 | sonnet | |
+| 23 | PC5 one offline run recorded; `docs/guide/performance.md`, sidebar, fact-map row, D93 in place, status.md, how-a-run-works.md, releasing.md | perf-compare plan; decisions 7-10 | sonnet | |
+| 24 | PC6 the live spend: `check` x5, one smoke, `dry-run` per model, invocations per model, ledger after each; numbers onto the page | perf-compare plan; decisions 1, 6, 8, 12 | strongest | |
+| **8** | **Phase 8: the beta deployment (owner, 2026-12-17: "help me with the complete beta deployment")** | | | |
+| 25 | R1 re-date `## [1.0.0-beta.1]` to the day of the PR, `check.sh full`, open the PR to `main` (template headings, Demos section), subscribe, fix CI until green; then `STATE` `owner` and ask the owner once: merge (no squash) and push `v1.0.0-beta.1` | release-checklist; extras decisions 3, 4 | sonnet builder for fixes | |
+| 26 | R2 on the owner's go: merge, tag on `main`, watch `release.yml`; the owner approves the `publish` environment; check nuget.org; then the baseline bump to `1.0.0-beta.1` (extras decision 2) on a new branch | release-checklist §4.3-4.5 | orchestrator + sonnet | |
 | — | E0 pack and package consumer in `check.sh full` | extras-and-release §5.1 | — | built in planning (decisions 5) |
 
 ## Defaults taken (read these first)

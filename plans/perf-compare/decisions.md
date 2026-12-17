@@ -1,0 +1,45 @@
+# Decisions: Typeshift against plain Microsoft.Extensions.AI (phase 7)
+
+Answers and rulings on `plans/perf-compare/plan.md`, newest section last. Never write the endpoint's URL, its host
+or the key into this file or any other file of the repository. The model ids and the owner's prices may stand here
+(`plans/live-provider/decisions.md` 2 and "Endpoint").
+
+## Owner calls of the plan (defaults taken 2026-12-17, planning; the owner may overturn any in `owner-calls.md`)
+
+1. **Budget: 20 EUR for phase 7, at most 5 EUR per invocation**, enforced by the tool's EUR caps as compiled defaults:
+   `RunEur` 5.00, `BudgetEur` 21.00 over the whole ledger (20 for phase 7, the about 0.02 EUR of earlier runs, the
+   rest kept for the release-time smoke). A variable still only lowers a cap. Token caps become runaway guards (40
+   million input and 4 million output per invocation, 200 million and 20 million in the ledger), 5,000 requests per
+   invocation, 120 minutes of wall time. 5 EUR buys 75.8 million input or 12.6 million output tokens on
+   `qwen/qwen4-35b-a3b` and 41.7 million or 10.4 million on `z-ai/glm-5.3-flash`, uncached; a planned invocation
+   reserves about 8 million input and 0.67 million output tokens (0.79 EUR qwen, 1.28 EUR glm at worst).
+2. **Prices are required for `--spend` and priced per model.** `TYPESHIFT_LIVE_PRICE_INPUT`, `_OUTPUT`, `_CACHED` for
+   `TYPESHIFT_LIVE_MODEL` and the same with `_2` for `TYPESHIFT_LIVE_MODEL_2`, in EUR per million with a decimal
+   point: qwen 0.066, 0.396, 0.012; glm 0.12, 0.48, 0.03. Each request is priced by the model it names; a request to an
+   unpriced model never leaves. The orchestrator offers once to save the six variables on the environment.
+3. **A is plain Microsoft.Extensions.AI as an app writes it.** The Typeshift-shaped raw pipeline (`Rig.RawAsync`,
+   `AuthorNamed`, `RawPipeline`) is removed; the "same bytes" check becomes the printed list of what Typeshift adds.
+4. **Handoff, the model policy, approvals and `ask_user` stay Typeshift-only rows**, labelled so: a hand-written
+   equivalent would reimplement Typeshift rather than measure it.
+5. **Compaction compares with M.E.AI's `SummarizingChatReducer`**, labelled "different algorithms, same job". If
+   10.11.1 cannot summarize the seeded history in one call, M6 stays Typeshift-only with that reason.
+6. **Live sizes:** both models, two invocations each, at the plan's §3 sizes, the longest history 1,600 entries (about
+   72k input tokens) unless the model's context is smaller. A third invocation per model only when the first two
+   disagree and the ledger allows.
+7. **The comparison tables move to `docs/guide/performance.md`**, the canonical page; `status.md#measurements` keeps
+   the smoke's verdicts, the ledger balance and a link. This rewrites a section, not a page.
+8. **The page publishes EUR per 1,000 runs** at the dated prices, naming the model id, never the vendor or the URL.
+9. **The page is "Performance" in the Concepts group**, after "How a run works", from the concept template.
+10. **D93 is edited in place** in PC5's commit: A is plain Microsoft.Extensions.AI, the numbers live on the guide
+    page, live caps are in EUR per model.
+11. **Phase 7 lands after E5's release preparation and before the tag.** It touches no library code, public API,
+    stamp or changelog; the orchestrator refreshes the release checklist's measurement line and `measure live`'s
+    note (live-provider ruling 70) once PC6 has run.
+
+## Orchestrator, 2026-12-17 (phase 6 session, after the plan)
+
+12. **The owner said the tests "can use much more tokens" than expected.** The plan's expected 2.8 EUR stays the
+    floor. PC6 adds invocations (up to four per model) while a row's confidence interval is wider than 10% of its
+    median and the phase stays under 20 EUR; its report says how many ran and why.
+13. **Rulings 1-11 are taken as the safe defaults** and listed in `owner-calls.md`; the owner reviews them with the
+    release pull request.

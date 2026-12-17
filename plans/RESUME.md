@@ -105,14 +105,18 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-17, end of the phase 6 session; the build is done)
+## Latest state (2026-12-17, end of the phase 6 session, extended by the owner)
 
-- The build's branch: `claude/exciting-edison-ez1nds`, pushed; tip is the ledger commit after `e73940b6`.
-- Phase 6 is done: E5 (`dc01f42c..52d72094`, sonnet) and E5-fix (`bc9ac062..e73940b6`, sonnet), FULL GREEN,
-  2691 tests. E3-fix and E5 reviewed and ruled (extras decisions 30-37). Nothing lands after E5-fix.
-- `STATE` is `done`. What remains is the owner's: `release-checklist.md` (merge by pull request, tag, release) and
-  `owner-calls.md` (open defaults, 19-21 new: ruling 30's contract test, `measure`'s M10 flake, the AGENTS.md beta
-  rows proposed in `reports/E5.md`), and the README beta note proposed there.
+- The build's branch: `claude/exciting-edison-ez1nds`. Phases 1-6 done; E5 and E5-fix landed and reviewed.
+- The owner (2026-12-17, `request.md` last section) gave: the go for AGENTS.md (A1 landed `34d39a77`), prices
+  (`live-provider/decisions.md` Endpoint), phase 7 (plain M.E.AI against Typeshift, more tokens, documented on the
+  site) and phase 8 (the beta deployment), and allowed successor sessions.
+- **Next: phase 7, PC1** (strongest), per `master-sequence.md` row 19 and `perf-compare/plan.md`. Plan and rulings
+  1-13 in `perf-compare/`. A1 needs no review. Phase 7 changes tools and docs only: no CHANGELOG line, the beta.1
+  section stays as it is until R1 re-dates it.
+- Phase 7 may take two sessions (6 slices); end one at about 90 calls as usual.
+- Phase 8: R1 opens the PR and asks the owner once before merge and tag (owner call 23); `STATE` `owner` while
+  waiting.
 - Not fixed and known: `docs/contributing/decisions.md:2519` runs 121 columns. M5 growth is a known gap (ruling 39).
-  `measure live` was not rerun after rulings 59 and 64. The endpoint's prices are still open (owner calls 16-18).
-- If a session resumes this build anyway: nothing to run; report the owner calls and stop.
+- The local branch of a fresh clone can be stale (RESUME step 4): check `git branch --show-current` before any
+  history command.
