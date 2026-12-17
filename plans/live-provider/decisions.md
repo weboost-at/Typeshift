@@ -174,3 +174,13 @@ front of the next builder (LP5, or E1 if phase 5 runs first).
     status.md.
 46. **Accepted (low): the thread-peak check is not proven to need the timer.** Drive it with a fake clock or an
     explicit `Sample()`, and prove it fails without the timer.
+
+## LP4's hand-back (ruled 2026-12-17, phase 3 session)
+
+47. **Accepted as a deviation: the smoke's plan numbers per check come from offline measurement plus margin**
+    (sub-agent 3, handoff 2, cancellation 2 requests against §2.5's 4, 3, 1; retries add up to 14). `dry-run smoke`:
+    35 requests, 12,000 input and 1,808 output tokens, inside §2.7. Live, a check over its plan is reported, not
+    failed; the caps still stop the run.
+48. **Open: one unexplained `check` failure (1 of 54) right after a build, name not captured; 14 later runs clean.**
+    LP5's builder runs `check` five times before any spend, captures a failing name to its report, and fixes it
+    first when it is real.

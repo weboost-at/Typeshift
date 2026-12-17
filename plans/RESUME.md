@@ -103,16 +103,24 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-16, phase 3 session, running)
+## Latest state (2026-12-17, end of the phase 3 session)
 
 - The build's branch: `claude/exciting-edison-ez1nds`.
-- Phase 2 done and MP2 reviewed (`models-page/decisions.md` 17-22, ride in LP2).
-- Phase 3: LP1 landed `60c88a6..3ec31a1` (3 commits), FULL GREEN, 2652 tests; the tool's `check` in `check.sh full`.
-  No Anthropic client (ruling 1). Two self-checks use short real waits (200 ms cancel, 20 ms delay) through the one
-  `TimeProvider.System`; the reviewer checks them.
-- Running: LP1's reviewer (range `60c88a68~1..3ec31a1e` without `plans/`) beside LP2's builder.
-- Next: LP3, LP4.
-- Builders commit subjects over 72 characters at times (ruling 16); every brief says never.
+- Phase 3 is done: LP1 (`60c88a6..3ec31a1`), LP1-fix (`bd7a8d6..21e75aa`, the guard and host leaks, opus), LP2
+  (`6fbd001..6f55143`), LP3 (`7ae23f1..679346c`, D93), LP4 (`0ae37a6..7286c15`), each FULL GREEN; 2652 tests; the
+  tool's `check` (54) and `smoke --offline` (19) run in `check.sh full`. Every review but LP4's ruled
+  (`live-provider/decisions.md` 13-46, `models-page/decisions.md` 17-22).
+- **Open review: LP4**, range `0ae37a6f~1..7286c154` without `plans/` (6 commits). Spec `live-provider/plan.md` §6.4,
+  §2.5, §2.7; rulings 1, 9, 10, 34, 36, 37, 39, 40, 47. Run its reviewer beside LP5's builder.
+- **LP5's builder does first:** `live-provider/decisions.md` 42-46 (LP3 review, small docs and tool fixes), 48 (run
+  `check` five times before any spend), then 41 (every sentence naming `smoke`/`measure live` true against
+  `Program.cs`). A high-severity finding of LP4's review goes to a strongest fix builder before LP5 spends.
+- Next: phase 4, LP5 (strongest), against the real provider. The probe passed (200) in phase 1; the credential and
+  the environment variables are saved. Caps: ruling 7. The spend ledger is committed after every `--spend` run, in a
+  commit of its own (ruling 11). LP5's brief names `TYPESHIFT_LIVE_ENDPOINT` from the environment, never the URL.
+- The offline numbers are unstable on this VM (ruling 22, owner call 15). M5 growth is a known gap (ruling 39).
+- Builders commit subjects over 72 characters at times (ruling 16); every brief says never. One slip in phase 3
+  (`6f55143`, 74).
 - The endpoint: answered, credential saved, probe 200, environment variables saved. Prices open (owner); LP5
   records tokens without cost.
 - The owner asked the build to run autonomously: take defaults, ask nothing.
