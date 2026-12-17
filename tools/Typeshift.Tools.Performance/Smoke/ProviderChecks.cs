@@ -205,6 +205,7 @@ internal static class ProviderChecks
         {
             // The cancelled stream gave its slot back, so the next run starts without waiting for one
             var free = run.Env.Account.FreeSlots;
+            var stored = Shape(await host.LoadConversationAsync(run.Ct));
             var next = await host.RunAsync(SmokeSupport.OneWord, run.Ct);
 
             var findings = new Findings();
@@ -216,13 +217,31 @@ internal static class ProviderChecks
                 free == run.Env.Account.Caps.Concurrency,
                 $"{free} of {run.Env.Account.Caps.Concurrency} slots free when the next run started");
             findings.Require(run.Scope.Events("typeshift.model.retry").Count == 0, "no retry event");
-            findings.Require(next.Text.Length > 0, "the next run on the conversation answered");
+            findings.RequireAnswer(
+                next.Text,
+                next.Usage,
+                run.Env.OutputCap,
+                FormattableString.Invariant(
+                    $"the next run on the conversation answered (finish {next.FinishReason?.Value ?? "none"}, ")
+                + FormattableString.Invariant(
+                    $"{next.Usage?.OutputTokenCount ?? 0} output tokens; the cancelled run stored {stored})"));
 
             return findings.ToOutcome();
         }
 
         return SmokeOutcome.Inconclusive("the stream ended before the cancellation took effect");
     }
+
+    // The kinds of what a conversation holds, one message after the other, with the length of its text: what a later
+    // run of it sends the model, without the text the model wrote
+    private static string Shape(IReadOnlyList<ConversationEntry> entries) =>
+        string.Join(
+            ", ",
+            entries
+                .SelectMany(entry => entry.Messages)
+                .Select(message => FormattableString.Invariant(
+                    $"{message.Role} [{string.Join(" ", message.Contents.Select(content => content.GetType().Name))}] ")
+                    + FormattableString.Invariant($"{message.Text.Length} chars")));
 
     // The last model response of the conversation: the entry that names the provider and the model that answered
     private static async Task<ConversationEntry?> Answer(AgentHost<SmokeAgent> host, CancellationToken ct) =>

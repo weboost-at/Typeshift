@@ -45,8 +45,28 @@ internal sealed partial class SelfCheck
         (nameof(Given_A_Spend_Where_No_Check_Passed_It_Exits_Non_Zero),
             Given_A_Spend_Where_No_Check_Passed_It_Exits_Non_Zero),
         (nameof(Given_A_Spend_Whose_Wall_Time_Ran_Out_It_Exits_Non_Zero),
-            Given_A_Spend_Whose_Wall_Time_Ran_Out_It_Exits_Non_Zero)
+            Given_A_Spend_Whose_Wall_Time_Ran_Out_It_Exits_Non_Zero),
+        (nameof(Given_A_Check_Name_The_Smoke_Plans_That_Check_Alone),
+            Given_A_Check_Name_The_Smoke_Plans_That_Check_Alone)
     ];
+
+    // smoke --check runs one check within its own plan; a name the smoke does not hold, or another command, has none
+    private Task Given_A_Check_Name_The_Smoke_Plans_That_Check_Alone()
+    {
+        var only = SmokeCatalog.Of("smoke cancellation");
+        var cancellation = SmokeCatalog.All.Single(check => check.Name == "cancellation");
+
+        Expect(only?.Count == 1, $"{only?.Count ?? 0} checks for the name cancellation");
+        Expect(
+            only is not null && SmokeCatalog.WorstCaseOf(only, "smoke cancellation").Requests == cancellation.Requests,
+            "the plan of cancellation is not its own requests");
+        Expect(SmokeCatalog.Of("smoke") == SmokeCatalog.All, "smoke does not run every check");
+        Expect(SmokeCatalog.WorstCaseOf(SmokeCatalog.All, "smoke") == SmokeCatalog.WorstCase, "the worst cases differ");
+        Expect(SmokeCatalog.Of("smoke no-such-check") is null, "an unknown name has checks");
+        Expect(SmokeCatalog.Of("measure live") is null, "measure live has smoke checks");
+
+        return Task.CompletedTask;
+    }
 
     // The inner client cancels as a short timeout does after the slot and before the guard: nothing reached the
     // network, and the budget counted the request

@@ -27,14 +27,19 @@ internal sealed class SmokeCommand(TimeProvider time)
         return Finish(report, env, target: null, spend: false, output, Console.Error);
     }
 
-    public async Task<int> RunSpendAsync(Func<string, string?> variable)
+    // With a check's name, that check alone, within its own plan
+    public async Task<int> RunSpendAsync(Func<string, string?> variable, string? only = null)
     {
+        var (checks, command) = only is null
+            ? (SmokeCatalog.All, "smoke")
+            : (SmokeCatalog.Only(only) ?? throw new ConfigurationException($"The smoke holds no check {only}."),
+                $"smoke {only}");
         var target = LiveTarget.Read(variable);
         var caps = Caps.Read(variable).Require(target.Models);
         var ledger = Ledger.Read(
             variable("TYPESHIFT_LIVE_LEDGER") is { Length: > 0 } path ? path : Ledger.DefaultPath,
             caps.Prices);
-        if (SmokeCatalog.WorstCase.Refusal(caps, target.Models, ledger.Before) is { } refusal)
+        if (SmokeCatalog.WorstCaseOf(checks, command).Refusal(caps, target.Models, ledger.Before) is { } refusal)
             throw new ConfigurationException($"The plan cannot run: {refusal}.");
 
         var version = typeof(ChatProvider).Assembly
@@ -43,15 +48,15 @@ internal sealed class SmokeCommand(TimeProvider time)
         var account = new BudgetAccount(
             caps,
             ledger.Before,
-            totals => ledger.Record(LedgerEntries.Of("smoke", target, version, totals, time.GetUtcNow())));
+            totals => ledger.Record(LedgerEntries.Of(command, target, version, totals, time.GetUtcNow())));
         await using var env = await SmokeEnvironment.CreateAsync(time, target, account);
         using var wall = new CancellationTokenSource(WallTime, time);
 
         Console.WriteLine(
-            $"Typeshift {version}, smoke --spend: {SmokeCatalog.Plan.Describe(caps.Prices, target.Models)}");
+            $"Typeshift {version}, smoke --spend: {SmokeCatalog.PlanOf(checks, command).Describe(caps.Prices, target.Models)}");
         Console.WriteLine($"Target: {target.Describe()}");
 
-        var report = await new SmokeRunner(env, target, Console.Out).RunAsync(SmokeCatalog.All, wall.Token);
+        var report = await new SmokeRunner(env, target, Console.Out).RunAsync(checks, wall.Token);
 
         return Finish(report, env, target, spend: true, Console.Out, Console.Error);
     }

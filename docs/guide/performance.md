@@ -253,8 +253,8 @@ the ledger it carries.
 | `measure [--quick]` | Every scenario against the loopback on this machine, as a table on the console and JSON under `artifacts/performance`. Exits 1 when a row is `unstable` or a pair differs. |
 | `measure <id>` | One scenario, such as `measure M1`, without a file. An unknown id exits 2. |
 | `smoke --offline` | The checks of each call path against a scripted loopback. |
-| `dry-run smoke` or `dry-run measure live [--model 2] [--row <id>]` | The plan of a live command, with its worst case in tokens and EUR; spends nothing. Exits 1 when the worst case passes a cap. |
-| `smoke --spend` | The same checks against your provider. It spends. |
+| `dry-run smoke [--check <name>]` or `dry-run measure live [--model 2] [--row <id>]` | The plan of a live command, with its worst case in tokens and EUR; spends nothing. Exits 1 when the worst case passes a cap. |
+| `smoke --spend [--check <name>]` | The same checks against your provider. With `--check`, such as `--check cancellation`, only that check runs, within its own plan. It spends. |
 | `measure live --spend [--model 2] [--row <id>]` | The live rows against your provider, on the model of `TYPESHIFT_LIVE_MODEL` or, with `--model 2`, of `TYPESHIFT_LIVE_MODEL_2`. With `--row`, such as `--row M12`, only that id's rows run, within their own plan. A row that fails names the side that failed. It spends. |
 
 Run `measure` with nothing else on the machine, and on a quiet one if a row is flagged. The commands that spend read
