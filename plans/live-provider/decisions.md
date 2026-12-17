@@ -131,3 +131,19 @@ records any number.
 33. **Rejected (low): the join proof relies on the hash order in `ProviderClients.Take`.** The order holds today
     (the reviewer read it), a change that hashes earlier makes the test weaker, not wrong, and guarding it needs a
     seam in `src`. Recorded here so a later change to `ProviderClients` rereads the test.
+
+## Review of LP1-fix (ruled 2026-12-17, phase 3 session)
+
+Reviewer (sonnet) on `bd7a8d62~1..21e75aa2`: 0 high/medium, 5 low. Handlers, the refusal, the key's redaction and
+every output path checked clean. 34, 36 and 37 ride in front of LP4.
+
+34. **Accepted (low): `Redact` and `Describe` default `target` to null,** so a live caller that forgets it prints the
+    host. The parameter becomes required (offline callers pass `null` explicitly).
+35. **Rejected (low): `Chain` walks `InnerException` only.** Every exception printed is redacted, so nothing leaks;
+    only depth is lost.
+36. **Accepted (low): no check pins an IDN host or a non-default port.** One check with an IDN target on port 8443.
+37. **Accepted (low): the redirect check's comment misstates what fails.** Redirect to `127.0.0.1` on another path,
+    so the request counts are what fails with redirects on, and say so.
+38. **Accepted as a limit (low): only the configured host's spellings are hidden,** not a resolved IP or another
+    host in a provider's error body. Ruling 9 covers the configured endpoint; LP5's reviewer greps its output and
+    the spend ledger for any host.
