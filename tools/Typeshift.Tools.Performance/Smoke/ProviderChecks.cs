@@ -136,14 +136,16 @@ internal static class ProviderChecks
         var charged = run.Env.Account.Spent.ChargedAtWorstCase;
         if (run.Env.Loopback is { } loopback) loopback.Delay = TimeSpan.FromMilliseconds(200);
 
+        TimeoutException? timedOut = null;
         try
         {
             await host.RunAsync(SmokeSupport.OneWord, run.Ct);
 
             return SmokeOutcome.Inconclusive("the provider answered within 1 ms");
         }
-        catch (TimeoutException)
+        catch (TimeoutException exception)
         {
+            timedOut = exception;
         }
         finally
         {
@@ -154,8 +156,10 @@ internal static class ProviderChecks
         var retried = await host.WithModelPolicy(ModelPolicy.None).RetryAsync(run.Ct);
 
         var findings = new Findings();
-        findings.Require(entries.Last().Messages.SelectMany(message => message.Contents).OfType<ErrorContent>().Any(),
-            "the run threw TimeoutException and the conversation ends with an ErrorContent entry");
+        findings.Require(timedOut is not null, "the run threw TimeoutException");
+        findings.Require(
+            entries.Last().Messages.SelectMany(message => message.Contents).OfType<ErrorContent>().Any(),
+            "the conversation ends with an ErrorContent entry");
         findings.Require(
             run.Env.Account.Spent.ChargedAtWorstCase > charged,
             "the timed out request was charged its worst case");
