@@ -1,5 +1,6 @@
 #pragma warning disable TYPESHIFT001 // the model policy is experimental, and Native AOT runs it here
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Typeshift;
 using Typeshift.Samples;
 using Typeshift.Samples.Chat;
@@ -103,6 +104,15 @@ var asking = await contact.RunAsync("Write to a company in Vienna.");
 var sent = JsonSerializer.Serialize(asking.Decisions[0], EndpointJsonContext.Default.Decision);
 var question = JsonSerializer.Deserialize(sent, EndpointJsonContext.Default.Decision) as QuestionDecision;
 Expect(question is { Questions: [{ Header: "Company", Options.Count: 2 }] }, sent);
+
+// A whole response that waits crosses JSON too, as AG-UI's conversion writes one, once the options know its content
+var whole = new JsonSerializerOptions(AIJsonUtilities.DefaultOptions);
+whole.AddTypeshiftContentTypes();
+var responseJson = (JsonTypeInfo<ChatResponse>)whole.GetTypeInfo(typeof(ChatResponse));
+var written = JsonSerializer.Serialize(asking, responseJson);
+var read = JsonSerializer.Deserialize(written, responseJson)!;
+Expect(written.Contains("\"decisionRequest\"", StringComparison.Ordinal), written);
+Expect(read.Decisions is [QuestionDecision { Id: var readId }] && readId == question!.Id, written);
 
 var posted = $$"""{"decisionId":"{{question!.Id}}","answers":[{"selected":["Prater Motion"]}]}""";
 var answers = JsonSerializer.Deserialize(posted, EndpointJsonContext.Default.DecisionAnswer)!;
