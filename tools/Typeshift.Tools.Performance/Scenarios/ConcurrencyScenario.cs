@@ -7,12 +7,20 @@ using Typeshift.Tools.Performance.Measuring;
 namespace Typeshift.Tools.Performance.Scenarios;
 
 // M9: many runs at once against a loopback that holds each answer for 200 ms, raw against Typeshift at each level.
-// Each of c workers makes its runs one after the other, so c runs are always in flight. A level reports its
-// throughput against the ideal c / 200 ms and the CPU it used of the machine's cores, so a level the four cores or
-// the server's own limits hold back says so instead of looking like Typeshift's cost
+// Each of c workers makes its runs one after the other, so c runs are always in flight. A level is warmed for each
+// variant, then measured in three repetitions in which raw and Typeshift take turns going first, and its row is the
+// repetition of median throughput; a repetition more than 10% from that median marks the row unstable. A level
+// reports its throughput against the ideal c / 200 ms, the CPU it used of the machine's cores and the most requests
+// the server saw at once during it, so a level the four cores or the server's own limits hold back says so instead of
+// looking like Typeshift's cost
 internal static class ConcurrencyScenario
 {
+    public const int Repetitions = 3;
+
+    private const double Spread = 0.10;
+
     private static readonly TimeSpan Hold = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan ThreadSampling = TimeSpan.FromMilliseconds(10);
     private static readonly ActivitySource Source = new(SpanClock.RunSource);
 
     public static async Task RunAsync(ScenarioContext context, CancellationToken ct)
@@ -35,18 +43,46 @@ internal static class ConcurrencyScenario
             ("Typeshift", token => host.RunAsync(ScenarioContext.Prompt, cancellationToken: token))
         ];
 
-        foreach (var (name, run) in variants)
+        foreach (var level in levels)
         {
-            if (context.Effort.Warmup > 0) await LevelAsync(context, loopback, name, run, 16, waves: 2, ct);
-
-            foreach (var level in levels)
+            if (context.Effort.Warmup > 0)
             {
-                context.Report.Add(await LevelAsync(context, loopback, name, run, level, waves, ct));
+                foreach (var (name, run) in variants) await LevelAsync(context, loopback, name, run, level, 2, ct);
             }
+
+            var repetitions = variants.ToDictionary(variant => variant.Name, _ => new List<ConcurrencyRow>());
+            for (var repetition = 0; repetition < Repetitions; repetition++)
+            {
+                foreach (var (name, run) in Interleaved(variants, repetition))
+                    repetitions[name].Add(await LevelAsync(context, loopback, name, run, level, waves, ct));
+            }
+
+            foreach (var (name, _) in variants) context.Report.Add(Median(repetitions[name]));
         }
     }
 
-    private static async Task<ConcurrencyRow> LevelAsync(
+    // Each repetition starts with the other variant, so a drift of the machine over a level favours neither
+    internal static T[] Interleaved<T>(IReadOnlyList<T> variants, int repetition) =>
+        repetition % 2 == 0 ? [.. variants] : [.. variants.Reverse()];
+
+    // The repetition of median throughput, unstable when another repetition lies more than 10% from it
+    internal static ConcurrencyRow Median(IReadOnlyList<ConcurrencyRow> repetitions)
+    {
+        var ordered = repetitions.OrderBy(row => row.ThroughputPerSecond).ToList();
+        var median = ordered[ordered.Count / 2];
+        var unstable = ordered.Any(row => Math.Abs(row.ThroughputPerSecond - median.ThroughputPerSecond)
+            > Spread * median.ThroughputPerSecond);
+
+        return median with
+        {
+            Unstable = unstable,
+            Note = median.Note is null
+                ? $"median of {ordered.Count}"
+                : $"{median.Note}; median of {ordered.Count}"
+        };
+    }
+
+    internal static async Task<ConcurrencyRow> LevelAsync(
         ScenarioContext context,
         LoopbackProvider loopback,
         string variant,
@@ -56,9 +92,8 @@ internal static class ConcurrencyScenario
         CancellationToken ct)
     {
         var latencies = new double[level * waves];
-        var peakThreads = ThreadPool.ThreadCount;
-        var mostInFlight = loopback.MostInFlight;
         context.Spans.TakeSelfTimes();
+        loopback.ResetMostInFlight();
 
         var gen = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
         var items = ThreadPool.CompletedWorkItemCount;
@@ -67,23 +102,32 @@ internal static class ConcurrencyScenario
         var cpu = Environment.CpuUsage.TotalTime;
         var started = context.Time.GetTimestamp();
 
-        await Task.WhenAll(Enumerable.Range(0, level).Select(worker => Task.Run(async () =>
+        int peakThreads;
+        using (var threads = new PeakGauge(context.Time, () => ThreadPool.ThreadCount, ThreadSampling))
         {
-            for (var wave = 0; wave < waves; wave++)
+            await Task.WhenAll(Enumerable.Range(0, level).Select(worker => Task.Run(async () =>
             {
-                using var activity = Source.StartActivity("perf.run", ActivityKind.Internal, parentContext: default);
-                var begun = context.Time.GetTimestamp();
-                await run(ct);
-                latencies[worker * waves + wave] = context.Time.GetElapsedTime(begun).TotalMilliseconds;
-                Raise(ref peakThreads, ThreadPool.ThreadCount);
-            }
-        }, ct)));
+                for (var wave = 0; wave < waves; wave++)
+                {
+                    using var activity = Source.StartActivity(
+                        "perf.run",
+                        ActivityKind.Internal,
+                        parentContext: default);
+                    var begun = context.Time.GetTimestamp();
+                    await run(ct);
+                    latencies[worker * waves + wave] = context.Time.GetElapsedTime(begun).TotalMilliseconds;
+                }
+            }, ct)));
+
+            peakThreads = threads.Peak;
+        }
 
         var wall = context.Time.GetElapsedTime(started);
         var cpuUsed = Environment.CpuUsage.TotalTime - cpu;
         var allocated = GC.GetTotalAllocatedBytes(precise: true) - bytes;
         var runs = level * waves;
         var self = context.Spans.TakeSelfTimes().Where(time => !double.IsNaN(time)).ToList();
+        var inFlight = loopback.MostInFlight;
 
         var utilisation = cpuUsed / (wall * Environment.ProcessorCount);
         var throughput = runs / wall.TotalSeconds;
@@ -106,11 +150,13 @@ internal static class ConcurrencyScenario
             (GC.CollectionCount(1) - gen.Item2) * 1000.0 / runs,
             (GC.CollectionCount(2) - gen.Item3) * 1000.0 / runs,
             self.Count > 0 ? Statistics.Median(self) : null,
-            Verdict(utilisation, throughput, ideal, level, loopback.MostInFlight));
+            inFlight,
+            Unstable: false,
+            Verdict(utilisation, throughput, ideal, level, inFlight));
     }
 
     // Says what held the level back, when something did, so a number is never read as Typeshift's alone
-    private static string? Verdict(double utilisation, double throughput, double ideal, int level, int inFlight)
+    internal static string? Verdict(double utilisation, double throughput, double ideal, int level, int inFlight)
     {
         if (utilisation >= 0.8)
         {
@@ -123,16 +169,5 @@ internal static class ConcurrencyScenario
             return string.Create(CultureInfo.InvariantCulture, $"the server saw {inFlight} in flight");
 
         return throughput < 0.8 * ideal ? "below 80% of ideal, CPU not the limit: ramp-up or connections" : null;
-    }
-
-    private static void Raise(ref int most, int value)
-    {
-        var seen = Volatile.Read(ref most);
-        while (value > seen)
-        {
-            var previous = Interlocked.CompareExchange(ref most, value, seen);
-            if (previous == seen) return;
-            seen = previous;
-        }
     }
 }

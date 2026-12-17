@@ -16,7 +16,7 @@ internal sealed class Report(string version, Effort effort)
 
     public IReadOnlyList<ConcurrencyRow> Concurrency => _concurrency;
 
-    public bool AnyUnstable => _rows.Any(row => row.Unstable);
+    public bool AnyUnstable => _rows.Any(row => row.Unstable) || _concurrency.Any(row => row.Unstable);
 
     public void Add(MeasureRow row) => _rows.Add(row);
 
@@ -107,7 +107,7 @@ internal sealed class Report(string version, Effort effort)
                 $"| {row.IdealPerSecond:F1} | {row.P50Ms:F1} | {row.P95Ms:F1} | {row.CpuUtilisation:P0} ",
                 $"| {row.PeakThreads} | {row.LockContentionPerRun:F2} | {row.WorkItemsPerRun:F1} ",
                 $"| {Count(row.BytesPerRun)} | {row.Gen0Per1000:F0} / {row.Gen1Per1000:F0} / {row.Gen2Per1000:F0} ",
-                $"| {Us(row.SelfMedianUs)} | {row.Note} |"));
+                $"| {Us(row.SelfMedianUs)} | {Note(row)} |"));
         }
     }
 
@@ -119,6 +119,9 @@ internal sealed class Report(string version, Effort effort)
         var (low, high) = Statistics.MedianInterval(differences);
         return new Difference(Statistics.Median(differences), low, high);
     }
+
+    private static string Note(ConcurrencyRow row) =>
+        string.Join(" ", new[] { row.Unstable ? "unstable" : null, row.Note }.Where(part => part is not null));
 
     private static string Note(MeasureRow row) =>
         string.Join(" ", new[] { row.Unstable ? "unstable" : null, row.Note }.Where(part => part is not null));

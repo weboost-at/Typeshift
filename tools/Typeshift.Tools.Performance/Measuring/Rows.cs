@@ -60,6 +60,8 @@ internal sealed record ConcurrencyRow(
     double Gen1Per1000,
     double Gen2Per1000,
     double? SelfMedianUs,
+    int ServerMostInFlight,
+    bool Unstable,
     string? Note);
 
 internal sealed record MeasureReport(

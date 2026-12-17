@@ -26,7 +26,7 @@ internal sealed class LoopbackProvider : IAsyncDisposable
     private int _inFlight;
     private int _mostInFlight;
     private int _lastOutputCap;
-    private byte[] _lastBody = [];
+    private readonly List<byte[]> _bodies = [];
 
     public LoopbackProvider(TimeProvider time) => _time = time;
 
@@ -59,13 +59,25 @@ internal sealed class LoopbackProvider : IAsyncDisposable
 
     public int MostInFlight => Volatile.Read(ref _mostInFlight);
 
+    // Starts the peak again from the requests in flight now, so a level of a scenario reads its own
+    public void ResetMostInFlight() => Volatile.Write(ref _mostInFlight, Volatile.Read(ref _inFlight));
+
     // The max_completion_tokens of the last request, 0 when it named none
     public int LastOutputCap => Volatile.Read(ref _lastOutputCap);
 
-    // Keeps the body of the last request while set, for the check that two variants send the same request
+    // Keeps the body of every request while set, for the check that two variants send the same requests
     public bool CaptureBodies { get; set; }
 
-    public byte[] LastBody => Volatile.Read(ref _lastBody);
+    // The bodies captured since the last call, in the order they arrived
+    public IReadOnlyList<byte[]> TakeBodies()
+    {
+        lock (_bodies)
+        {
+            var taken = _bodies.ToArray();
+            _bodies.Clear();
+            return taken;
+        }
+    }
 
     public void Enqueue(LoopbackReply reply) => _enqueued.Enqueue(reply);
 
@@ -131,7 +143,10 @@ internal sealed class LoopbackProvider : IAsyncDisposable
 
         var request = LoopbackRequest.Read(body.GetBuffer().AsMemory(0, (int)body.Length));
         Volatile.Write(ref _lastOutputCap, request.OutputCap);
-        if (CaptureBodies) Volatile.Write(ref _lastBody, body.ToArray());
+        if (CaptureBodies)
+        {
+            lock (_bodies) _bodies.Add(body.ToArray());
+        }
 
         if (Hold is { } hold) await hold.WaitAsync(ct);
         if (Delay > TimeSpan.Zero) await Task.Delay(Delay, _time, ct);

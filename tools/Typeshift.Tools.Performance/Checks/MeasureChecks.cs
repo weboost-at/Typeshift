@@ -31,6 +31,16 @@ internal sealed partial class SelfCheck
         (nameof(Given_A_Trace_Without_A_Run_The_Clock_Drops_It), Given_A_Trace_Without_A_Run_The_Clock_Drops_It),
         (nameof(Given_An_Id_Of_M2_It_Runs_M1_And_An_Unknown_Id_Exits_2),
             Given_An_Id_Of_M2_It_Runs_M1_And_An_Unknown_Id_Exits_2),
+        (nameof(Given_A_Server_That_Saw_One_Request_At_A_Time_The_Level_Of_16_Says_So),
+            Given_A_Server_That_Saw_One_Request_At_A_Time_The_Level_Of_16_Says_So),
+        (nameof(Given_Levels_One_After_The_Other_Each_Reads_Its_Own_Peak_Of_Requests_In_Flight),
+            Given_Levels_One_After_The_Other_Each_Reads_Its_Own_Peak_Of_Requests_In_Flight),
+        (nameof(Given_A_Burst_Of_Threads_The_Peak_Is_Sampled_During_It),
+            Given_A_Burst_Of_Threads_The_Peak_Is_Sampled_During_It),
+        (nameof(Given_Repetitions_The_Level_Is_The_Median_And_A_Spread_Over_10_Percent_Is_Unstable),
+            Given_Repetitions_The_Level_Is_The_Median_And_A_Spread_Over_10_Percent_Is_Unstable),
+        (nameof(Given_Repetitions_Of_A_Level_Each_Variant_Goes_First_In_Turn),
+            Given_Repetitions_Of_A_Level_Each_Variant_Goes_First_In_Turn),
         (nameof(Given_A_And_B_The_Request_Bodies_Are_The_Same), Given_A_And_B_The_Request_Bodies_Are_The_Same),
         (nameof(Given_Each_Scenario_Its_Runs_Make_The_Model_Calls_It_Names),
             Given_Each_Scenario_Its_Runs_Make_The_Model_Calls_It_Names),
@@ -178,9 +188,125 @@ internal sealed partial class SelfCheck
         Expect(exit == 2, $"an unknown id exits {exit}");
     }
 
+    private Task Given_A_Server_That_Saw_One_Request_At_A_Time_The_Level_Of_16_Says_So()
+    {
+        var verdict = ConcurrencyScenario.Verdict(utilisation: 0.1, throughput: 5, ideal: 80, level: 16, inFlight: 1);
+
+        Expect(verdict == "the server saw 1 in flight", $"the verdict reads '{verdict}'");
+        return Task.CompletedTask;
+    }
+
+    private async Task Given_Levels_One_After_The_Other_Each_Reads_Its_Own_Peak_Of_Requests_In_Flight()
+    {
+        using var spans = new SpanClock();
+        var context = new ScenarioContext(
+            time,
+            new Sampler(time, spans, Effort.Smoke),
+            new Report("", Effort.Smoke),
+            spans);
+        var loopback = new LoopbackProvider(time) { Delay = TimeSpan.FromMilliseconds(100) };
+        await using var rig = await context.RigAsync(loopback);
+        await using var host = rig.Host<PlainAgent>();
+        Task Run(CancellationToken token) => host.RunAsync(ScenarioContext.Prompt, cancellationToken: token);
+
+        var none = CancellationToken.None;
+        var wide = await ConcurrencyScenario.LevelAsync(context, loopback, "Typeshift", Run, 4, 1, none);
+        var single = await ConcurrencyScenario.LevelAsync(context, loopback, "Typeshift", Run, 1, 1, none);
+
+        Expect(wide.ServerMostInFlight > 1, $"four workers made the server see {wide.ServerMostInFlight} at once");
+        Expect(single.ServerMostInFlight == 1, $"one worker after them: the server saw {single.ServerMostInFlight}");
+    }
+
+    private async Task Given_A_Burst_Of_Threads_The_Peak_Is_Sampled_During_It()
+    {
+        var reading = 3;
+        using var gauge = new PeakGauge(time, () => Volatile.Read(ref reading), TimeSpan.FromMilliseconds(5));
+
+        Volatile.Write(ref reading, 7);
+        await Task.Delay(TimeSpan.FromMilliseconds(100), time);
+        Volatile.Write(ref reading, 3);
+        var peak = gauge.Peak;
+
+        Expect(peak == 7, $"the peak of a burst that ended before the run did reads {peak}");
+    }
+
+    private Task Given_Repetitions_The_Level_Is_The_Median_And_A_Spread_Over_10_Percent_Is_Unstable()
+    {
+        var steady = ConcurrencyScenario.Median([Level(100), Level(104), Level(97)]);
+        var spread = ConcurrencyScenario.Median([Level(100), Level(150), Level(104)]);
+        var report = new Report("", Effort.Smoke);
+        report.Add(spread);
+
+        Expect(steady.ThroughputPerSecond == 100, $"the median of 100, 104 and 97 is {steady.ThroughputPerSecond}");
+        Expect(!steady.Unstable, "repetitions within 10% are unstable");
+        Expect(spread.ThroughputPerSecond == 104, $"the median of 100, 150 and 104 is {spread.ThroughputPerSecond}");
+        Expect(spread.Unstable, "a repetition 44% from the median is stable");
+        Expect(report.AnyUnstable, "an unstable level does not count in the report");
+        return Task.CompletedTask;
+    }
+
+    private Task Given_Repetitions_Of_A_Level_Each_Variant_Goes_First_In_Turn()
+    {
+        string[] variants = ["raw", "Typeshift"];
+
+        var first = ConcurrencyScenario.Interleaved(variants, 0);
+        var second = ConcurrencyScenario.Interleaved(variants, 1);
+        var third = ConcurrencyScenario.Interleaved(variants, 2);
+
+        Expect(first.SequenceEqual(["raw", "Typeshift"]), $"the first repetition runs {string.Join(", ", first)}");
+        Expect(second.SequenceEqual(["Typeshift", "raw"]), $"the second runs {string.Join(", ", second)}");
+        Expect(third.SequenceEqual(first), $"the third runs {string.Join(", ", third)}");
+        return Task.CompletedTask;
+    }
+
+    private static ConcurrencyRow Level(double throughput) =>
+        new("raw", 4, 40, throughput, 20, 200, 210, 0.1, 8, 0, 0, 0, 0, 0, 0, null, 4, Unstable: false, Note: null);
+
+    // Every request of A and of B, for each shape a scenario compares: a plain run, a run on a stored conversation, a
+    // stream, tool runs of one and four rounds, and a stored history against the same history sent by hand
     private async Task Given_A_And_B_The_Request_Bodies_Are_The_Same()
     {
-        foreach (var rounds in new[] { 0, 1 })
+        var none = CancellationToken.None;
+        await using var plain = await ScenarioRig.CreateAsync(new LoopbackProvider(time) { CaptureBodies = true });
+        await using var plainHost = plain.Host<PlainAgent>();
+        var plainRaw = await plain.RawAsync(plainHost);
+
+        await SameBodiesAsync(
+            "a run (M1)",
+            plain.Loopback,
+            () => plainRaw.AskAsync(ScenarioContext.Prompt, CancellationToken.None),
+            () => plainHost.RunAsync(ScenarioContext.Prompt));
+        await SameBodiesAsync(
+            "a run with a conversation (M2)",
+            plain.Loopback,
+            () => plainHost.RunAsync(ScenarioContext.Prompt),
+            () => plainHost.WithConversationId(Guid.CreateVersion7()).RunAsync(ScenarioContext.Prompt));
+        await SameBodiesAsync(
+            "a stream (M3)",
+            plain.Loopback,
+            async () => await plainRaw.StreamAsync(ScenarioContext.Prompt, none).ToChatResponseAsync(none),
+            async () => await plainHost.RunStreamingAsync(ScenarioContext.Prompt, none).ToChatResponseAsync(none));
+
+        foreach (var entries in new[] { 0, 3, 100 })
+        {
+            var history = Seeds.Messages(entries);
+            var conversation = Guid.Empty;
+            await SameBodiesAsync(
+                $"a history of {entries} entries (M5)",
+                plain.Loopback,
+                () => plainRaw.Client.GetResponseAsync(
+                    [.. history, new(ChatRole.User, ScenarioContext.Prompt)],
+                    plainRaw.Options,
+                    CancellationToken.None),
+                () => plainHost.WithConversationId(conversation).RunAsync(ScenarioContext.Prompt),
+                prepare: async () =>
+                {
+                    conversation = Guid.CreateVersion7();
+                    await Seeds.StoreAsync(plain.Store, conversation, entries, time, CancellationToken.None);
+                });
+        }
+
+        foreach (var rounds in new[] { 0, 1, 4 })
         {
             var loopback = new LoopbackProvider(time)
             {
@@ -193,15 +319,40 @@ internal sealed partial class SelfCheck
             await using var host = rig.Host<ToolAgent>();
             var raw = await rig.RawAsync(host);
 
-            await raw.AskAsync(ScenarioContext.Prompt, CancellationToken.None);
-            var a = loopback.LastBody;
-            await host.RunAsync(ScenarioContext.Prompt);
-            var b = loopback.LastBody;
+            await SameBodiesAsync(
+                $"a run of {rounds} tool rounds (M4)",
+                loopback,
+                () => raw.AskAsync(ScenarioContext.Prompt, CancellationToken.None),
+                () => host.RunAsync(ScenarioContext.Prompt));
+        }
+    }
 
-            var (textA, textB) = (Normalized(a), Normalized(b));
+    private async Task SameBodiesAsync(
+        string shape,
+        LoopbackProvider loopback,
+        Func<Task> a,
+        Func<Task> b,
+        Func<Task>? prepare = null)
+    {
+        if (prepare is not null) await prepare();
+        loopback.TakeBodies();
+        await a();
+        var bodiesA = loopback.TakeBodies();
+
+        if (prepare is not null) await prepare();
+        loopback.TakeBodies();
+        await b();
+        var bodiesB = loopback.TakeBodies();
+
+        Expect(bodiesA.Count > 0, $"{shape}: A sent no request");
+        Expect(bodiesA.Count == bodiesB.Count, $"{shape}: A sent {bodiesA.Count} requests and B {bodiesB.Count}");
+
+        for (var index = 0; index < bodiesA.Count; index++)
+        {
+            var (textA, textB) = (Normalized(bodiesA[index]), Normalized(bodiesB[index]));
             var at = textA.Zip(textB, (x, y) => x == y).TakeWhile(same => same).Count();
 
-            Expect(textA == textB, $"with {rounds} tool rounds, the bodies differ at {at}: A "
+            Expect(textA == textB, $"{shape}: request {index + 1} differs at {at}: A "
                 + $"{textA[Math.Max(0, at - 40)..Math.Min(textA.Length, at + 80)]} and B "
                 + textB[Math.Max(0, at - 40)..Math.Min(textB.Length, at + 80)]);
         }
@@ -281,6 +432,10 @@ internal sealed partial class SelfCheck
         Expect(expected.All(ids.Contains), $"the report holds rows {string.Join(", ", ids)} of M0 to M11");
         Expect(report.Concurrency.Count > 0, "no row for the concurrency scenario");
         Expect(report.Concurrency.All(row => row.CpuUtilisation > 0), "a concurrency row without CPU utilisation");
+        Expect(
+            report.Concurrency.Chunk(2).All(pair => pair[0].Variant == "raw" && pair[1].Variant == "Typeshift"
+                && pair[0].Concurrency == pair[1].Concurrency),
+            "a level does not hold raw and Typeshift side by side");
         Expect(report.Rows.All(row => row.Pairs == 3), "a scenario took other than three runs of a variant");
     }
 
