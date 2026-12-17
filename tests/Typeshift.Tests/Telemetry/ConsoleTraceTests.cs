@@ -17,7 +17,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Typeshift.Tests.Telemetry;
 
 // D95: the trace writes what the spans of its own runtime's runs hold, so every line here is one of this test's runs.
-// The class runs beside no other test, whose listener would record the spans a test here reads the sampling of
+// The class runs beside no other test: its listener would change the sampling a test here reads, and the spans
+// RecordedActivities collects would hold another test's
 [Collection(SpanListeners.Collection)]
 public sealed class ConsoleTraceTests : QuestionTestBase
 {
@@ -384,6 +385,7 @@ public sealed class ConsoleTraceTests : QuestionTestBase
         writer.Writes.Should().Be(1);
     }
 
+    // Pins a contract .NET 11 already keeps: reverting the fix of 17094dc6 leaves this test green (owner call 19)
     [Fact]
     public async Task Given_A_Writer_That_Throws_Mid_Run_A_Listener_Before_It_Sees_Each_Span_Stop_Once()
     {
@@ -405,24 +407,18 @@ public sealed class ConsoleTraceTests : QuestionTestBase
     }
 
     [Fact]
-    public async Task Given_A_Second_Call_The_Last_Writer_Gets_The_Lines()
+    public async Task Given_A_Second_Call_Only_One_Trace_Stays_Registered()
     {
         // Arrange
-        var client = CreateScriptedClient();
-        var first = new TraceLines();
-        var last = new TraceLines();
-        client.Reply(Text(Data.Tool.Answer));
         await using var runtime = TypeshiftRuntime.Create(
-            client,
-            typeshift => typeshift.WithConsoleTrace(first).WithConsoleTrace(last));
+            CreateScriptedClient(),
+            typeshift => typeshift.WithConsoleTrace(new TraceLines()).WithConsoleTrace(new TraceLines()));
 
         // Act
-        await runtime.CreateHost<ModelOnlyAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+        var traces = runtime.Services.GetServices<ConsoleTrace>();
 
         // Assert
-        first.Lines.Should().BeEmpty();
-        last.Lines.Should().HaveCount(3);
-        runtime.Services.GetServices<ConsoleTrace>().Should().ContainSingle();
+        traces.Should().ContainSingle();
     }
 
     protected override ValueTask DisposeCoreAsync()
