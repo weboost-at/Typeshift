@@ -73,7 +73,7 @@ internal sealed partial class SelfCheck
 
     // measure live with a loopback in the provider's place: the command ends without a stop, every first request of
     // L1 and every call of L5 reports its input tokens, L2 to L4 each have a row for the stand-in and the loopback, and
-    // every run of L4 called the tool
+    // at least one run of L4 called the tool, which its row counts
     private async Task Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row()
     {
         using var output = new StringWriter();
