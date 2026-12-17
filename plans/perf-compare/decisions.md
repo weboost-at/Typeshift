@@ -203,3 +203,16 @@ before `check` and any spend.
     model's worst case (1.08 qwen, 1.71 glm), lowering only.
 69. **`check.sh full` ran on the tree before its commits**, not at `24ba495c`: PC6's own full check covers it.
 70. **`docs/guide/performance.md:94` says "the cancelled turn" for M11**: PC6 writes "the cancelled user turn".
+
+## Review of PC4-fix (`fbb75336..24ba495c`, reviewer opus, no high or medium)
+
+Every live request path goes through `RowLimit` and the budget client; the refusal reads the caps after lowering.
+
+71. **`Plan.Refusal` skips the lifetime token caps minus the ledger (low): accepted**, both comparisons beside the EUR
+    ledger check, with `check` entries.
+72. **`LiveRows.Exhausted` follows only `InnerException` (low): accepted**, also walks
+    `AggregateException.InnerExceptions`.
+73. **`smoke --spend` makes no preflight refusal (low): accepted**, it calls `Plan.Refusal` as `dry-run smoke` does.
+74. **The refusal check misses the output-token cap and the ledger-left branch (low): accepted**, two theory entries.
+
+71-74 go to PC6 as its first offline step with 64-65, before `check` and any spend.
