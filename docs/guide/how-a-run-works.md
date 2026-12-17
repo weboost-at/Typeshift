@@ -130,8 +130,8 @@ tokens are the part you can change.
 - **Built-in tools.** `UseQuestions()` adds the tool `ask_user`, which
   [asks the user](./tool-approval.md#asking-the-user), and a [sub-agent or a handoff](./multi-agent.md) is a tool of
   its own as well. Each is one more schema in every request of the agents that offer it: about 550 input tokens for
-  `ask_user` and 470 for a sub-agent in the same measurement. A run without a conversation id is not offered
-  `ask_user`, so it pays nothing for it.
+  `ask_user` and 470 for a sub-agent in the same measurement. A run pays for `ask_user` only where the linked section
+  says the tool is offered.
 - **Structured output.** `RunAsync<T>` sends the JSON schema of `T` as the response format, which the measured
   provider did not count as input tokens. Another provider may count it.
 - **A stored conversation.** The model sees the whole stored history on each call until
