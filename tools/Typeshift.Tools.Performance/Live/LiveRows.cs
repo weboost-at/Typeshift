@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.AI;
 using Typeshift.Tools.Performance.Agents;
 using Typeshift.Tools.Performance.Agents.Live;
+using Typeshift.Tools.Performance.Budget;
 using Typeshift.Tools.Performance.Loopback;
 using Typeshift.Tools.Performance.Measuring;
 using Typeshift.Tools.Performance.Plain;
@@ -14,13 +15,16 @@ namespace Typeshift.Tools.Performance.Live;
 
 // The rows of measure live that time a run, as plain and Typeshift pairs: M1, M3, M4 at one and eight rounds, M5 at
 // three lengths, M6, M7 and M12, each for the source that answers, with the sizes of LiveSizes. A pair's questions end
-// with one tag, so that both variants' prefixes stay cacheable
+// with one tag, so that both variants' prefixes stay cacheable. A row that fails is reported and the next one goes on,
+// unless the budget or the wall time stopped it, which stops the command
 internal sealed class LiveRows(
     TimeProvider time,
     SpanClock spans,
     UsageTap tap,
     Report report,
     Func<LiveSizes.Row, Effort> effort,
+    RowLimit limit,
+    Action<string, Exception> onFailed,
     LoopbackProvider? standIn = null)
 {
     private const string Question = ScenarioContext.Prompt;
@@ -30,17 +34,61 @@ internal sealed class LiveRows(
 
     public async Task RunAsync(RigSource source, CancellationToken ct)
     {
-        await RunAsync(source, LiveSizes.Run, ct);
-        await StreamAsync(source, ct);
-        await ToolAsync(source, LiveSizes.OneRound, rounds: 1, ct);
-        await ToolAsync(source, LiveSizes.EightRounds, rounds: ChainToolset.Rounds, ct);
+        await RowAsync(source, LiveSizes.Run, "a run", () => RunAsync(source, LiveSizes.Run, ct), ct);
+        await RowAsync(source, LiveSizes.Stream, "streaming", () => StreamAsync(source, ct), ct);
+        await RowAsync(
+            source,
+            LiveSizes.OneRound,
+            "1 tool round",
+            () => ToolAsync(source, LiveSizes.OneRound, rounds: 1, ct),
+            ct);
+        await RowAsync(
+            source,
+            LiveSizes.EightRounds,
+            $"{ChainToolset.Rounds} tool rounds",
+            () => ToolAsync(source, LiveSizes.EightRounds, rounds: ChainToolset.Rounds, ct),
+            ct);
 
-        foreach (var entries in LiveSizes.HistoryEntries) await HistoryAsync(source, entries, ct);
+        foreach (var entries in LiveSizes.HistoryEntries)
+        {
+            await RowAsync(
+                source,
+                LiveSizes.History(entries),
+                $"{entries.ToString(CultureInfo.InvariantCulture)} entries",
+                () => HistoryAsync(source, entries, ct),
+                ct);
+        }
 
-        await CompactionAsync(source, ct);
-        await SubAgentAsync(source, ct);
-        await StructuredAsync(source, ct);
+        await RowAsync(source, LiveSizes.Compaction, "compaction", () => CompactionAsync(source, ct), ct);
+        await RowAsync(source, LiveSizes.SubAgent, "sub-agent", () => SubAgentAsync(source, ct), ct);
+        await RowAsync(source, LiveSizes.Structured, "structured output", () => StructuredAsync(source, ct), ct);
     }
+
+    // One row within its planned requests: a failure, M12's answer that is no valid JSON among them, is the row's
+    // alone. The usage of runs the row left behind is dropped with it
+    public async Task GuardedAsync(string row, int planned, Func<Task> run, CancellationToken ct)
+    {
+        limit.Begin(planned);
+        try
+        {
+            await run();
+        }
+        catch (Exception exception) when (!ct.IsCancellationRequested && !Exhausted(exception))
+        {
+            onFailed(row, exception);
+        }
+        finally
+        {
+            tap.Clear();
+        }
+    }
+
+    // The budget refused a request, which a run may wrap: no later row could run either
+    private static bool Exhausted(Exception exception) =>
+        exception is BudgetExhaustedException || (exception.InnerException is { } inner && Exhausted(inner));
+
+    private Task RowAsync(RigSource source, LiveSizes.Row size, string name, Func<Task> run, CancellationToken ct) =>
+        GuardedAsync($"{size.Id} {name}, {source.Name}", size.RequestsAt(effort(size)), run, ct);
 
     private async Task RunAsync(RigSource source, LiveSizes.Row size, CancellationToken ct)
     {

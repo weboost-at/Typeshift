@@ -31,6 +31,30 @@ internal sealed record Plan(string Command, int Requests, long InputTokens, long
     // The worst case of the plan at the prices of each model it calls, or none without prices
     public decimal? Eur(PriceBook? prices, string model) => prices?.For(model)?.Cost(InputTokens, 0, OutputTokens);
 
+    // The first cap the plan's worst case passes, at the dearest model it calls, or none: dry-run fails on it, and a
+    // live command refuses before its first request
+    public string? Refusal(Caps caps, IEnumerable<string> models, decimal ledgerEur)
+    {
+        var worst = models.Select(model => Eur(caps.Prices, model)).Max();
+        var left = caps.BudgetEur - ledgerEur;
+
+        return worst switch
+        {
+            _ when Requests > caps.Requests =>
+                Invariant($"{Requests:N0} requests pass the cap of {caps.Requests:N0}"),
+            _ when InputTokens > caps.InputTokens =>
+                Invariant($"{InputTokens:N0} input tokens at worst pass the cap of {caps.InputTokens:N0}"),
+            _ when OutputTokens > caps.OutputTokens =>
+                Invariant($"{OutputTokens:N0} output tokens at worst pass the cap of {caps.OutputTokens:N0}"),
+            null => null,
+            _ when worst > caps.RunEur =>
+                Invariant($"{worst:0.0000} EUR at worst passes the run cap of {caps.RunEur:0.00} EUR"),
+            _ when worst > left => Invariant(
+                $"{worst:0.0000} EUR at worst passes the {Math.Max(0, left):0.0000} EUR the ledger has left"),
+            _ => null
+        };
+    }
+
     public string Describe(PriceBook? prices, IEnumerable<string> models)
     {
         var eur = string.Concat(models.Select(model => Eur(prices, model) is { } cost
@@ -42,6 +66,8 @@ internal sealed record Plan(string Command, int Requests, long InputTokens, long
             $"This plan calls the provider {Requests:N0} times and may use up to {InputTokens:N0} input and "
             + $"{OutputTokens:N0} output tokens{eur}.");
     }
+
+    private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
     private static long Length(AIContent content) =>
         content switch

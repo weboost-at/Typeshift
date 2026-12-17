@@ -23,8 +23,15 @@ internal static class LiveSizes
     private const int CharactersPerToken = 3;
     private const int Room = 600;
 
-    // T1: five shapes of a first request, one run of each side, and up to three more calls where a model uses a tool
-    public const int ShapeRequests = 12;
+    // T1: the first request of five shapes, plain and Typeshift for four of them and Typeshift alone for the
+    // questions; then on each side the answer after the tool call of the tools shape (2), and the sub-agent's request
+    // and the caller's answer after it (4); and room for a model that calls a tool once more on each side of both, and
+    // for one that calls ask_user with arguments the run sends back as an error, so that it asks once more
+    public const int ShapeFirstRequests = 9;
+    public const int ShapeFollowUps = 2 + 4;
+    public const int AskUserRetry = 1;
+    public const int ShapeMargin = 2 + 4 + AskUserRetry;
+    public const int ShapeRequests = ShapeFirstRequests + ShapeFollowUps + ShapeMargin;
     public const int ShapeInputPerRequest = 800;
 
     // One summary call over the whole history, then the answer over what it was brought down to
@@ -55,7 +62,10 @@ internal static class LiveSizes
     // The pairs of a row as an effort, which a check's smaller one replaces
     public sealed record Row(string Id, int Warmup, int Pairs, int CallsPerRun, int InputPerRequest)
     {
-        public int Requests => 2 * (Warmup + Pairs) * CallsPerRun;
+        public int Requests => RequestsAt(Effort);
+
+        // A run of A and one of B for each warm-up and each measured pair, as the sampler makes them
+        public int RequestsAt(Effort effort) => 2 * (effort.Warmup + effort.MaxPairs) * CallsPerRun;
 
         public Effort Effort => new("live", Warmup, TimeSpan.Zero, TimeSpan.Zero, Pairs, Pairs, Pairs, Strict: false);
     }

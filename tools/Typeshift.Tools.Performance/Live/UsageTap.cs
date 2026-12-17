@@ -61,6 +61,13 @@ internal sealed class UsageTap(IChatClient inner) : DelegatingChatClient(inner)
     // The tokens of every request the run of this trace made, or null when it made none that reported usage
     public RunUsage? Take(ActivityTraceId trace) => _byRun.TryRemove(trace, out var usage) ? usage : null;
 
+    // At the end of a row: the usage of requests no measured run took, such as a run's that failed, goes with it
+    public void Clear()
+    {
+        _seen.Clear();
+        _byRun.Clear();
+    }
+
     private void Seen(ActivityTraceId? trace, UsageDetails? usage)
     {
         _seen.Enqueue(usage);

@@ -70,7 +70,7 @@ internal static class PolicyScenarios
             "plain / Typeshift",
             await context.Sampler.PairAsync(a, b, ct),
             note: "First is the time from Cancel() to the exception; the next run follows at once, plain on a list "
-                + "of messages that holds the cancelled turn, Typeshift on its conversation");
+                + "of messages that holds the cancelled user turn, Typeshift on its conversation");
     }
 
     // Cancels the stream at its first update and times the exception; the next run then starts and answers at once,

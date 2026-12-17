@@ -92,25 +92,80 @@ internal sealed partial class SelfCheck
             Given_Each_Scenario_It_Runs_Three_Times_Without_Error),
         (nameof(Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row),
             Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row),
-        (nameof(Given_A_Provider_That_Cannot_Be_Reached_Measure_Live_Stops_And_Prints_Its_Spend),
-            Given_A_Provider_That_Cannot_Be_Reached_Measure_Live_Stops_And_Prints_Its_Spend),
+        (nameof(Given_A_Provider_That_Cannot_Be_Reached_Each_Live_Row_Fails_And_It_Prints_Its_Spend),
+            Given_A_Provider_That_Cannot_Be_Reached_Each_Live_Row_Fails_And_It_Prints_Its_Spend),
+        (nameof(Given_The_Stand_In_T1_Makes_The_Requests_Its_Plan_Counts),
+            Given_The_Stand_In_T1_Makes_The_Requests_Its_Plan_Counts),
+        (nameof(Given_A_Row_That_Passes_Its_Plan_By_Half_It_Fails_And_The_Next_Rows_Go_On),
+            Given_A_Row_That_Passes_Its_Plan_By_Half_It_Fails_And_The_Next_Rows_Go_On),
         .. PlainChecks()
     ];
 
-    // A connection refused names the address it tried, which the stop redacts like the configured host
-    private async Task Given_A_Provider_That_Cannot_Be_Reached_Measure_Live_Stops_And_Prints_Its_Spend()
+    // A connection refused names the address it tried, which each row's failure redacts like the configured host; the
+    // loopback's rows, which run first, are filled all the same
+    private async Task Given_A_Provider_That_Cannot_Be_Reached_Each_Live_Row_Fails_And_It_Prints_Its_Spend()
     {
         using var output = new StringWriter();
 
         var exit = await new LiveMeasureCommand(time, Effort.Smoke, output).RunOfflineAsync(unreachable: true);
 
         var text = output.ToString();
-        var stopped = text.Split('\n').FirstOrDefault(line => line.StartsWith("Stopped:", StringComparison.Ordinal));
+        var failed = text.Split('\n').Where(line => line.StartsWith("Failed:", StringComparison.Ordinal)).ToList();
+        var loopback = text.Split('\n').Count(line => line.StartsWith("| M", StringComparison.Ordinal)
+            && line.Contains(", loopback ", StringComparison.Ordinal));
         Expect(exit == 1, $"measure live exited {exit}");
-        Expect(stopped is not null, "it did not stop");
+        Expect(failed.Count == 11, $"{failed.Count} rows failed, not T1 and the 10 rows of the stand-in");
+        Expect(loopback == 10, $"{loopback} lines of the loopback, not 10");
         Expect(text.Contains("Spent:", StringComparison.Ordinal), "it did not print its spend");
-        Expect(!text.Contains("127.0.0.1", StringComparison.Ordinal), $"it holds the address: {stopped}");
-        Expect(stopped!.Contains("[endpoint]", StringComparison.Ordinal), $"it hid no endpoint: {stopped}");
+        Expect(!text.Contains("127.0.0.1", StringComparison.Ordinal), $"it holds the address: {text}");
+        Expect(
+            failed.All(line => line.Contains("[endpoint]", StringComparison.Ordinal)),
+            $"a failure hid no endpoint: {string.Join(" / ", failed)}");
+    }
+
+    // The first requests of T1 and the calls that follow a tool call, against a stand-in that calls a tool once, are
+    // the plan's count without its margin, but for ask_user: the stand-in calls it with the order's arguments, which
+    // the run sends back, so the questions agent asks once more
+    private async Task Given_The_Stand_In_T1_Makes_The_Requests_Its_Plan_Counts()
+    {
+        await using var standIn = new LoopbackProvider(time)
+        {
+            DefaultToolArguments = LiveMeasureCommand.StandInArguments
+        };
+        await standIn.StartAsync();
+        var factory = new ClientFactory();
+        var tap = new UsageTap(factory.CreateLoopback(standIn.Endpoint, LoopbackProvider.DefaultModel));
+        await using var rig = await ScenarioRig.CreateAsync(new LoopbackProvider(time), (factory, tap));
+
+        await new TokenTable(tap, TextWriter.Null).RunAsync(rig, CancellationToken.None);
+
+        var planned = LiveSizes.ShapeFirstRequests + LiveSizes.ShapeFollowUps + LiveSizes.AskUserRetry;
+        Expect(standIn.Requests == planned, $"T1 made {standIn.Requests} requests, its plan counts {planned}");
+    }
+
+    // A stand-in that calls tools for four rounds makes the rows with tools pass their plan by more than half: each of
+    // them fails, T1 among them, while the rows without tools after them run and fill their lines
+    private async Task Given_A_Row_That_Passes_Its_Plan_By_Half_It_Fails_And_The_Next_Rows_Go_On()
+    {
+        using var output = new StringWriter();
+
+        var exit = await new LiveMeasureCommand(time, Effort.Smoke, output).RunOfflineAsync(toolRounds: 4);
+
+        var lines = output.ToString().Split('\n', StringSplitOptions.TrimEntries);
+        var failed = lines.Where(line => line.StartsWith("Failed:", StringComparison.Ordinal)).ToList();
+        var history = lines.Count(line => line.StartsWith("| M5 ", StringComparison.Ordinal)
+            && line.Contains(", stand-in ", StringComparison.Ordinal));
+        string[] rows = ["T1", "M4 1 tool round", "M7 sub-agent"];
+        Expect(exit == 1, $"measure live exited {exit}");
+        foreach (var row in rows)
+        {
+            Expect(
+                failed.Any(line => line.StartsWith($"Failed: {row}", StringComparison.Ordinal)
+                    && line.Contains("past the limit of", StringComparison.Ordinal)),
+                $"{row} did not stop at its limit: {string.Join(" / ", failed)}");
+        }
+
+        Expect(history == 3, $"{history} lines of M5 for the stand-in, not 3");
     }
 
     // measure live with a loopback in the provider's place: the command ends without a stop, T1 reads the first request

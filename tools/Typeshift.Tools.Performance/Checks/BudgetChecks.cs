@@ -41,7 +41,9 @@ internal sealed partial class SelfCheck
         (nameof(Given_The_Caps_Of_Phase_7_A_Plan_Over_5_Eur_Is_Refused_By_Dry_Run),
             Given_The_Caps_Of_Phase_7_A_Plan_Over_5_Eur_Is_Refused_By_Dry_Run),
         (nameof(Given_Model_2_Dry_Run_Prices_The_Plan_At_The_Second_Model),
-            Given_Model_2_Dry_Run_Prices_The_Plan_At_The_Second_Model)
+            Given_Model_2_Dry_Run_Prices_The_Plan_At_The_Second_Model),
+        (nameof(Given_Caps_Under_The_Plan_Measure_Live_Refuses_Before_Sending),
+            Given_Caps_Under_The_Plan_Measure_Live_Refuses_Before_Sending)
     ];
 
     // loopback-cached reports half of each prompt as cached, which the OpenAI adapter maps for a stream as for a reply
@@ -239,7 +241,8 @@ internal sealed partial class SelfCheck
         }
     }
 
-    // 80 million input tokens are 5.28 EUR at qwen's input price: over the run cap. The plan of measure live passes
+    // 40 million input and one million output tokens are 5.28 EUR at glm's prices: over the run cap, within the token
+    // caps. The plan of measure live passes
     private static Task Given_The_Caps_Of_Phase_7_A_Plan_Over_5_Eur_Is_Refused_By_Dry_Run()
     {
         var path = Path.Combine(Path.GetTempPath(), $"typeshift-ledger-{Guid.NewGuid():N}.json");
@@ -250,8 +253,8 @@ internal sealed partial class SelfCheck
             using var error = new StringWriter();
 
             var over = DryRunCommand.Run(
-                new Plan("measure live", 1, 80_000_000, 0),
-                1,
+                new Plan("measure live", 1, 40_000_000, 1_000_000),
+                2,
                 OwnersPrices(path),
                 output,
                 error);
@@ -308,6 +311,43 @@ internal sealed partial class SelfCheck
         return Task.CompletedTask;
     }
 
+    // A cap of requests, of input tokens or of EUR that the plan of measure live passes refuses the command before it
+    // writes or sends anything, as dry-run fails on the same plan
+    private async Task Given_Caps_Under_The_Plan_Measure_Live_Refuses_Before_Sending()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"typeshift-ledger-{Guid.NewGuid():N}.json");
+        var plan = Plan.MeasureLive;
+        var worst = plan.Eur(Caps.Read(OwnersPrices(path)).Prices, Qwen)!.Value;
+        (string Name, string Value, string Refusal)[] caps =
+        [
+            ("TYPESHIFT_LIVE_MAX_REQUESTS", Invariant($"{plan.Requests - 1}"), "requests pass the cap of"),
+            ("TYPESHIFT_LIVE_MAX_INPUT_TOKENS", Invariant($"{plan.InputTokens - 1}"), "input tokens at worst pass"),
+            ("TYPESHIFT_LIVE_RUN_CAP_EUR", Invariant($"{worst - 0.01m:0.00}"), "EUR at worst passes the run cap")
+        ];
+        try
+        {
+            File.WriteAllText(path, Json([]));
+
+            foreach (var (name, value, refusal) in caps)
+            {
+                using var output = new StringWriter();
+                var lowered = With(OwnersPrices(path), name, value);
+
+                var refused = await Throws<ConfigurationException>(() => new LiveMeasureCommand(time, output: output)
+                    .RunAsync(lowered));
+                var dryRun = DryRunCommand.Run(plan, 1, lowered, TextWriter.Null, TextWriter.Null);
+
+                Expect(refused.Message.Contains(refusal, StringComparison.Ordinal), $"{name}: {refused.Message}");
+                Expect(output.ToString().Length == 0, $"{name}: the command wrote {output}");
+                Expect(dryRun == 1, $"{name}: dry-run exited {dryRun}");
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     // The owner's prices of both models and the variables a live command reads, without a key
     private static Func<string, string?> OwnersPrices(string? ledger = null) =>
         Variables(
@@ -321,6 +361,9 @@ internal sealed partial class SelfCheck
             ("TYPESHIFT_LIVE_PRICE_INPUT_2", "0.12"),
             ("TYPESHIFT_LIVE_PRICE_OUTPUT_2", "0.48"),
             ("TYPESHIFT_LIVE_PRICE_CACHED_2", "0.03"));
+
+    private static Func<string, string?> With(Func<string, string?> variable, string name, string value) =>
+        each => each == name ? value : variable(each);
 
     private static Func<string, string?> Without(Func<string, string?> variable, IReadOnlyList<string> names) =>
         name => names.Contains(name) ? null : variable(name);

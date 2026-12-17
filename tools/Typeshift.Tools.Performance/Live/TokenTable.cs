@@ -17,43 +17,47 @@ internal sealed class TokenTable(UsageTap tap, TextWriter output)
 {
     private const string Question = ScenarioContext.Prompt;
 
+    // Each shape's line is written once both sides have run, so a later failure keeps the lines before it
     public async Task RunAsync(Rig rig, CancellationToken ct)
     {
         tap.Take();
-        var rows = new List<(string Shape, long? Plain, long? Typeshift)>
+        output.WriteLine();
+        output.WriteLine("| T1 First request of a run | Plain input tokens | Typeshift input tokens "
+            + "| Typeshift adds |");
+        output.WriteLine("|---|---|---|---|");
+
+        try
         {
-            (
+            Line(
                 "No tools",
                 await PlainAsync(rig, SmokeAgent.Instruction, null, ct),
-                await FirstAsync<SmokeAgent>(rig, ct)),
-            (
+                await FirstAsync<SmokeAgent>(rig, ct));
+            Line(
                 "A toolset of three tools",
                 await PlainAsync(rig, SmokeAgent.Instruction, PlainTools.Orders, ct),
-                await FirstAsync<LiveToolsAgent>(rig, ct)),
-            (
+                await FirstAsync<LiveToolsAgent>(rig, ct));
+            Line(
                 "A sub-agent",
                 await PlainAsync(
                     rig,
                     Agents.CallerAgent.Instruction,
                     [PlainSubAgent.Order(rig.Plain(SmokeAgent.Instruction))],
                     ct),
-                await FirstAsync<CallerAgent>(rig, ct)),
-            ("Structured output", await StructuredAsync(rig, ct), await StructuredTypeshiftAsync(rig, ct))
-        };
+                await FirstAsync<CallerAgent>(rig, ct));
+            Line("Structured output", await StructuredAsync(rig, ct), await StructuredTypeshiftAsync(rig, ct));
 
-        var questions = await FirstAsync<LiveQuestionsAgent>(rig, ct);
-
-        output.WriteLine();
-        output.WriteLine("| T1 First request of a run | Plain input tokens | Typeshift input tokens "
-            + "| Typeshift adds |");
-        output.WriteLine("|---|---|---|---|");
-        foreach (var (shape, plain, typeshift) in rows)
-            output.WriteLine(Invariant(
-                $"| {shape} | {Tokens(plain)} | {Tokens(typeshift)} | {Tokens(typeshift - plain)} |"));
-
-        output.WriteLine(Invariant($"| `UseQuestions()`, Typeshift only | - | {Tokens(questions)} | - |"));
-        output.WriteLine();
+            var questions = await FirstAsync<LiveQuestionsAgent>(rig, ct);
+            output.WriteLine(Invariant($"| `UseQuestions()`, Typeshift only | - | {Tokens(questions)} | - |"));
+        }
+        finally
+        {
+            output.WriteLine();
+        }
     }
+
+    private void Line(string shape, long? plain, long? typeshift) =>
+        output.WriteLine(Invariant(
+            $"| {shape} | {Tokens(plain)} | {Tokens(typeshift)} | {Tokens(typeshift - plain)} |"));
 
     private async Task<long?> PlainAsync(Rig rig, string instructions, IEnumerable<AITool>? tools, CancellationToken ct)
     {
