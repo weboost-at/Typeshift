@@ -185,6 +185,21 @@
       "outputTokens": 4138,
       "chargedAtWorstCase": 3,
       "eur": 0.002062692
+    },
+    {
+      "at": "2026-12-17T16:00:50.0507678+00:00",
+      "command": "measure live M12",
+      "typeshift": "0.1.0-alpha.8.192\u002B02658a4d6dc0a9fd8f1effac7a33a7e9fd2bb4f4",
+      "api": "openai",
+      "models": [
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 15,
+      "inputTokens": 525,
+      "cachedInputTokens": 0,
+      "outputTokens": 3593,
+      "chargedAtWorstCase": 0,
+      "eur": 0.00178764
     }
   ]
 }
