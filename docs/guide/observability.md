@@ -252,14 +252,13 @@ A run that calls a sub-agent and then waits for an approval writes:
 - A run's [retries and fallbacks](#retries-and-fallbacks) and its [decisions](#decisions) come just before its end
   line, since its span carries them as events.
 - A tool's arguments and result appear only when [message content](#message-content) is on, as on the spans. The
-  messages of a model call never do: your app has the answer itself. An exception's message always does.
+  messages of a model call never do: your app has the answer itself. A failed tool's or run's exception message
+  always does.
 - `WithConsoleTrace(Console.Error)` writes to standard error, for a console app whose standard output is its product.
   Any `TextWriter` works, and a later call replaces the earlier writer.
 - It works in a runtime from [`TypeshiftRuntime.Create`](./registration.md#the-runtime) without a logger, and it
   leaves what OpenTelemetry records as it is: the trace creates the spans your app's sampler drops, but never records
   them, so no exporter sends them.
-- While the trace listens, every run has a current span, so an `HttpClient` sends a `traceparent` header to the
-  provider, marked as not sampled when nothing else records the run.
 - The lines are for people. Their wording may change in any release, so no code of yours should parse them.
 
 ::: warning The trace belongs to development

@@ -426,17 +426,17 @@ public sealed class TypeshiftBuilder
     /// <summary>
     /// Writes each run's steps to the console while you develop, one line each: the run's start and end with its
     /// model, provider, duration and tokens, each model call and tool call, and the run's retries, fallbacks and
-    /// decisions. Every line names its run, so lines of concurrent runs stay apart. Messages and tool arguments appear
-    /// only where the spans carry them, when <c>OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT</c> is
-    /// <c>true</c>. What OpenTelemetry records stays as it is. The lines are for people and may change in any release.
+    /// decisions. Every line names its run, so lines of concurrent runs stay apart. Tool arguments and results appear
+    /// only when <c>OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT</c> is <c>true</c>, as on the spans. What
+    /// OpenTelemetry records stays as it is. The lines are for people and may change in any release.
     /// A later call replaces the writer.
     /// More in the guide:
     /// <see href="https://weboost-at.github.io/Typeshift/guide/observability#runs-in-the-console">Runs in the
     /// console</see>.
     /// </summary>
     /// <param name="writer">
-    /// Where the lines go; null for <see cref="Console.Out"/>, such as <c>Console.Error</c> to keep standard output
-    /// for your app.
+    /// The writer, such as <c>Console.Error</c> to keep standard output for your app; null for
+    /// <see cref="Console.Out"/>.
     /// </param>
     /// <returns>The same chain.</returns>
     public TypeshiftBuilder WithConsoleTrace(TextWriter? writer = null)
