@@ -215,9 +215,9 @@ The rerun passed 16. It sent 35 requests, with 5,653 input and 4,138 output toke
 The ledger, `tools/Typeshift.Tools.Performance/ledger.json`, holds 14 invocations, 7,869 requests, 32,713,825 input
 tokens (27,491,584 of them cached) and 983,350 output tokens. The live runs of 2026-12-17 spent 1.4603 EUR at the
 dated prices of [Performance](../guide/performance.md#against-a-real-provider): 0.0039 EUR for the smoke and its
-rerun, 1.4544 EUR for six `measure live` invocations, three per model, none above 0.32 EUR, and 0.0018 EUR for M12
-alone on `z-ai/glm-5.3-flash`, and 0.0002 EUR for `cancellation` alone. The four earlier entries carry no prices, and the tool charges them at the dearer
-model's, so it reads the whole ledger as 1.4770 EUR of its 21.00 EUR cap.
+rerun, 1.4544 EUR for six `measure live` invocations, three per model, none above 0.32 EUR, 0.0018 EUR for M12 alone
+on `z-ai/glm-5.3-flash`, and 0.0002 EUR for `cancellation` alone. The four earlier entries carry no prices, and the
+tool charges them at the dearer model's, so it reads the whole ledger as 1.4770 EUR of its 21.00 EUR cap.
 
 ## Related
 
