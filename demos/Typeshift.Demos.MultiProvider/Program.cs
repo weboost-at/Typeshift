@@ -17,7 +17,7 @@ using Typeshift.Demos.Providers;
 return await Demo.RunAsync(async () =>
 {
     var catalog = Demo.Catalog();
-    using var spans = Demo.Flag(args, "--trace") ? new ConsoleSpans() : null;
+    var trace = Demo.Flag(args, "--trace");
 
     Demo.Heading("The providers the user defined");
 
@@ -70,8 +70,11 @@ return await Demo.RunAsync(async () =>
     services.AddSingleton(TimeProvider.System);
     services.AddDemoServices(catalog, canned);
 
-    services.AddTypeshift()
+    var typeshift = services.AddTypeshift()
         .WithStore(Demo.Store());
+
+    if (trace)
+        typeshift.WithConsoleTrace(Console.Error);
 
     await using var provider = services.BuildServiceProvider(new ServiceProviderOptions
     {
