@@ -64,3 +64,5 @@ list at the end, in one pass.
 - **PC3 (perf-compare ruling 32):** without `TYPESHIFT_LIVE_PRICE_CACHED`, cached input is priced as full input.
 - **PC3 review (perf-compare ruling 37):** the smoke's fallback check to an unknown model is reserved and charged at
   the dearest priced model.
+- **PC6 (perf-compare rulings 75-77):** phase 7 spent 1.4563 EUR. The smoke's `cancellation` check failed once
+  (an empty answer after a cancel; read as the model, not rerun), and glm never returned JSON for M12.

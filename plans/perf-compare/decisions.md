@@ -216,3 +216,13 @@ Every live request path goes through `RowLimit` and the budget client; the refus
 74. **The refusal check misses the output-token cap and the ledger-left branch (low): accepted**, two theory entries.
 
 71-74 go to PC6 as its first offline step with 64-65, before `check` and any spend.
+
+## Orchestrator, PC6 hand-back (2026-12-17)
+
+75. **Three invocations per model, not four**: accepted. The third was ruling 6's (second outside the first's
+    interval in 3 qwen and 2 glm rows); more invocations do not narrow one invocation's interval.
+76. **Smoke `cancellation` failed (the next run answered with no text)**: not rerun; read as the model's empty answers,
+    which the live rows show too. Listed in `owner-calls.md`; the release smoke reruns it.
+77. **glm's M12 failed every invocation** ("The response did not contain JSON to be deserialized"): the page says so;
+    no library change in phase 7.
+78. **Both models report 1,048,576 tokens of context**: M5's 1,600 entries stand (closes ruling 45).
