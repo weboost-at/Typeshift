@@ -125,10 +125,15 @@ tokens are the part you can change.
 - **Tools.** Each tool the agent offers sends its name, description and parameter schema with every request, so the
   tokens grow with the number of tools and the words you give them. An agent that offers only the tools it needs, with
   short descriptions, costs less on every call, and [designing your toolsets](./toolsets.md#design-your-toolsets)
-  shows how to pick them.
+  shows how to pick them. Measured against a real provider, three tools with one parameter each added about 700
+  input tokens to a request whose instructions and question took under 50.
 - **Built-in tools.** `UseQuestions()` adds the tool `ask_user`, which
   [asks the user](./tool-approval.md#asking-the-user), and a [sub-agent or a handoff](./multi-agent.md) is a tool of
-  its own as well. Each is one more schema in every request of the agents that offer it.
+  its own as well. Each is one more schema in every request of the agents that offer it: about 550 input tokens for
+  `ask_user` and 470 for a sub-agent in the same measurement. A run without a conversation id is not offered
+  `ask_user`, so it pays nothing for it.
+- **Structured output.** `RunAsync<T>` sends the JSON schema of `T` as the response format, which the measured
+  provider did not count as input tokens. Another provider may count it.
 - **A stored conversation.** The model sees the whole stored history on each call until
   [compaction](./conversations.md#compaction) shrinks it, so a long conversation costs input tokens in step with its
   length, and Typeshift's own time grows with it too.
@@ -137,8 +142,8 @@ tokens are the part you can change.
   tools, the tool loop and storing each entry. It is the time of a run outside its model calls and your tools, which
   the run's [spans](./observability.md) show.
 
-[Status](../contributing/status.md#measurements) holds the measured numbers, taken against a loopback provider, and
-the tool that measures them.
+[Status](../contributing/status.md#measurements) holds the measured numbers, taken against a loopback provider and
+against a real one, and the tool that measures them.
 
 ## Related
 
