@@ -226,3 +226,25 @@ Every live request path goes through `RowLimit` and the budget client; the refus
 77. **glm's M12 failed every invocation** ("The response did not contain JSON to be deserialized"): the page says so;
     no library change in phase 7.
 78. **Both models report 1,048,576 tokens of context**: M5's 1,600 entries stand (closes ruling 45).
+
+## Review of PC6 (`24ba495c..4d0a9f68`, reviewer sonnet, no high)
+
+Spend, ledger, prices and table numbers recomputed and hold. Verified: the saved glm output names no side for M12's
+failure (`plans/tmp/pc6-live-g1.out`, "Failed: M12 ... InvalidOperationException").
+
+79. **The page's "4 of 20 / 3 of 18" rows outside the interval match no count (medium): accepted**, "3 of 10 and 2 of
+    9 provider rows" for the second invocation, as ruling 75.
+80. **Live tables drop the `unstable` flags (medium): accepted**, a Flag column as in the loopback section.
+81. **Divergence and the smoke's `cancellation` fail explained as the model's choice without evidence (medium):
+    accepted.** The page says what the tool reports; the smoke's `cancellation` reruns once on model 1 (about
+    0.002 EUR) and status.md records the rerun's verdict. Replaces ruling 76's "not rerun".
+82. **glm M12: which side lacked JSON (low): accepted, raised.** The tool's "Failed:" line names the side (plain or
+    Typeshift); M12 alone reruns once on model 2 (`measure live` restricted to M12, under 0.05 EUR, budget paths
+    only). If Typeshift's `RunAsync<T>` fails where plain succeeds, it goes to `status.md` "Known gaps" and
+    `owner-calls.md` as a library finding, no library change in phase 7.
+83. **"Typeshift's input, EUR per 1,000 runs" undefined, priced at the uncached rate (low): accepted**, priced with the
+    cache split the row reports, and defined on the page.
+84. **The first-token claim cites no number (low): accepted**, the First column's figure or the claim cut.
+85. **"Phase 7" in status.md (low): accepted**, "the live runs of 2026-12-17".
+
+79-85 go to PC6-fix (strongest, it spends a little), before phase 8.
