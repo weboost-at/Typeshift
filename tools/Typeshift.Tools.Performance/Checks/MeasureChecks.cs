@@ -138,17 +138,20 @@ internal sealed partial class SelfCheck
         string[] rows = ["M1", "M3", "M4", "M5", "M6", "M7", "M12"];
         var expected = new Dictionary<string, int> { ["M4"] = 4, ["M5"] = 6 };
         foreach (var id in rows)
-            Expect(
-                lines.Count(line => line.StartsWith($"| {id} ", StringComparison.Ordinal)) == expected.GetValueOrDefault(id, 2),
-                $"{id} does not have its rows for the stand-in and the loopback");
+        {
+            var count = lines.Count(line => line.StartsWith($"| {id} ", StringComparison.Ordinal));
+            Expect(count == expected.GetValueOrDefault(id, 2), $"{id} has {count} rows");
+        }
 
         var live = lines.Where(line => line.StartsWith("| M", StringComparison.Ordinal) && line.Contains(", stand-in "))
             .ToList();
-        var loopback = lines.Where(line => line.StartsWith("| M", StringComparison.Ordinal) && line.Contains(", loopback "))
+        var loopback = lines
+            .Where(line => line.StartsWith("| M", StringComparison.Ordinal) && line.Contains(", loopback "))
             .ToList();
-        Expect(live.Count == 10 && loopback.Count == 10, $"{live.Count} lines of the stand-in, {loopback.Count} of the loopback");
+        Expect(live.Count == 10, $"{live.Count} lines of the stand-in, not 10");
+        Expect(loopback.Count == 10, $"{loopback.Count} lines of the loopback, not 10");
         foreach (var row in live)
-            Expect(!row.Contains("| - / - | - / - | - / - |", StringComparison.Ordinal), $"a row without tokens: {row}");
+            Expect(!row.Contains("| - / - | - / - | - / - |", StringComparison.Ordinal), $"no tokens: {row}");
         foreach (var row in lines.Where(line => line.StartsWith("| M4 ", StringComparison.Ordinal)))
             Expect(
                 row.Contains(" runs called the tool", StringComparison.Ordinal)

@@ -79,7 +79,14 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
         var client = factory.CreateLoopback(provider.Endpoint, LoopbackProvider.DefaultModel);
         if (unreachable) await provider.DisposeAsync();
 
-        var completed = await MeasureAsync(target, target.Model, factory, client, account, Version(), standIn: provider);
+        var completed = await MeasureAsync(
+            target,
+            target.Model,
+            factory,
+            client,
+            account,
+            Version(),
+            standIn: provider);
 
         return Reconciled(factory.Sent, account) && completed ? 0 : 1;
     }
