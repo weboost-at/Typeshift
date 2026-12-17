@@ -52,3 +52,21 @@ or the key into this file or any other file of the repository. The model ids and
 15. **C1's one allowed difference is `$.messages[n].name`**, the agent's name Typeshift sets on its answers; tool
     names, descriptions and schemas match byte for byte. Accepted; the page (PC5) lists it as what Typeshift adds.
 16. **Live L2-L4 already use the plain pipeline** since `Rig.RawAsync` is gone; PC4 reworks them. Accepted.
+
+## Review of PC1 (`cecf7cde..26840632`, reviewer sonnet, no high severity)
+
+17. **C7 tokenizer holes (medium): accepted.** Handle `$"` interpolation holes, `"""` raw and `@""` verbatim strings,
+    and recurse into subfolders of `Plain/` (no Roslyn reference in the tool, so no syntax tree). A test in `check`
+    feeds each shape with a forbidden name and expects C7 to fail. Extension members outside the forbidden type names:
+    rejected for now, C1's byte comparison catches what they would change on the wire.
+18. **Outcome extraction inside the measured region (medium): accepted.** `Run` returns the raw response or the
+    collected updates; the `RunOutcome` is built after wall, bytes and CPU are read. Time to first update from the
+    Sampler's clock. Proven by `check` (the outcome path still yields parity) and an unchanged M1 call count.
+19. **`Parity.Of` drops unequal counts and passes when no outcome was read (low): accepted.** A count mismatch is a
+    diverging pair; a row with an A and no outcome fails `check`. The check covers every row with an A, PC2's
+    included.
+20. **C1's allowed `name` path on any role (low): accepted.** Allowed only where `role` at that index is `assistant`.
+    Docs say "values match", not "bytes".
+21. **C1 skips M4 at 8 rounds (low): accepted**, one more case in C1.
+
+Fixes 17-21 go to PC3's builder as its first step (PC2 was already running).
