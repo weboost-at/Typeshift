@@ -50,8 +50,26 @@ internal sealed partial class SelfCheck
         (nameof(Given_Each_Scenario_It_Runs_Three_Times_Without_Error),
             Given_Each_Scenario_It_Runs_Three_Times_Without_Error),
         (nameof(Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row),
-            Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row)
+            Given_A_Loopback_For_The_Provider_Measure_Live_Fills_Every_Row),
+        (nameof(Given_A_Provider_That_Cannot_Be_Reached_Measure_Live_Stops_And_Prints_Its_Spend),
+            Given_A_Provider_That_Cannot_Be_Reached_Measure_Live_Stops_And_Prints_Its_Spend)
     ];
+
+    // A connection refused names the address it tried, which the stop redacts like the configured host
+    private async Task Given_A_Provider_That_Cannot_Be_Reached_Measure_Live_Stops_And_Prints_Its_Spend()
+    {
+        using var output = new StringWriter();
+
+        var exit = await new LiveMeasureCommand(time, Effort.Smoke, output).RunOfflineAsync(unreachable: true);
+
+        var text = output.ToString();
+        var stopped = text.Split('\n').FirstOrDefault(line => line.StartsWith("Stopped:", StringComparison.Ordinal));
+        Expect(exit == 1, $"measure live exited {exit}");
+        Expect(stopped is not null, "it did not stop");
+        Expect(text.Contains("Spent:", StringComparison.Ordinal), "it did not print its spend");
+        Expect(!text.Contains("127.0.0.1", StringComparison.Ordinal), $"it holds the address: {stopped}");
+        Expect(stopped!.Contains("[endpoint]", StringComparison.Ordinal), $"it hid no endpoint: {stopped}");
+    }
 
     // measure live with a loopback in the provider's place: the command ends without a stop, every first request of
     // L1 and every call of L5 reports its input tokens, and L2 to L4 each have a row for the stand-in and the loopback

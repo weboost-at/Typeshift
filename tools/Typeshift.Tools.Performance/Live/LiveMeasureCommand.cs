@@ -62,22 +62,24 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
 
     // The self-check's run: a second loopback stands in for the provider, within the same budget and without a
     // ledger, so that every row of the command runs offline. The guard counts the stand-in's requests alone, since the
-    // comparison's loopback has a factory of its own
-    public async Task<int> RunOfflineAsync()
+    // comparison's loopback has a factory of its own. An unreachable stand-in is stopped before the first request
+    public async Task<int> RunOfflineAsync(bool unreachable = false)
     {
         var account = new BudgetAccount(new Caps(OutputPerRequest: OutputPerRequest), LedgerTotals.None);
         await using var provider = new LoopbackProvider(time) { DefaultToolArguments = ScenarioContext.OrderArguments };
         await provider.StartAsync();
+        var target = new LiveTarget(provider.Endpoint, LiveTarget.OpenAi, "stand-in", null, null, null);
         var factory = new ClientFactory();
         var client = factory.CreateLoopback(provider.Endpoint, LoopbackProvider.DefaultModel);
+        if (unreachable) await provider.DisposeAsync();
 
-        var completed = await MeasureAsync(target: null, "stand-in", factory, client, account, Version());
+        var completed = await MeasureAsync(target, target.Model, factory, client, account, Version());
 
         return Reconciled(factory.Sent, account) && completed ? 0 : 1;
     }
 
     private async Task<bool> MeasureAsync(
-        LiveTarget? target,
+        LiveTarget target,
         string model,
         ClientFactory factory,
         IChatClient client,
@@ -145,6 +147,11 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             return "the wall time of the invocation ran out";
+        }
+        catch (Exception exception)
+        {
+            // A provider that fails, or a host that cannot be reached, stops the rows; the spend is still printed
+            return Redaction.Describe(exception, target);
         }
     }
 
