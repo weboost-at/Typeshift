@@ -192,3 +192,14 @@ Verified: (7,499 - 96.7) / 1,600 = 4.6 µs per entry of B - A; the page's "about
 
 58-63 (the page) go to PC6, which rewrites the page's live section; 64-65 go to PC6 as its first offline step,
 before `check` and any spend.
+
+## Orchestrator, PC4-fix hand-back (2026-12-17)
+
+66. **`ShapeRequests` is 22** (9 first, 6 follow-ups, 7 margin incl. the stand-in's `ask_user` retry); dry-run 1,316
+    requests, 0.7141 EUR qwen, 1.1366 EUR glm. Dry run and smoke share `Plan.Refusal` (requests and token caps too):
+    accepted.
+67. **M12's invalid JSON fails the whole row** (not one run): accepted; the page says so if it happens.
+68. **PC6 sets `TYPESHIFT_LIVE_MAX_REQUESTS` to 1.5x the plan (1,974)** and `TYPESHIFT_LIVE_RUN_CAP_EUR` at 1.5x each
+    model's worst case (1.08 qwen, 1.71 glm), lowering only.
+69. **`check.sh full` ran on the tree before its commits**, not at `24ba495c`: PC6's own full check covers it.
+70. **`docs/guide/performance.md:94` says "the cancelled turn" for M11**: PC6 writes "the cancelled user turn".
