@@ -8,13 +8,14 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - `options.AddTypeshiftContentTypes()`, on `JsonSerializerOptions` of your own, adds `DecisionRequestContent`, the
-  content a response that waits carries its decisions in, with a contract of its own, so a whole `ChatResponse` or
-  update serializes, as AG-UI's conversion or an endpoint that returns one writes it, under Native AOT too.
+  content a response that waits carries its decisions in, with a contract of its own, and Microsoft.Extensions.AI's
+  contracts after the options' own resolvers, so a whole `ChatResponse` or update serializes, as AG-UI's conversion
+  or an endpoint that returns one writes it, under Native AOT too.
   `AIJsonUtilities.AddAIContentType<DecisionRequestContent>(...)` alone, as the docs showed, failed under Native AOT
   for want of the type's contract. Microsoft.Extensions.AI's own `DefaultOptions` cannot take it: they are
   read-only.
-- `DecisionRequestContent.CallId` names the model's call a decision waits for, the id its `FunctionCallContent`
-  carries in the same response, so a UI shows the prompt beside the call. Answer by the decision's id, as before. The
+- `DecisionRequestContent.CallId` names the model's call a decision waits for, the id of the call in the response
+  that asked for it, so a UI shows the prompt beside the call. Answer by the decision's id, as before. The
   docs' AG-UI endpoint uses it to ask with AG-UI's own tool approval, which a generic AG-UI frontend shows by itself.
 - `IDefaultProviderResolver`, registered with `AddTypeshift().WithDefaultProviderResolver<TResolver>()`, names the
   provider document of each run that names no provider, such as the account of the customer a request is for, so a

@@ -108,6 +108,24 @@ public class DecisionContentJsonTests : ApprovalTestBase
     }
 
     [Fact]
+    public async Task Given_Only_A_Context_Of_The_App_A_Waiting_Response_Writes_Its_Decision()
+    {
+        // Arrange
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            TypeInfoResolver = AppJsonContext.Default
+        };
+        options.AddTypeshiftContentTypes();
+        var response = await AskAsync();
+
+        // Act
+        var content = DecisionContents(Write(response, options)).Single();
+
+        // Assert
+        content["requestId"]!.GetValue<string>().Should().Be(response.Decisions.Single().Id);
+    }
+
+    [Fact]
     public void Given_Read_Only_Options_Adding_The_Content_Throws()
     {
         // Arrange

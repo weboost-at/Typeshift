@@ -458,8 +458,8 @@ private static async IAsyncEnumerable<ChatResponseUpdate> Rest(
 ## Serialize a whole response
 
 The endpoints above answer with records of your own, so the content that carries a decision never reaches their
-JSON. Code that writes Microsoft.Extensions.AI's types as they are does meet it: AG-UI's conversion below, an
-endpoint that returns a `ChatResponse`, or a `LoggingChatClient` at trace level with its `JsonSerializerOptions`.
+JSON. Code that writes Microsoft.Extensions.AI's types as they are does meet it: AG-UI's conversion below, or an
+endpoint that returns a `ChatResponse`.
 Microsoft.Extensions.AI writes an `AIContent` by its derived type and throws on one it does not know, so a response
 that waits does not serialize until its options know Typeshift's content.
 
@@ -470,12 +470,14 @@ that waits does not serialize until its options know Typeshift's content.
   content. Call `AddTypeshiftContentTypes()` once on options of your own, such as
   `builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.AddTypeshiftContentTypes())`,
   before their first use. The AG-UI options below show the call on a copy of the defaults.
-- The call brings Typeshift's own contract of the content, so it works in an app published with
-  [Native AOT](./native-aot.md) too. Your options' resolvers keep answering first for every type they know.
+- The call adds Typeshift's own contract of the content and, after your options' resolvers, Microsoft.Extensions.AI's
+  contracts of its own types, such as `ChatResponse`. So it works in an app published with
+  [Native AOT](./native-aot.md) too, also when your options hold only a JSON context of your app's types. Your
+  options' resolvers keep answering first for every type they know.
 - A second call on the same options fails at their first use, and read-only options throw
   `InvalidOperationException` at once.
-- `CallId` names the model's call the decision waits for, the id its `FunctionCallContent` carries in the same
-  response, so a UI can show the prompt beside the call. Answer by the decision's id, never by the call's.
+- `CallId` names the model's call the decision waits for, the id of the call in the response that asked for it, so
+  a UI can show the prompt beside the call. Answer by the decision's id, never by the call's.
 
 ## Serve an AG-UI client
 

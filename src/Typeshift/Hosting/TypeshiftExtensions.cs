@@ -88,14 +88,16 @@ public static class TypeshiftExtensions
             message.AdditionalProperties?.ContainsKey(ConversationRun.BackgroundCall) is true;
     }
 
-    // D94: the app's resolvers answer first, for every type they know, and Typeshift's contract of the content comes
-    // last. The setter throws on read-only options before anything changes
+    // D94: the app's resolvers answer first, for every type they know, Microsoft.Extensions.AI's fill its own types an
+    // app context leaves out, and Typeshift's contract of the content comes last. The setter throws on read-only
+    // options before anything changes
     extension(JsonSerializerOptions options)
     {
         /// <summary>
         /// Adds <see cref="DecisionRequestContent"/>, the content a run's response and its last update carry decisions
-        /// in, to the <see cref="AIContent"/> types these options write and read, with a contract of its own, so a
-        /// whole <see cref="ChatResponse"/> or update that waits serializes, in an app published with Native AOT too.
+        /// in, to the <see cref="AIContent"/> types these options write and read, with a contract of its own, and
+        /// Microsoft.Extensions.AI's contracts after the resolvers the options hold, so a whole
+        /// <see cref="ChatResponse"/> or update that waits serializes, in an app published with Native AOT too.
         /// Call it once for each options instance of your own, such as a copy of
         /// <see cref="AIJsonUtilities.DefaultOptions"/> for an AG-UI endpoint or the options of
         /// <c>ConfigureHttpJsonOptions</c>, before their first use.
@@ -111,9 +113,13 @@ public static class TypeshiftExtensions
         {
             ArgumentNullException.ThrowIfNull(options);
 
-            options.TypeInfoResolver = JsonTypeInfoResolver.Combine(
-                options.TypeInfoResolver ?? AIJsonUtilities.DefaultOptions.TypeInfoResolver,
-                DecisionContentJsonContext.Default);
+            IJsonTypeInfoResolver?[] resolvers =
+            [
+                options.TypeInfoResolver,
+                AIJsonUtilities.DefaultOptions.TypeInfoResolver,
+                DecisionContentJsonContext.Default
+            ];
+            options.TypeInfoResolver = JsonTypeInfoResolver.Combine([.. resolvers.OfType<IJsonTypeInfoResolver>()]);
             options.AddAIContentType<DecisionRequestContent>(DecisionRequestContent.TypeDiscriminator);
         }
     }
