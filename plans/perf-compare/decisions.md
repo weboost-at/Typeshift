@@ -169,3 +169,26 @@ first offline steps. PC6 does not spend until the fix is reviewed.
     points it at `docs/guide/performance.md` (a repository playbook, not the owner's instruction file).
 57. **Ruling 46's note (M12 live stops on invalid JSON) is moot after ruling 50**: PC6 writes on the page what
     happened, if anything.
+
+## Review of PC5 (`3c324fc8..fbb75336`, reviewer sonnet, no high severity)
+
+Verified: (7,499 - 96.7) / 1,600 = 4.6 µs per entry of B - A; the page's "about 6" is the stored run's own slope.
+
+58. **M5's slope on the page is B's, not B - A's (medium): accepted.** "About 4.6 µs per entry of B - A (6 of the
+    stored run's own time)", and "Why the numbers drift" compares like with like or drops the comparison.
+59. **Unstable rows stated as firm (medium): accepted.** Each bullet of an unstable row says so; M12 reads "no slower
+    here", with the reflection note; M4's per-round as a range (25-34 µs).
+60. **The lead's 130 µs holds for M1 only (low): accepted**, "a run without tools", one clause pointing at M5 and M6,
+    and the tokens once PC6 has them.
+61. **"Tool at commit `7004b6c2`" vs the run's header `52df114d` (low): accepted**, the page names the version the
+    run printed.
+62. **"An app that writes the tools by hand pays the same tokens" is unmeasured live (low): accepted**, cite M4's
+    request bytes offline (2,577 vs 2,597, the 20 bytes the agent's name) here and in `how-a-run-works.md`, until PC6's
+    live tokens replace it.
+63. **M0's row reads as a plain run (low): accepted**, a line in "Rows that need a word": the POST is a floor.
+64. **A cached price below 0.001 passes (low): accepted**, the same floor for cached.
+65. **An old entry with an empty `Models` list gets today's dearest (low): accepted**, charged at the 1 and 4 EUR
+    ceiling like an unpriced model.
+
+58-63 (the page) go to PC6, which rewrites the page's live section; 64-65 go to PC6 as its first offline step,
+before `check` and any spend.
