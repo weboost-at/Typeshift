@@ -76,6 +76,19 @@ nuget.org keeps later packages under the name.
    either throw; it takes a few minutes, and `fuzz 4` runs it on four threads. A cut that does becomes an entry of
    `HalfTypedSources` with its fix. Run both also after a change to the parsers or to `ConstructorChains`.
 
+   Measure what a run costs too, with the tool for runs outside the solution:
+
+   ```shell
+   dotnet run --project tools/Typeshift.Tools.Performance -c Release -- measure
+   ```
+
+   `measure` runs every scenario against a loopback provider on this machine, with nothing else running, and takes
+   up to ten minutes. It exits 1 when a row is `unstable`, which means the machine was busy: run it again. Compare the
+   table with [Status](./status.md#measurements), and update it when a number moved for a reason the changelog names.
+   A number of another machine is not comparable, so read the difference between B and A within one run first. When
+   the environment holds a key for a real provider, run `smoke --spend` as well, after `dry-run smoke` showed the
+   plan within the caps; a release that lifts an `[Experimental]` mark needs a passing smoke.
+
 6. Commit, then tag and push the tag:
 
    ```shell

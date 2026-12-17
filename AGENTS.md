@@ -17,7 +17,7 @@ the playbook. That is meant to be enough; if you had to dig for something, add i
 | Bump a dependency | "Dependency bump" in the change checklist under "Docs" | none: the row names the files |
 | Docs, README, the code they show | `docs/contributing/writing.md`; "Docs" below | `.claude/skills/update-docs` |
 | Audit the docs for drift and rule breaks | "Docs" below | `.claude/skills/review-docs` |
-| A release | `docs/contributing/releasing.md` | none: prepare its steps 1 to 5 (the changelog section, the API comparison, the demos, the generator's measurements), a person pushes the tag |
+| A release | `docs/contributing/releasing.md` | none: prepare its steps 1 to 5 (the changelog section, the API comparison, the demos, the generator's and the runs' measurements), a person pushes the tag |
 | Non-test C# | "Code style" below | the `csharp-code-structure` skill, then the playbook of the code |
 | A milestone built by sub-agents, or resuming one | "Delegated builds" below; `plans/RESUME.md` | the `long-horizon-delegation` skill; `.claude/agents/` |
 
@@ -171,7 +171,7 @@ style; the essentials:
 | Getting an agent's host: injecting it, resolving it from a scope, or taking it from the runtime in a console app or a job | `guide/using-an-agent.md` | `getting-started.md` (step 4), `registration.md` (the lifetime), `running-agents.md` (lead) |
 | Running an agent through its host: stored and run settings, structured output, streaming, the raw path through its chat client, and the agent as an Agent Framework `AIAgent` | `guide/running-agents.md` | `getting-started.md` (step 4), `generated-members.md` (signatures), `chat-endpoint.md` (streaming to a UI), `how-a-run-works.md` (where the raw path's steps differ) |
 | Testing an agent: a scripted chat client, running it without a container, what a test reads | `guide/running-agents.md#testing-an-agent` | `models.md#a-real-client` (link), `getting-started.md` (link), `what-is-typeshift.md#why-agents-in-code` (link) |
-| The order of a run's steps, and where your code runs: whether a run comes back to your app's synchronization context | `guide/how-a-run-works.md` | `contributing/architecture.md#a-run` (the code's side) |
+| The order of a run's steps, where your code runs (whether a run comes back to your app's synchronization context), and what a run costs beside the model: the tokens Typeshift adds, its own time | `guide/how-a-run-works.md` | `contributing/architecture.md#a-run` (the code's side), `contributing/status.md#measurements` (the table of numbers) |
 | Run and tool middleware, context providers and the tools they add | `guide/middleware.md` | `how-a-run-works.md` (steps 4 and 5), `toolsets.md#when-a-tool-fails` (a tool middleware sees the exception first), `tool-approval.md` (what a rule never sees), `conversations.md#compaction` (what compaction keeps) |
 | Sub-agents, their typed answers and background runs, and handoffs | `guide/multi-agent.md` | `builders.md` (`UseAgent`, `UseHandoff`), `tool-approval.md` (approvals across agents, plan mode), `observability.md` (spans and events), `how-a-run-works.md` (a handed-off conversation) |
 | MCP servers: tools of a server your app connects or the model's provider connects, how an agent offers them | `guide/mcp.md` | `builders.md` (`UseMcpServer`), `tool-approval.md` (approving a server's tools), `what-is-typeshift.md#before-you-ship` (servers you do not control) |
@@ -204,7 +204,7 @@ style; the essentials:
 | Dependency bump | `Directory.Packages.props`, never Roslyn (D8); the consumer sample's own `Directory.Packages.props` in `samples/Typeshift.Samples.PackageConsumer`, which repeats the version of Microsoft.Extensions.DependencyInjection. A new Microsoft.Extensions.AI can change the schema of a tool (`ToolSchemaTests`) and the public API snapshot. The demos built; a line under Changed in `CHANGELOG.md` when a dependency of the package moves |
 | Changed default or limit | The reference table, then every page and XML doc that states it: grep `docs/` and `src/` for the old value |
 | New duty for the app: a default that is open, a check the app must make | A line of `what-is-typeshift.md#before-you-ship` that links the section, and a callout on the feature's page |
-| Change in the run pipeline | `how-a-run-works.md` and its diagram, `contributing/architecture.md#a-run`, D29 |
+| Change in the run pipeline | `how-a-run-works.md` and its diagram, `contributing/architecture.md#a-run`, D29; `measure` of `tools/Typeshift.Tools.Performance`, compared with `contributing/status.md#measurements` (D93) |
 | New page | First a section of an existing page; otherwise a template from `docs/contributing/templates/`, the sidebar, the neighbours' `## Related`, a row of the fact map above |
 
 Docs passes that went back for another round taught these:
@@ -281,6 +281,7 @@ These fail the build when the repository's own rules slip, so a rule never depen
 | `.claude/skills/` | The playbooks of the table above. |
 | `demos/` | Three apps built on the library, in a solution of their own (`demos/Typeshift.Demos.slnx`), outside the package and the checks of a pull request. |
 | `tools/Typeshift.Tools.Generators` | A console app outside the solution, run by hand before a release: what the generator and the analyzer cost (`measure`), and whether code cut at every token makes them throw (`fuzz`). |
+| `tools/Typeshift.Tools.Performance` | A console app outside the solution, run by hand: what a run costs against a loopback provider (`measure`), and the same against a real provider within a token budget (`measure live`, `smoke`). Its `check` runs in `check.sh full` (D93). |
 | `src/Typeshift/buildTransitive/Typeshift.props` | What the package gives a consumer: XML docs on (D68), the interceptor opt-in, the schema annotations class (D55). Edit this one. |
 | `build/UseGenerator.props` | What a project of this repository imports in the package's place: the generator as an analyzer, and the props above. |
 | `.claude/agents/`, `.claude/scripts/` | The builder, reviewer and sweeper of a delegated build, and `check.sh`. |
@@ -323,7 +324,8 @@ The code must read as if the owner wrote it: terse, intention-revealing, comment
 - Never read the clock: inject `TimeProvider` (`GetTimestamp`, `GetElapsedTime`, `Task.Delay(span, time)`,
   `new CancellationTokenSource(span, time)`). The build reports a real clock as RS0030, with what to write instead;
   the few intended uses carry `#pragma warning disable RS0030` and their reason. Only an app names
-  `TimeProvider.System`, which here means a sample or a demo.
+  `TimeProvider.System`, which here means a sample, a demo or the performance tool, whose one use carries the
+  pragma.
 - Library and generated awaits use `ConfigureAwait(false)`, `await foreach` and `await using` included (D85); CA2007
   enforces it for `src/Typeshift`, and an emitter that writes an await writes it so. A public async member that runs
   the app's code or Microsoft.Extensions.AI's calls `SynchronizationContexts.Leave()` first, and a stream after each
