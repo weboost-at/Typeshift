@@ -200,6 +200,22 @@
       "outputTokens": 3593,
       "chargedAtWorstCase": 0,
       "eur": 0.00178764
+    },
+    {
+      "at": "2026-12-17T16:19:41.7139297+00:00",
+      "command": "smoke cancellation",
+      "typeshift": "0.1.0-alpha.8.196\u002Bbbf9fa6de93ce9515f4499579b874cce6f50198b",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b",
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 2,
+      "inputTokens": 184,
+      "cachedInputTokens": 0,
+      "outputTokens": 405,
+      "chargedAtWorstCase": 1,
+      "eur": 0.000172524
     }
   ]
 }
