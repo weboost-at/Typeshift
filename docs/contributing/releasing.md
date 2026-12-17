@@ -12,7 +12,8 @@ the tagged commit, and publishes the package with its symbols to nuget.org and G
 
 [MinVer](https://github.com/adamralph/minver) reads the version from the latest `v` tag, so `v0.2.0` packs `0.2.0`
 and `v0.2.0-alpha.1` packs `0.2.0-alpha.1`. An untagged commit packs as a prerelease of the next patch, such as
-`0.2.1-alpha.0.3` for the third commit after `v0.2.0`, so a local pack never looks like a release.
+`0.2.1-alpha.0.3` for the third commit after `v0.2.0`, so a local pack never looks like a release. After a prerelease tag the height joins the prerelease part: the second
+commit after `v1.0.0-beta.1` packs `1.0.0-beta.1.2`. Keep the dot in `beta.N`, so `beta.10` sorts after `beta.9`.
 
 ## Before the first release
 
@@ -127,10 +128,11 @@ surprise:
 0.1.0-alpha.8 is the last release that may break its users (D91). Every `1.0.0-beta.N`, 1.0 and every 1.x release
 only adds, and these hold it to that:
 
-- **The package's API.** In the first commit after the tag of 0.1.0-alpha.8, set `PackageValidationBaselineVersion`
-  in `src/Typeshift/Typeshift.csproj` to `0.1.0-alpha.8`, so every pack fails on a removed or changed member. After
-  1.0 it names the latest stable release. `PublicApiSurfaceTests` still shows each addition as a diff someone
-  accepted.
+- **The package's API.** `PackageValidationBaselineVersion` in `src/Typeshift/Typeshift.csproj` names the last
+  published release, so every pack fails on a removed or changed member, and a later beta cannot take back an
+  earlier beta's addition. It is `0.1.0-alpha.8` until `1.0.0-beta.1` is on nuget.org. After each release the next
+  session sets it to that release, `1.0.0-beta.1` first, once the package is listed there, since a pack downloads the
+  baseline. `PublicApiSurfaceTests` still shows each addition as a diff someone accepted.
 - **What generated code binds to.** `KnownTypes.StampVersion` stays at 25. `Typeshift.Generated`, `IStorable<TSelf>`
   and `Agent.Declaration` only gain members, so a project built with an earlier 1.x keeps working beside a later
   package. A fact a stamp must carry from then on is an optional property, which older stamps leave unset.
