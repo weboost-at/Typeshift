@@ -220,3 +220,28 @@ Reviewer (sonnet) read `0ae37a6f~1..7286c154`: 0 high, 3 medium, 4 low. Verified
     `measure`.
 58. **Accepted as a fact: an unknown model answers 401 on this provider**, so `fallback-unknown-model` is `blocked`
     there; the policy reads 401 as `Auth` and rightly does not fall back. Recorded in `facts.md`.
+
+## Review of LP5 (ruled 2026-12-17, phase 4 session)
+
+Reviewer (sonnet) read `fa020f77~1..fbc31b5a`: 0 high, 4 medium, 4 low. Verified by it: no `://`, `Bearer`, `sk-` or
+em dash in the diff; ledger committed alone after each spend; ledger totals and token rows match the docs; ruling 41
+true. 59-65 sent to LP5b's builder before its `--spend`.
+
+59. **Accepted (medium): `measure live` lets a provider failure escape `Finish`** (`LiveMeasureCommand.MeasureAsync`),
+    printing a raw `HttpRequestException` message that can hold the host. Catch `Exception`, stop with
+    `Redaction.Describe(exception, target)`, let `Finish` run; a self-check with a failing loopback that prints no
+    host and still writes `Spent:`.
+60. **Accepted (medium): `RequireAnswer` reads any empty answer with output tokens as inconclusive,** wider than
+    ruling 51. Inconclusive only with reasoning tokens reported or the output cap reached; a self-check "output 5,
+    reasoning 0, no text" expects fail. `stream`'s one-update case the same way.
+61. **Accepted as owner call's default (medium): exit 0 does not mean every check passed.** `releasing.md` says a
+    release that lifts an `[Experimental]` mark needs each check of that feature to pass in the smoke's table, not the
+    exit code alone. Owner call 18.
+62. **Accepted (medium): status.md's verdicts were not observed.** Ruling 56; LP5b.
+63. **Accepted (low): `Reconciles` tolerates bypasses up to `Cancelled`.** Count only requests cancelled before the
+    guard.
+64. **Accepted (low): L4 does not check the tool was called.** Require the tool call, or mark the row.
+65. **Accepted (low): how-a-run-works.md repeats the `ask_user` conversation-id rule.** Link
+    `tool-approval.md#asking-the-user` instead.
+66. **Accepted (low): ruling 45's note is prose, not the column header; ruling 46's check does not prove a failure
+    without the timer.** Rides in the next builder (E1).
