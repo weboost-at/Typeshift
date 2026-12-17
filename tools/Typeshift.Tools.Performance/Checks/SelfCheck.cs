@@ -51,6 +51,8 @@ internal sealed partial class SelfCheck(TimeProvider time)
                 Given_Http_To_A_Remote_Host_The_Guard_Refuses_It),
             (nameof(Given_A_Key_In_An_Exception_Message_It_Is_Redacted),
                 Given_A_Key_In_An_Exception_Message_It_Is_Redacted),
+            (nameof(Given_The_Host_In_An_Inner_Exception_It_Is_Redacted),
+                Given_The_Host_In_An_Inner_Exception_It_Is_Redacted),
             (nameof(Given_A_Server_Error_The_Sdk_Sends_One_Request), Given_A_Server_Error_The_Sdk_Sends_One_Request),
             (nameof(Given_A_Ledger_It_Round_Trips), Given_A_Ledger_It_Round_Trips),
             (nameof(Given_A_Corrupt_Ledger_Live_Commands_Refuse), Given_A_Corrupt_Ledger_Live_Commands_Refuse),
@@ -257,7 +259,7 @@ internal sealed partial class SelfCheck(TimeProvider time)
 
         string[] printed =
         [
-            Redaction.Describe(failure, target.ApiKey),
+            Redaction.Describe(failure, target),
             target.Describe(),
             target.ToString()
         ];
@@ -267,6 +269,26 @@ internal sealed partial class SelfCheck(TimeProvider time)
             Expect(!text.Contains("planted", StringComparison.Ordinal), $"a printed text holds a secret: {text}");
             Expect(!text.Contains(Configured.Host, StringComparison.Ordinal), $"a printed text holds the host: {text}");
         }
+
+        return Task.CompletedTask;
+    }
+
+    // A socket or DNS error, as SocketsHttpHandler words it, under the SDK's exception
+    private Task Given_The_Host_In_An_Inner_Exception_It_Is_Redacted()
+    {
+        var target = Target();
+        var host = Configured.Host.ToUpperInvariant();
+        var failure = new InvalidOperationException(
+            $"POST {Configured}/chat/completions failed.",
+            new HttpRequestException(
+                $"Name or service not known ({host}:443)",
+                new IOException($"Connection refused {Configured.Authority}, plantedInner")));
+
+        var described = Redaction.Describe(failure, target);
+
+        Expect(!described.Contains(Configured.Host, StringComparison.OrdinalIgnoreCase),
+            $"it holds the host: {described}");
+        Expect(described.Contains("plantedInner", StringComparison.Ordinal), $"it skips the inner one: {described}");
 
         return Task.CompletedTask;
     }
