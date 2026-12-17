@@ -327,6 +327,40 @@ public class ChatClientResolutionTests : HostTestBase
     }
 
     [Fact]
+    public async Task Given_A_Run_Cancelled_While_It_Connects_A_Document_Another_Run_Of_It_Answers()
+    {
+        // Arrange
+        _register = Connected;
+        Connections.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ChatClient.Reply(Text(Data.Tool.Answer));
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+
+        var probe = new Probe();
+        var cancelled = Host<ModelOnlyAgent>()
+            .WithProvider(Probed(Data.Agent.Provider, new Probe()))
+            .RunAsync(Data.Tool.Question, cancellationToken: cancel.Token);
+        await Connections.Entered(0).WaitAsync(Ct);
+
+        var waiting = Host<ModelOnlyAgent>()
+            .WithProvider(Probed(Data.Agent.Provider, probe))
+            .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+        await probe.Hashed.WaitAsync(Ct);
+        Connections.Should().ContainSingle();
+        await cancel.CancelAsync();
+        var failure = await Record.ExceptionAsync(() => cancelled);
+        await Connections.Entered(1).WaitAsync(Ct);
+
+        // Act
+        Connections.Gate.SetResult();
+        var response = await waiting;
+
+        // Assert
+        failure.Should().BeAssignableTo<OperationCanceledException>();
+        response.Text.Should().Be(Data.Tool.Answer);
+        Connections.Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task Given_A_Document_Whose_Key_Changed_It_Gets_A_Client_Of_Its_Own()
     {
         // Arrange
@@ -427,6 +461,24 @@ public class ChatClientResolutionTests : HostTestBase
 
         // Assert
         await run.Should().ThrowAsync<InvalidOperationException>().WithMessage(FailingConnector.Reason);
+        (await Store.LoadConversationAsync(Data.Agent.ConversationId, Ct)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Given_A_Connector_That_Returns_No_Client_The_Run_Fails_And_Stores_Nothing()
+    {
+        // Arrange
+        _register = services => services.AddTypeshift().WithProviderConnector<NullConnector>();
+        var host = Host<ModelOnlyAgent>().WithConversationId(Data.Agent.ConversationId);
+
+        // Act
+        var run = () => host.WithProvider(Document(Data.Agent.Provider)).RunAsync(
+            Data.Tool.Question,
+            cancellationToken: Ct);
+
+        // Assert
+        await run.Should().ThrowAsync<InvalidOperationException>().WithMessage(
+            "The IChatProviderConnector returned no client for the provider 'scripted'.");
         (await Store.LoadConversationAsync(Data.Agent.ConversationId, Ct)).Should().BeEmpty();
     }
 
@@ -783,6 +835,9 @@ public class ChatClientResolutionTests : HostTestBase
 
     // A document of the scripted kind, told apart from another by its key
     private static ChatProvider Document(string key) => new() { Kind = "scripted", ApiKey = key };
+
+    private static ProbedProvider Probed(string key, Probe probe) =>
+        new(probe) { Kind = "scripted", ApiKey = key };
 
     // The connector that turns each document into a client of the scripted one
     private void Connected(IServiceCollection services)

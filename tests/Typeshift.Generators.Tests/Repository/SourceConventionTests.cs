@@ -30,6 +30,11 @@ public partial class SourceConventionTests
         ("src/Typeshift.Generators/Naming/", ["Parsing", "Emitting"])
     ];
 
+    // Its types must sit in System.Runtime.CompilerServices, where the compiler looks for them
+    private const string Polyfills = "src/Typeshift.Generators/Polyfills.cs";
+
+    private const string GeneratorRoot = "src/Typeshift.Generators/";
+
     private static readonly IReadOnlyList<SyntaxTree> Trees =
     [
         .. RepositoryFiles.Find("*.cs", Code).Select(file => CSharpSyntaxTree.ParseText(
@@ -67,6 +72,39 @@ public partial class SourceConventionTests
     {
         // Act
         var violations = Nodes<ExpressionSyntax>(ComparesWithNull, "write is null or is not null");
+
+        // Assert
+        violations.Should().BeEmpty(Listing.Of(violations));
+    }
+
+    [Fact]
+    public void The_Code_Holds_No_Region()
+    {
+        // Act
+        var violations = Trees
+            .SelectMany(tree => tree.GetRoot()
+                .DescendantTrivia()
+                .Where(trivia => trivia.IsKind(SyntaxKind.RegionDirectiveTrivia))
+                .Select(trivia => At(tree, trivia.SpanStart, "split the type or name the members instead")))
+            .ToList();
+
+        // Assert
+        violations.Should().BeEmpty(Listing.Of(violations));
+    }
+
+    [Fact]
+    public void Given_The_Generator_Its_Namespaces_Follow_Its_Folders()
+    {
+        // Act
+        var violations = Trees
+            .Where(tree => tree.FilePath.StartsWith(GeneratorRoot, StringComparison.Ordinal)
+                && tree.FilePath != Polyfills)
+            .SelectMany(tree => tree.GetRoot()
+                .DescendantNodes()
+                .OfType<BaseNamespaceDeclarationSyntax>()
+                .Where(declaration => declaration.Name.ToString().Trim() != NamespaceOf(tree.FilePath))
+                .Select(declaration => At(tree, declaration.SpanStart, $"declare {NamespaceOf(tree.FilePath)}")))
+            .ToList();
 
         // Assert
         violations.Should().BeEmpty(Listing.Of(violations));
@@ -192,6 +230,10 @@ public partial class SourceConventionTests
     private static bool NamesALayerApart(IdentifierNameSyntax name) =>
         GeneratorLayers.Any(layer => name.SyntaxTree.FilePath.StartsWith(layer.Folder, StringComparison.Ordinal)
             && layer.Apart.Contains(name.Identifier.ValueText));
+
+    private static string NamespaceOf(string file) =>
+        string.Join('.', ["Typeshift.Generators", .. Path.GetDirectoryName(file)![GeneratorRoot.TrimEnd('/').Length..]
+            .Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries)]);
 
     private static bool IsNull(ExpressionSyntax expression) => expression.IsKind(SyntaxKind.NullLiteralExpression);
 

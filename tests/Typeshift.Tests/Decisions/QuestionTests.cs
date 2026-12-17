@@ -432,6 +432,19 @@ public class QuestionTests : QuestionTestBase
     }
 
     [Fact]
+    public async Task Given_Questions_Their_Decision_Names_The_Ask_User_Call()
+    {
+        // Arrange
+        ChatClient.Reply(Ask(Data.Tool.CallId));
+
+        // Act
+        var response = await Asking.RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        response.Assert.DecisionsNameTheCallsTheyWaitFor();
+    }
+
+    [Fact]
     public async Task Given_Auto_Mode_A_Question_Still_Asks_Your_App()
     {
         // Arrange

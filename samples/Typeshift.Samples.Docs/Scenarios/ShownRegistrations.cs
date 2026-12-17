@@ -181,14 +181,17 @@ internal static class ShownRegistrations
         await using var connectors = Build(Models.ShowProviderConnector);
         await using var scope = connectors.CreateAsyncScope();
         var connector = scope.ServiceProvider.GetRequiredService<IChatProviderConnector>();
-        var provider = await new SampleCustomerProviders().LoadAsync(7, CancellationToken.None);
+        var document = await new SampleStoredProviders().LoadAsync(7, CancellationToken.None);
 
-        using var openAi = await connector.ConnectAsync(provider, CancellationToken.None);
-        Expect(openAi.GetService<ChatClientMetadata>()?.DefaultModelId == "gpt-5-mini", "the customer's client");
+        using var openAi = await connector.ConnectAsync(document, CancellationToken.None);
+        Expect(openAi.GetService<ChatClientMetadata>()?.DefaultModelId == "gpt-5-mini", "the document's client");
+        Expect(
+            !document.ToString().Contains(document.ApiKey!, StringComparison.Ordinal),
+            "a document's text leaves its key out");
 
         Expect(
             await ThrowsAsync<InvalidOperationException>(async () =>
-                await connector.ConnectAsync(provider with { Kind = "local" }, CancellationToken.None)),
+                await connector.ConnectAsync(document with { Kind = "local" }, CancellationToken.None)),
             "no client for a kind the connector does not know");
     }
 

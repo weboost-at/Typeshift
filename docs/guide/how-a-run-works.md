@@ -50,7 +50,8 @@ the tool loop, as each model call answers, so run middleware reads it and cannot
    settings and those under the settings id, then the run's own settings. It creates the tools the agent offers, their
    settings resolved through the same layers, and adds the sub-agents and the tools of MCP servers after them. The
    layers resolve once, when the run starts ([settings layering](./settings-and-stores.md#settings-layering)). The
-   host then takes the run's chat client, and those of the providers its model policy falls back to. Settings no run
+   host then takes the run's chat client, and those of the providers its model policy falls back to. A run that names
+   no provider asks your default provider resolver here, once for the run. Settings no run
    can go with and a provider no client is registered for fail the run here, before it stores an entry
    ([When a provider fails](./models.md#when-a-provider-fails)).
 3. **Resume the conversation.** The run puts the stored entries ahead of the new input, so the model sees the whole
@@ -115,6 +116,36 @@ code goes on on the thread pool. The code that started the run still comes back 
 answers, so a UI updates from there as usual. A tool or middleware that changes the UI itself posts to it, for
 example with `Dispatcher.InvokeAsync`.
 
+## What a run costs
+
+Beside the model's own time and tokens, a run costs you the tokens of what Typeshift adds to a request and a small
+amount of time of its own. The time is far less than one model call takes, so a provider's variation hides it. The
+tokens are the part you can change.
+
+- **Tools.** Each tool the agent offers sends its name, description and parameter schema with every request, so the
+  tokens grow with the number of tools and the words you give them. An agent that offers only the tools it needs, with
+  short descriptions, costs less on every call, and [designing your toolsets](./toolsets.md#design-your-toolsets)
+  shows how to pick them. An app that writes the same tools with Microsoft.Extensions.AI alone sends the same names,
+  descriptions and parameters, and the measured requests of a tool round trip differ only by the agent's name on the
+  answer of the assistant, as [Performance](./performance.md#on-a-loopback-provider) shows.
+- **Built-in tools.** `UseQuestions()` adds the tool `ask_user`, which
+  [asks the user](./tool-approval.md#asking-the-user), and a [sub-agent or a handoff](./multi-agent.md) is a tool of
+  its own as well. Each is one more schema in every request of the agents that offer it, and an app that wrote the
+  same tool by hand would send it too. A run pays for `ask_user` only where the linked section says the tool is
+  offered.
+- **Structured output.** `RunAsync<T>` sends the JSON schema of `T` as the response format, which the measured
+  provider did not count as input tokens. Another provider may count it.
+- **A stored conversation.** The model sees the whole stored history on each call until
+  [compaction](./conversations.md#compaction) shrinks it, so a long conversation costs input tokens in step with its
+  length, and Typeshift's own time grows with it too.
+- **Compaction.** A history that needs a summary costs one more model call, and clearing old tool results does not.
+- **Typeshift's own time.** It goes to loading and mapping the conversation, resolving the options, creating the
+  tools, the tool loop and storing each entry. It is the time of a run outside its model calls and your tools, which
+  the run's [spans](./observability.md) show.
+
+[Performance](./performance.md) holds the measured numbers, from a loopback provider and from real ones, and how to
+measure on your machine.
+
 ## Related
 
 - [Running an agent](./running-agents.md): the calls that start a run, and the raw path.
@@ -123,3 +154,4 @@ example with `Dispatcher.InvokeAsync`.
 - [Conversations](./conversations.md): storing, resuming and steering runs.
 - [How Typeshift reads your code](./how-typeshift-reads-your-code.md): what the build writes before any run.
 - [Architecture](../contributing/architecture.md#a-run): the same pipeline from the code's side.
+- [Performance](./performance.md): what a run costs beside the model, as measured numbers.

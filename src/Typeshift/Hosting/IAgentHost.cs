@@ -154,12 +154,12 @@ public interface IAgentHost : IAsyncDisposable, IDisposable
 
 // What one agent's run hands the run of another: the settings id its stored settings load under, the conversation it
 // continues, the provider and the model policy the call site handed it, which serve every agent of the run (D87,
-// D89), and the format of a typed answer, which the other agent answers in too (D64). A run handed a claim on
-// the conversation takes it in place of claiming the conversation itself (D34, D50), and counts on from the
-// handoffs the run made before it. A run passed on to the agent that answers is handed the entries loaded for it
-// too, so the conversation is loaded once. A sub-agent's run has its caller, whose mode and standing approvals it
-// takes, and no conversation (D33). A retry continues a run that failed, too, and the agent that answers in this
-// one's place retries (D50)
+// D89), the run's default, which it asks once for them all (D92), and the format of a typed answer, which the other
+// agent answers in too (D64). A run handed a claim on the conversation takes it in place of claiming the conversation
+// itself (D34, D50), and counts on from the handoffs the run made before it. A run passed on to the agent that
+// answers is handed the entries loaded for it too, so the conversation is loaded once. A sub-agent's run has its
+// caller, whose mode and standing approvals it takes, and no conversation (D33). A retry continues a run that
+// failed, too, and the agent that answers in this one's place retries (D50)
 internal sealed record RunHandover(
     StoreId? SettingsId,
     StoreId? Conversation,
@@ -170,4 +170,5 @@ internal sealed record RunHandover(
     AgentRun? Caller = null,
     bool Retries = false,
     ProviderId? Provider = null,
-    ModelPolicy? Policy = null);
+    ModelPolicy? Policy = null,
+    RunDefaultProvider? Default = null);

@@ -18,6 +18,10 @@ public class CompactionTests : AgentTestBase
 
     private Action<IServiceCollection> _register = _ => { };
 
+    private ResolvedProviders Provided { get; } = new();
+
+    private Connections Connections { get; } = [];
+
     private const string Cleared = Typeshift.Compaction.ClearedReadOnlyResult;
 
     [Fact]
@@ -346,6 +350,60 @@ public class CompactionTests : AgentTestBase
         // Assert
         Models.Should().AllBeEquivalentTo(new ProvidedModel(CompactingAgent.ModelProvider, CompactingAgent.Model));
         ChatClient.Assert.Request(2).Texts[0].Should().EndWith(Data.Agent.Reason);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_The_Summary_Runs_On_Its_Document()
+    {
+        // Arrange
+        _register = services => services.AddResolver<DocumentResolver>(Provided, Connections);
+        Provided.Document = ResolvedProviders.DocumentOf(Data.Agent.Provider);
+        var settings = new TenantCompactingAgent.Settings { MaxInputTokens = 1_000 };
+
+        ChatClient
+            .Reply(Text(Data.Tool.Answer))
+            .Reply(Text(Data.Agent.Reason))
+            .Reply(Text(Data.Tool.Answer));
+
+        var host = Host<TenantCompactingAgent>().WithConversationId(Data.Agent.ConversationId);
+        await host.RunAsync(new string('x', Page), settings, Ct);
+
+        // Act
+        await host.RunAsync(Data.Agent.FollowUp, settings, Ct);
+
+        // Assert
+        Models.Should().BeEmpty();
+        Connections.Single().Provider.Should().Be(ResolvedProviders.DocumentOf(Data.Agent.Provider));
+        ChatClient.Assert.Request(2).Texts[0].Should().EndWith(Data.Agent.Reason);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_And_A_Summary_Provider_In_Settings_The_Summary_Runs_On_That_Provider()
+    {
+        // Arrange
+        _register = services => services.AddResolver<DocumentResolver>(Provided, Connections);
+        Provided.Document = ResolvedProviders.DocumentOf(Data.Agent.Provider);
+
+        var settings = new TenantCompactingAgent.Settings
+        {
+            MaxInputTokens = 1_000,
+            SummaryProvider = Data.Agent.CompanyName,
+            SummaryModel = SummaryModel
+        };
+
+        ChatClient
+            .Reply(Text(Data.Tool.Answer))
+            .Reply(Text(Data.Agent.Reason))
+            .Reply(Text(Data.Tool.Answer));
+
+        var host = Host<TenantCompactingAgent>().WithConversationId(Data.Agent.ConversationId);
+        await host.RunAsync(new string('x', Page), settings, Ct);
+
+        // Act
+        await host.RunAsync(Data.Agent.FollowUp, settings, Ct);
+
+        // Assert
+        Models.Should().Equal(new ProvidedModel(Data.Agent.CompanyName, SummaryModel));
     }
 
     [Fact]

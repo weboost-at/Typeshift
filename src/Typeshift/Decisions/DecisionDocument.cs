@@ -140,8 +140,9 @@ internal sealed record DecisionBatch(
 
     public IEnumerable<string> Ids => Asks.Select(ask => ask.Id);
 
-    public IReadOnlyList<Decision> Unanswered =>
-        [.. Calls.Where(call => call.Ask is { Answer: null }).Select(call => call.ToDecision(this)!)];
+    public IEnumerable<BatchCall> UnansweredCalls => Calls.Where(call => call.Ask is { Answer: null });
+
+    public IReadOnlyList<Decision> Unanswered => [.. UnansweredCalls.Select(call => call.ToDecision(this)!)];
 
     // Open or answered: answers still reach it, and your app can still withdraw it. Once a run began to carry it
     // out, new input passed it by or it was withdrawn, only its calls' results are left to store

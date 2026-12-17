@@ -13,6 +13,18 @@ namespace Typeshift.Tests.MultiAgent;
 
 public class HandoffTests : MultiAgentTestBase
 {
+    private Action<IServiceCollection> _register = _ => { };
+
+    private ResolvedProviders Provided { get; } = new();
+
+    private Connections Connections { get; } = [];
+
+    protected override void ConfigureServices(IServiceCollection services)
+    {
+        base.ConfigureServices(services);
+        _register(services);
+    }
+
     [Fact]
     public async Task Given_A_Handoff_The_Agent_Handed_To_Answers_In_The_Same_Run_With_The_Whole_Conversation()
     {
@@ -50,6 +62,69 @@ public class HandoffTests : MultiAgentTestBase
 
         // Assert
         CallSite.Options[1]!.ModelId.Should().Be("back-model");
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_The_Agent_Handed_To_Runs_On_Its_Document_With_Its_Own_Model()
+    {
+        // Arrange
+        _register = services => services.AddResolver<DocumentResolver>(Provided, Connections);
+        Provided.Document = ResolvedProviders.DocumentOf(Data.Agent.Provider);
+
+        ChatClient
+            .Reply(Call(Data.Tool.CallId, "handoff_to_tenant_back_agent"))
+            .Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<TenantFrontAgent>()
+            .WithConversationId(Data.Agent.ConversationId)
+            .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Connections.Single().Provider.Should().Be(ResolvedProviders.DocumentOf(Data.Agent.Provider));
+        ChatClient.Options[1]!.ModelId.Should().Be(TenantBackAgent.Model);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_A_Run_And_The_Agent_It_Hands_Off_To_Ask_It_Once()
+    {
+        // Arrange
+        _register = services => services.AddResolver<DocumentResolver>(Provided, Connections);
+        Provided.Document = ResolvedProviders.DocumentOf(Data.Agent.Provider);
+
+        ChatClient
+            .Reply(Call(Data.Tool.CallId, "handoff_to_tenant_back_agent"))
+            .Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await Host<TenantFrontAgent>()
+            .WithConversationId(Data.Agent.ConversationId)
+            .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        Provided.Asks.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolver_The_Agent_That_Answers_The_Conversation_Is_Named_In_Its_Request()
+    {
+        // Arrange
+        _register = services => services.AddResolver<DocumentResolver>(Provided, Connections);
+        Provided.Document = ResolvedProviders.DocumentOf(Data.Agent.Provider);
+
+        ChatClient
+            .Reply(Call(Data.Tool.CallId, "handoff_to_tenant_back_agent"))
+            .Reply(Text(Data.Tool.Answer))
+            .Reply(Text(Data.Agent.Reason));
+
+        var chat = Host<TenantFrontAgent>().WithConversationId(Data.Agent.ConversationId);
+        await chat.RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Act
+        await chat.RunAsync(Data.Agent.FollowUp, cancellationToken: Ct);
+
+        // Assert
+        Provided.Agents.Should().Equal("tenant_front_agent", "tenant_back_agent");
     }
 
     [Fact]

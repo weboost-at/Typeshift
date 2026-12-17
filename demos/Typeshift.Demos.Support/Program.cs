@@ -17,7 +17,7 @@ using Typeshift.Demos.Support.Hosting;
 return await Demo.RunAsync(async () =>
 {
     var catalog = Demo.Catalog();
-    using var spans = Demo.Flag(args, "--trace") ? new ConsoleSpans() : null;
+    var trace = Demo.Flag(args, "--trace");
     var model = args.FirstOrDefault(argument => !argument.StartsWith("--", StringComparison.Ordinal));
 
     var canned = new CannedModels
@@ -35,11 +35,14 @@ return await Demo.RunAsync(async () =>
     services.AddScoped<CurrentCustomer>();
     services.AddDemoServices(catalog, canned);
 
-    services.AddTypeshift()
+    var typeshift = services.AddTypeshift()
         .WithStore(Demo.Store())
         .WithMcpToolProvider<StatusMcpProvider>()
         .WithRunMiddleware<BlockedTopics>()
         .WithToolMiddleware<AuditedCalls>();
+
+    if (trace)
+        typeshift.WithConsoleTrace(Console.Error);
 
     await using var provider = services.BuildServiceProvider(new ServiceProviderOptions
     {

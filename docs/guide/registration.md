@@ -86,14 +86,16 @@ references. Your app's own toolsets and agents need a call to `AddTypeshift()` i
 | `WithStore(store)` | A store you created yourself, as each store interface its declared type implements | Singleton, your app's |
 | `WithStore(provider => ...)` | A store the container builds with your factory, as each store interface the factory's return type implements | Singleton |
 | `WithFileStore(configure)` | The file store, as `IAgentSettingsStore` | Singleton |
-| `WithProviderConnector<TConnector>()` | The `IChatProviderConnector` that turns the provider documents runs are handed into clients; a second call with another class throws ([Providers your customers bring](./models.md#providers-your-customers-bring)) | Scoped |
+| `WithProviderConnector<TConnector>()` | The `IChatProviderConnector` that turns the provider documents runs are handed into clients; a second call with another class throws ([The connector](./models.md#the-connector)) | Scoped |
 | `WithDefaultProvider(key)` | Which keyed client serves the runs that name no provider, in place of the client registered for every agent; a second call with another key throws ([The default provider](./models.md#the-default-provider)) | Your app's choice, once |
+| `WithDefaultProviderResolver<TResolver>()` | The `IDefaultProviderResolver` that names the provider document of each run that names no provider; a second call with another class throws ([A default provider per run](./models.md#a-default-provider-per-run)) | Scoped |
 | `WithOptions(options => ...)` | `TypeshiftOptions`, such as `PersistAllConversations`, `StoreFailure` and the limits of live updates, `LiveUpdates` | Singleton |
 | `WithConversationTracker<TId>()` | The `ConversationTracker<TId>` of one id type | Singleton |
 | `WithApprovalRule<TRule>()` | One more `IToolApprovalRule`, which decides calls before your app is asked | Scoped |
 | `WithRunMiddleware<TMiddleware>()` | One more `IRunMiddleware`, which wraps every run | Scoped |
 | `WithToolMiddleware<TMiddleware>()` | One more `IToolMiddleware`, which wraps every tool call | Scoped |
 | `WithMcpToolProvider<TProvider>()` | The `IMcpToolProvider` of agents with `UseMcpServer` | Scoped |
+| `WithConsoleTrace(writer)` | A trace of each run's steps, one line each, to the console or to `writer`, while you develop ([Runs in the console](./observability.md#runs-in-the-console)) | Singleton |
 
 - A store keeps agents' own settings, settings ids, conversations and their decisions across restarts. Without any
   store, they are kept in memory, and the first save logs a warning. `WithStore<TStore>()` registers your class as
@@ -110,7 +112,8 @@ references. Your app's own toolsets and agents need a call to `AddTypeshift()` i
   `Action<FileStoreOptions>`, and the container builds the store with your app's `TimeProvider`. By default,
   `Folder` is `typeshift` under `AppContext.BaseDirectory`, and the settings files lie in its `settings` folder.
 - A run takes the `IChatClient` registered under the key of its provider, the client your connector built for a
-  document it was handed, or the default provider's ([Registering clients](./models.md#registering-clients)).
+  document it was handed or for the document your default provider resolver names, or else the default provider's
+  ([How a run finds its client and model](./models.md#how-a-run-finds-its-client-and-model)).
 - Each `WithOptions` call changes the same `TypeshiftOptions` further. `PersistAllConversations` keeps the runs
   without a conversation id ([Keeping every conversation](./conversations.md#keeping-every-conversation)), and
   `StoreFailure` says what a run does when its conversation could not be saved

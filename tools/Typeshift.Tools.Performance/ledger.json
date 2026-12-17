@@ -1,0 +1,221 @@
+{
+  "entries": [
+    {
+      "at": "2026-12-17T02:12:57.2073246+00:00",
+      "command": "smoke",
+      "typeshift": "0.1.0-alpha.8.95\u002B439285bb852ed714a6e1c6e6eeb975ca98e5302b",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b",
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 54,
+      "inputTokens": 17967,
+      "cachedInputTokens": 0,
+      "outputTokens": 2798,
+      "chargedAtWorstCase": 2,
+      "eur": null
+    },
+    {
+      "at": "2026-12-17T02:19:07.6511066+00:00",
+      "command": "measure live",
+      "typeshift": "0.1.0-alpha.8.98\u002Be8b3a421f21360ba3b29012bff8efa0b5681ce90",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b",
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 80,
+      "inputTokens": 14700,
+      "cachedInputTokens": 0,
+      "outputTokens": 7304,
+      "chargedAtWorstCase": 0,
+      "eur": null
+    },
+    {
+      "at": "2026-12-17T02:21:20.8069302+00:00",
+      "command": "measure live",
+      "typeshift": "0.1.0-alpha.8.100\u002Bf3e58deba809819b4c27ce51381ba9320554e64d",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b",
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 80,
+      "inputTokens": 15279,
+      "cachedInputTokens": 0,
+      "outputTokens": 7006,
+      "chargedAtWorstCase": 0,
+      "eur": null
+    },
+    {
+      "at": "2026-12-17T02:42:57.1239983+00:00",
+      "command": "smoke",
+      "typeshift": "0.1.0-alpha.8.113\u002Bb29cbc7fe889f851133a5ee95e1e5edd802f3337",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b",
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 34,
+      "inputTokens": 5643,
+      "cachedInputTokens": 0,
+      "outputTokens": 4273,
+      "chargedAtWorstCase": 3,
+      "eur": null
+    },
+    {
+      "at": "2026-12-17T11:52:49.2322249+00:00",
+      "command": "smoke",
+      "typeshift": "0.1.0-alpha.8.181\u002B16ff6cde2782931b0b6bf34a8b5fd2d4436c2e89",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b",
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 34,
+      "inputTokens": 5664,
+      "cachedInputTokens": 0,
+      "outputTokens": 3707,
+      "chargedAtWorstCase": 3,
+      "eur": 0.001883838
+    },
+    {
+      "at": "2026-12-17T12:18:27.384619+00:00",
+      "command": "measure live",
+      "typeshift": "0.1.0-alpha.8.181\u002B16ff6cde2782931b0b6bf34a8b5fd2d4436c2e89",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b"
+      ],
+      "requests": 1282,
+      "inputTokens": 6032961,
+      "cachedInputTokens": 5272448,
+      "outputTokens": 147371,
+      "chargedAtWorstCase": 0,
+      "eur": 0.171822150
+    },
+    {
+      "at": "2026-12-17T13:04:24.7742112+00:00",
+      "command": "measure live",
+      "typeshift": "0.1.0-alpha.8.181\u002B16ff6cde2782931b0b6bf34a8b5fd2d4436c2e89",
+      "api": "openai",
+      "models": [
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 1228,
+      "inputTokens": 4848679,
+      "cachedInputTokens": 3921152,
+      "outputTokens": 170947,
+      "chargedAtWorstCase": 0,
+      "eur": 0.31099236
+    },
+    {
+      "at": "2026-12-17T13:37:40.6303752+00:00",
+      "command": "measure live",
+      "typeshift": "0.1.0-alpha.8.181\u002B16ff6cde2782931b0b6bf34a8b5fd2d4436c2e89",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b"
+      ],
+      "requests": 1298,
+      "inputTokens": 6040105,
+      "cachedInputTokens": 5270272,
+      "outputTokens": 145548,
+      "chargedAtWorstCase": 0,
+      "eur": 0.171689250
+    },
+    {
+      "at": "2026-12-17T14:29:09.9752101+00:00",
+      "command": "measure live",
+      "typeshift": "0.1.0-alpha.8.181\u002B16ff6cde2782931b0b6bf34a8b5fd2d4436c2e89",
+      "api": "openai",
+      "models": [
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 1225,
+      "inputTokens": 4850249,
+      "cachedInputTokens": 3921152,
+      "outputTokens": 171251,
+      "chargedAtWorstCase": 0,
+      "eur": 0.31132668
+    },
+    {
+      "at": "2026-12-17T14:55:27.0557495+00:00",
+      "command": "measure live",
+      "typeshift": "0.1.0-alpha.8.181\u002B16ff6cde2782931b0b6bf34a8b5fd2d4436c2e89",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b"
+      ],
+      "requests": 1273,
+      "inputTokens": 6026957,
+      "cachedInputTokens": 5255040,
+      "outputTokens": 141908,
+      "chargedAtWorstCase": 0,
+      "eur": 0.170202570
+    },
+    {
+      "at": "2026-12-17T15:43:20.0663066+00:00",
+      "command": "measure live",
+      "typeshift": "0.1.0-alpha.8.181\u002B16ff6cde2782931b0b6bf34a8b5fd2d4436c2e89",
+      "api": "openai",
+      "models": [
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 1229,
+      "inputTokens": 4849259,
+      "cachedInputTokens": 3851520,
+      "outputTokens": 173101,
+      "chargedAtWorstCase": 0,
+      "eur": 0.31836276
+    },
+    {
+      "at": "2026-12-17T15:59:33.7257546+00:00",
+      "command": "smoke",
+      "typeshift": "0.1.0-alpha.8.192\u002B02658a4d6dc0a9fd8f1effac7a33a7e9fd2bb4f4",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b",
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 35,
+      "inputTokens": 5653,
+      "cachedInputTokens": 0,
+      "outputTokens": 4138,
+      "chargedAtWorstCase": 3,
+      "eur": 0.002062692
+    },
+    {
+      "at": "2026-12-17T16:00:50.0507678+00:00",
+      "command": "measure live M12",
+      "typeshift": "0.1.0-alpha.8.192\u002B02658a4d6dc0a9fd8f1effac7a33a7e9fd2bb4f4",
+      "api": "openai",
+      "models": [
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 15,
+      "inputTokens": 525,
+      "cachedInputTokens": 0,
+      "outputTokens": 3593,
+      "chargedAtWorstCase": 0,
+      "eur": 0.00178764
+    },
+    {
+      "at": "2026-12-17T16:19:41.7139297+00:00",
+      "command": "smoke cancellation",
+      "typeshift": "0.1.0-alpha.8.196\u002Bbbf9fa6de93ce9515f4499579b874cce6f50198b",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b",
+        "z-ai/glm-5.3-flash"
+      ],
+      "requests": 2,
+      "inputTokens": 184,
+      "cachedInputTokens": 0,
+      "outputTokens": 405,
+      "chargedAtWorstCase": 1,
+      "eur": 0.000172524
+    }
+  ]
+}

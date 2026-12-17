@@ -38,7 +38,7 @@ internal static class Registration
         services.AddSingleton<ITicketClient, InMemoryTicketClient>();
         services.AddSingleton<IArticleIndex, InMemoryArticleIndex>();
         services.AddScoped<ICurrentCustomer, SampleCustomer>();
-        services.AddSingleton<ICustomerProviders, SampleCustomerProviders>();
+        services.AddSingleton<IStoredProviders, SampleStoredProviders>();
         services.AddScoped<CurrentTenant>();
         services.AddScoped<RefundDesk>();
         services.AddLogging();

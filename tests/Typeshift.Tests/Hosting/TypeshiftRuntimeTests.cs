@@ -82,6 +82,60 @@ public class TypeshiftRuntimeTests : AgentTestBase
     }
 
     [Fact]
+    public async Task Given_A_Runtime_With_A_Resolver_A_Run_Of_Its_Host_Runs_On_Its_Document()
+    {
+        // Arrange
+        var provided = new ResolvedProviders { Document = ResolvedProviders.DocumentOf(Data.Agent.Provider) };
+        var connections = new Connections();
+        var runtimeClient = CreateScriptedClient();
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        await using var runtime = TypeshiftRuntime.Create(
+            runtimeClient,
+            typeshift =>
+            {
+                typeshift.Services.AddSingleton(ChatClient);
+                typeshift.Services.AddResolver<DocumentResolver>(provided, connections);
+            });
+
+        await using var agent = runtime.CreateHost<ModelOnlyAgent>();
+
+        // Act
+        await agent.RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        connections.Single().Provider.Should().Be(ResolvedProviders.DocumentOf(Data.Agent.Provider));
+        runtimeClient.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Given_A_Runtime_With_A_Resolver_That_Names_None_Its_Client_Serves_The_Run()
+    {
+        // Arrange
+        var provided = new ResolvedProviders();
+        var connections = new Connections();
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        await using var runtime = TypeshiftRuntime.Create(
+            ChatClient,
+            typeshift =>
+            {
+                typeshift.Services.AddSingleton(ChatClient);
+                typeshift.Services.AddResolver<NoneResolver>(provided, connections);
+            });
+
+        await using var agent = runtime.CreateHost<ModelOnlyAgent>();
+
+        // Act
+        var response = await agent.RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        response.Text.Should().Be(Data.Tool.Answer);
+        provided.Asks.Should().Be(1);
+        connections.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Given_A_Runtime_With_A_Store_An_Agents_Configured_Settings_Apply_To_Its_Runs()
     {
         // Arrange

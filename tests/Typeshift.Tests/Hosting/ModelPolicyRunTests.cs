@@ -22,6 +22,10 @@ public class ModelPolicyRunTests : AgentTestBase
 
     private Action<TypeshiftBuilder> _register = _ => { };
 
+    private ResolvedProviders Provided { get; } = new();
+
+    private Connections Connections { get; } = [];
+
     private WarningLog Warnings { get; } = new();
 
     protected override void ConfigureServices(IServiceCollection services)
@@ -90,6 +94,22 @@ public class ModelPolicyRunTests : AgentTestBase
         Models.Should().Equal(
             new ProvidedModel(PolicyAgent.ModelProvider, PolicyAgent.Model),
             new ProvidedModel(PolicyAgent.ModelProvider, PolicyAgent.FallbackModel));
+    }
+
+    [Fact]
+    public async Task Given_A_Run_On_A_Resolved_Document_A_Declared_Provider_Fallback_Applies()
+    {
+        // Arrange
+        _register = typeshift => typeshift.Services.AddResolver<DocumentResolver>(Provided, Connections);
+        Provided.Document = ResolvedProviders.DocumentOf(Data.Agent.Provider);
+        ChatClient.Reply(Unavailable()).Reply(Text(Data.Tool.Answer));
+
+        // Act
+        var response = await Host<TenantFallbackAgent>().RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        response.Text.Should().Be(Data.Tool.Answer);
+        Models.Select(model => model.Provider).Should().Equal(TenantFallbackAgent.FallbackProvider);
     }
 
     [Fact]

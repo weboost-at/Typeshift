@@ -58,3 +58,21 @@ the source; this list only points at them.
   packages, tags, and calls to a real provider beyond what the live-provider plan budgets.
 - In text to the owner, never name a recorded decision by its number alone; say in a few words what it is.
 - The known gaps of `docs/contributing/status.md#known-gaps` are accepted for 1.0 as they stand.
+
+## The owner, 2026-12-17, after phase 6 (verbatim)
+
+> You have my go for editing the AGENTS.md file.
+> Also help me with the complete beta deployment once we are ready.
+> You may start a successor session.
+>
+> Performance tests should be plain M.E.AI vs Typeshift and can use much more tokens then you'd expect.
+> Note that the performance tests should be documented in the repository and be made available in the docs as well.
+> For the default QWEN model:
+> Input: 0,066 EUR / 1 Mio. Tokens
+> Cached Input: 0,012 EUR / 1 Mio. Tokens
+> Output: 0,396 EUR / 1 Mio. Tokens
+>
+> GLM 5.3 Flash:
+> Input: 0,12 EUR / 1 Mio. Tokens
+> Cached Input: 0,03 EUR / 1 Mio. Tokens
+> Output: 0,48 EUR / 1 Mio. Tokens

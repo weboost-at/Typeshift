@@ -3,7 +3,7 @@
 Code-defined agents and toolsets for .NET 11, built on Microsoft.Extensions.AI. Build AI agents with just a few lines
 of code, and let the compiler catch your mistakes.
 
-**Alpha:** the API may change between releases.
+**Beta:** each release only adds to the API; members marked experimental may still change.
 
 ## Quick start
 

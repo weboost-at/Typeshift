@@ -154,6 +154,9 @@ diagnostics. They also beat a list of bullets that each start with a bold call n
 - Link a diagnostic by its ID: `[TSH007](./diagnostics.md#tsh007)`.
 - Link repository files with their full GitHub URL, because VitePress fails on links that leave `docs/`.
 - Link upstream documentation, Microsoft.Extensions.AI's for example, for anything Typeshift did not invent.
+- Never remove an explicit anchor kept for the links in published XML docs, such as
+  `<a id="providers-your-customers-bring"></a>` above "Provider documents" on the models page. Editors show those
+  links in tooltips for as long as anyone uses that release, and the site describes `main` only.
 
 ### Diagrams
 

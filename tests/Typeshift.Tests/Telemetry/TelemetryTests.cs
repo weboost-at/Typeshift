@@ -245,7 +245,7 @@ public sealed class TelemetryTests : AgentTestBase
     public async Task Given_Message_Capture_A_Run_Tags_The_Tool_Span_With_Arguments_And_Result()
     {
         // Arrange
-        await CaptureMessagesAsync(true);
+        await Host<ProbeAgent>().CaptureMessagesAsync(true, Ct);
 
         ChatClient
             .Reply(Call(Data.Tool.CallId, "probe", ("query", Data.Tool.Query)))
@@ -262,7 +262,7 @@ public sealed class TelemetryTests : AgentTestBase
     public async Task Given_Message_Capture_A_Streaming_Run_Tags_The_Tool_Span_With_Arguments_And_Result()
     {
         // Arrange
-        await CaptureMessagesAsync(true);
+        await Host<ProbeAgent>().CaptureMessagesAsync(true, Ct);
 
         ChatClient
             .Reply(Call(Data.Tool.CallId, "probe", ("query", Data.Tool.Query)))
@@ -279,7 +279,7 @@ public sealed class TelemetryTests : AgentTestBase
     public async Task Given_No_Message_Capture_A_Run_Leaves_Arguments_And_Result_Off_The_Tool_Span()
     {
         // Arrange
-        await CaptureMessagesAsync(false);
+        await Host<ProbeAgent>().CaptureMessagesAsync(false, Ct);
 
         ChatClient
             .Reply(Call(Data.Tool.CallId, "probe", ("query", Data.Tool.Query)))
@@ -715,6 +715,91 @@ public sealed class TelemetryTests : AgentTestBase
     }
 
     [Fact]
+    public async Task Given_A_Resolved_Document_The_Runs_Span_Carries_Its_Name_And_Not_Its_Key()
+    {
+        // Arrange
+        var provided = new ResolvedProviders
+        {
+            Document = ResolvedProviders.DocumentOf(Data.Agent.Model) with { Name = Data.Agent.Instructions }
+        };
+
+        var services = new ServiceCollection();
+        services.AddTypeshift().WithStore<InMemoryTypeshiftStore<Guid>>();
+        services.AddSingleton(ChatClient);
+        services.AddResolver<DocumentResolver>(provided, new());
+
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        // Act
+        await scope.ServiceProvider.GetRequiredService<AgentHost<SchemaAgent>>()
+            .WithConversationId(Data.Agent.ConversationId)
+            .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        // Assert
+        var run = Activities.Run(Data.Agent.ConversationId);
+        run.GetTagItem("typeshift.provider").Should().Be(Data.Agent.Instructions);
+        run.TagObjects.Select(tag => tag.Value).Should().NotContain(Data.Agent.Model);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolved_Document_Its_Response_Entries_Name_It()
+    {
+        // Arrange
+        var provided = new ResolvedProviders
+        {
+            Document = ResolvedProviders.DocumentOf(Data.Agent.Model) with { Name = Data.Agent.Instructions }
+        };
+
+        var services = new ServiceCollection();
+        services.AddTypeshift().WithStore<InMemoryTypeshiftStore<Guid>>();
+        services.AddSingleton(ChatClient);
+        services.AddResolver<DocumentResolver>(provided, new());
+
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        var host = scope.ServiceProvider.GetRequiredService<AgentHost<SchemaAgent>>()
+            .WithConversationId(Data.Agent.ConversationId);
+
+        // Act
+        await host.RunAsync(Data.Tool.Question, cancellationToken: Ct);
+        var entries = await host.LoadConversationAsync(cancellationToken: Ct);
+
+        // Assert
+        entries.Select(entry => entry.Provider).OfType<string>().Distinct().Should().Equal(Data.Agent.Instructions);
+    }
+
+    [Fact]
+    public async Task Given_A_Resolved_Document_Without_A_Name_Its_Response_Entries_Name_Its_Kind()
+    {
+        // Arrange
+        var document = ResolvedProviders.DocumentOf(Data.Agent.Model);
+        var provided = new ResolvedProviders { Document = document };
+
+        var services = new ServiceCollection();
+        services.AddTypeshift().WithStore<InMemoryTypeshiftStore<Guid>>();
+        services.AddSingleton(ChatClient);
+        services.AddResolver<DocumentResolver>(provided, new());
+
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        ChatClient.Reply(Text(Data.Tool.Answer));
+
+        var host = scope.ServiceProvider.GetRequiredService<AgentHost<SchemaAgent>>()
+            .WithConversationId(Data.Agent.ConversationId);
+
+        // Act
+        await host.RunAsync(Data.Tool.Question, cancellationToken: Ct);
+        var entries = await host.LoadConversationAsync(cancellationToken: Ct);
+
+        // Assert
+        entries.Select(entry => entry.Provider).OfType<string>().Distinct().Should().Equal(document.Kind);
+    }
+
+    [Fact]
     public async Task Given_A_Run_On_The_Default_Client_Its_Span_Carries_No_Provider()
     {
         // Arrange
@@ -844,16 +929,6 @@ public sealed class TelemetryTests : AgentTestBase
             .WithConversationId(Data.Agent.ConversationId)
             .RunStreamingAsync<ProbeSettings>(Data.Tool.Question, cancellationToken: Ct)
             .ToListAsync(Ct);
-
-    // Capture as OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT sets it for a process, here for this test's host
-    private async Task CaptureMessagesAsync(bool capture)
-    {
-        var host = Host<ProbeAgent>();
-        var options = await host.ResolveOptionsAsync(cancellationToken: Ct);
-        using var client = await host.CreateChatClientAsync(options, Ct);
-
-        client.GetService<OpenTelemetryChatClient>()!.EnableSensitiveData = capture;
-    }
 
     private Activity ToolSpan() =>
         Activities.Under(Activities.Run(Data.Agent.ConversationId))

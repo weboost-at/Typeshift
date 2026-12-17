@@ -26,6 +26,16 @@ public sealed class ChatResponseAssertions(ChatResponse response)
         results.Should().ContainSingle();
         return results[0];
     }
+
+    public void DecisionsNameTheCallsTheyWaitFor()
+    {
+        var calls = Contents<FunctionCallContent>().Select(call => call.CallId).ToList();
+
+        calls.Should().NotBeEmpty();
+        Contents<DecisionRequestContent>().Select(content => content.CallId).Should().Equal(calls);
+    }
+
+    private IEnumerable<T> Contents<T>() => response.Messages.SelectMany(message => message.Contents).OfType<T>();
 }
 
 public static class ChatResponseAssertionExtensions

@@ -19,7 +19,7 @@ using Typeshift.Demos.Providers;
 return await Demo.RunAsync(async () =>
 {
     var catalog = Demo.Catalog();
-    using var spans = Demo.Flag(args, "--trace") ? new ConsoleSpans() : null;
+    var trace = Demo.Flag(args, "--trace");
 
     // The options that take a value, so that value is never taken for the workspace
     string[] valued = ["--model", "--resume"];
@@ -50,10 +50,13 @@ return await Demo.RunAsync(async () =>
     services.AddSingleton<SafeWebFetch>();
     services.AddDemoServices(catalog, canned);
 
-    services.AddTypeshift()
+    var typeshift = services.AddTypeshift()
         .WithStore(Demo.Store())
         .WithApprovalRule<ShellGuard>()
         .WithToolMiddleware<AuditToolCalls>();
+
+    if (trace)
+        typeshift.WithConsoleTrace(Console.Error);
 
     await using var provider = services.BuildServiceProvider(new ServiceProviderOptions
     {

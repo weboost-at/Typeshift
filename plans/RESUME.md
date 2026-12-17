@@ -39,7 +39,9 @@ The owner is present when the first session starts; later sessions run without t
    work outside `plans/` means a worker was cut off: read its `progress/` file, and inspect the change before keeping
    it.
 3. `pgrep -a dotnet | head`: stop only what this build started, by PID, after `dotnet build-server shutdown`.
-4. The branch: `git branch --show-current` must be the branch "Latest state" names. If it is not, stop and tell the
+4. The branch: `git branch --show-current` must be the branch "Latest state" names. A fresh clone can leave HEAD
+   detached at the remote tip with a stale local branch (phase 4): when `git merge-base --is-ancestor
+   origin/<branch> HEAD` holds, `git branch -f <branch> HEAD && git checkout <branch>`. Otherwise stop and tell the
    owner.
 5. Read `master-sequence.md` and the decisions sections the next slice needs. Do not read the plans: briefs point
    there, and the builders read them.
@@ -103,11 +105,16 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-16, planning session)
+## Latest state (2026-12-17, phase 8 session, R1 running)
 
-- Main is `d05279f` (0.1.0-alpha.8 released, package validation against it on). The planning commit adds `plans/`,
-  `.claude/agents/`, `.claude/scripts/check.sh`, the new skills in the session hook and AGENTS.md's "Delegated
-  builds"; the owner merges it into main before the first build session.
-- Landed: nothing of the build yet. Running: nothing. Next: phase 1 of `master-sequence.md`.
-- The build's branch: the first session's own branch. Write its name here in the first ledger commit.
-- The endpoint: not asked yet (first session, step 1).
+- The build's branch: `claude/exciting-edison-ez1nds`. Phases 1-7 done. R1's fixes landed (`95e06a63..c2d2add7`,
+  rulings 90 and 92, FULL GREEN); the changelog was already dated 2026-12-17.
+- **PR #104** (`claude/exciting-edison-ez1nds` to `main`, 196 commits ahead, 0 behind) is open and this session is
+  subscribed to it. Next: CI green on #104 (fix failures with a sonnet builder), then `STATE` `owner` and ask the
+  owner once (owner call 23): merge without squash, then push `v1.0.0-beta.1`. R2 (row 26) follows the go.
+- Owner call 24 (CX's partial answer) is open with its default.
+- Commit messages `20809090` (body 73-74) and `7004b6c2` (subject 76) exceed the limits; not rewritten.
+- Prices for live runs are not in the environment: briefs give them as command variables
+  (`live-provider/decisions.md` "Endpoint", perf-compare ruling 2).
+- The local branch of a fresh clone can be stale, HEAD detached (RESUME step 4): `git branch --show-current` prints
+  nothing then. Fix it before any commit or push.

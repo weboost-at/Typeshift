@@ -263,11 +263,15 @@ Typeshift.DecisionClosedReason.Cancelled = 2
 Typeshift.DecisionClosedReason.Expired = 1
 Typeshift.DecisionClosedReason.Unknown = 3
 public sealed class Typeshift.DecisionRequestContent : Microsoft.Extensions.AI.InputRequestContent
+public string? Typeshift.DecisionRequestContent.CallId { get; init; }
 public Typeshift.Decision Typeshift.DecisionRequestContent.Decision { get; }
 public Typeshift.DecisionRequestContent.DecisionRequestContent(Typeshift.Decision decision)
 public sealed class Typeshift.DecisionUnavailableException : System.InvalidOperationException
 public Typeshift.DecisionUnavailableException.DecisionUnavailableException(string message, System.Collections.Generic.IReadOnlyList<string> tools)
 public System.Collections.Generic.IReadOnlyList<string> Typeshift.DecisionUnavailableException.Tools { get; }
+public sealed class Typeshift.DefaultProviderRequest
+public Typeshift.Agent Typeshift.DefaultProviderRequest.Agent { get; }
+public bool Typeshift.DefaultProviderRequest.TryGetSettingsId<TId>(out TId id) where TId : notnull
 public sealed class Typeshift.FileStoreOptions
 public Typeshift.FileStoreOptions.FileStoreOptions()
 public string Typeshift.FileStoreOptions.Folder { get; set; }
@@ -475,6 +479,8 @@ abstract System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Ty
 public interface Typeshift.IDecisionStore<TId> where TId : notnull
 abstract System.Threading.Tasks.Task<Typeshift.StoredDocument?> Typeshift.IDecisionStore<TId>.LoadDecisionsAsync(TId conversation, System.Threading.CancellationToken cancellationToken)
 abstract System.Threading.Tasks.Task<long> Typeshift.IDecisionStore<TId>.SaveDecisionsAsync(TId conversation, string json, long loadedVersion, System.Threading.CancellationToken cancellationToken)
+public interface Typeshift.IDefaultProviderResolver
+abstract System.Threading.Tasks.ValueTask<Typeshift.ChatProvider?> Typeshift.IDefaultProviderResolver.ResolveAsync(Typeshift.DefaultProviderRequest request, System.Threading.CancellationToken cancellationToken)
 public interface Typeshift.IMcpToolProvider
 abstract System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.AITool>> Typeshift.IMcpToolProvider.GetToolsAsync(string server, System.Threading.CancellationToken cancellationToken)
 public interface Typeshift.IRunMiddleware
@@ -788,8 +794,10 @@ public Typeshift.ToolsetUse<TToolset> Typeshift.ToolsetUse<TToolset>.RequiresApp
 public sealed class Typeshift.TypeshiftBuilder
 public Microsoft.Extensions.DependencyInjection.IServiceCollection Typeshift.TypeshiftBuilder.Services { get; }
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithApprovalRule<TRule>() where TRule : class, Typeshift.IToolApprovalRule
+public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithConsoleTrace(System.IO.TextWriter? writer = null)
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithConversationTracker<TId>() where TId : notnull
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithDefaultProvider<TProviderId>(TProviderId provider) where TProviderId : notnull
+public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithDefaultProviderResolver<TResolver>() where TResolver : class, Typeshift.IDefaultProviderResolver
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithFileStore(System.Action<Typeshift.FileStoreOptions>? configure = null, bool replace = false)
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithMcpToolProvider<TProvider>() where TProvider : class, Typeshift.IMcpToolProvider
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithOptions(System.Action<Typeshift.TypeshiftOptions> configure)
@@ -800,6 +808,7 @@ public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithStore<TStore>(T
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithStore<TStore>(bool replace = false) where TStore : class
 public Typeshift.TypeshiftBuilder Typeshift.TypeshiftBuilder.WithToolMiddleware<TMiddleware>() where TMiddleware : class, Typeshift.IToolMiddleware
 public static class Typeshift.TypeshiftExtensions
+public static void Typeshift.TypeshiftExtensions.AddTypeshiftContentTypes(System.Text.Json.JsonSerializerOptions options)
 public static Typeshift.ModelFailure Typeshift.TypeshiftExtensions.FromStatus(int status)
 public static TId Typeshift.TypeshiftExtensions.GetConversationId<TId>(Microsoft.Extensions.AI.ChatResponse response) where TId : notnull, System.IParsable<TId>
 public static Typeshift.TypeshiftExtensions.extension(Microsoft.Extensions.AI.ChatMessage)
@@ -814,6 +823,8 @@ public System.Collections.Generic.IReadOnlyList<Typeshift.Decision> Typeshift.Ty
 public bool Typeshift.TypeshiftExtensions.extension(Microsoft.Extensions.AI.ChatResponseUpdate).EndsRun { get; }
 public static Typeshift.TypeshiftExtensions.extension(Microsoft.Extensions.AI.FunctionInvocationContext)
 public Typeshift.AgentRun Typeshift.TypeshiftExtensions.extension(Microsoft.Extensions.AI.FunctionInvocationContext).Run { get; }
+public static Typeshift.TypeshiftExtensions.extension(System.Text.Json.JsonSerializerOptions)
+public void Typeshift.TypeshiftExtensions.extension(System.Text.Json.JsonSerializerOptions).AddTypeshiftContentTypes()
 public static Typeshift.TypeshiftExtensions.extension(Typeshift.ModelFailure)
 public static Typeshift.ModelFailure Typeshift.TypeshiftExtensions.extension(Typeshift.ModelFailure).FromStatus(int status)
 public static bool Typeshift.TypeshiftExtensions.get_ConversationIncomplete(Microsoft.Extensions.AI.ChatResponse response)

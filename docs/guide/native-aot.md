@@ -115,7 +115,7 @@ services.AddTypeshift()
     .WithConversationTracker<Guid>()
     .WithProviderConnector<ScriptedConnector>();
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Console/Program.cs#L15-L20' title='Snippet source file'>snippet source</a> | <a href='#snippet-aot-tracker' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Console/Program.cs#L16-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-aot-tracker' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 - `WithConversationTracker<Guid>()` registers the tracker of `Guid` ids as a singleton of its own, so the container
@@ -154,6 +154,10 @@ internal partial class EndpointJsonContext : JsonSerializerContext;
 ```
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Console/AppJsonContext.cs#L17-L22' title='Snippet source file'>snippet source</a> | <a href='#snippet-decision-json-context' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+A whole response that holds decisions, as AG-UI's conversion writes one, needs `AddTypeshiftContentTypes()` on its
+options, which brings the contract of the content that carries a decision. The chat endpoint's page shows the call
+in [Serialize a whole response](./chat-endpoint.md#serialize-a-whole-response).
 
 ## Related
 

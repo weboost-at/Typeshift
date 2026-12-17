@@ -74,6 +74,8 @@ public sealed class TwoClients(IChatClient client, IChatClient helper) : IChatCl
 // Answers one question, with the guarded tools
 public partial class HelperAgent : Agent
 {
+    public const string ModelProvider = "scripted";
+
     public const string Model = "helper-model";
 
     public const string About = "Answers one question about a ticket.";
@@ -83,7 +85,7 @@ public partial class HelperAgent : Agent
         WithDescription(About);
 
         WithChatOptions()
-            .WithProvider("scripted")
+            .WithProvider(ModelProvider)
             .WithModel(Model)
             .Configurable(o => o.Temperature);
 

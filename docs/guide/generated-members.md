@@ -200,7 +200,7 @@ an `ISettingsStore<TId>` for a settings id, an `IConversationStore<TId>` for a c
 
 `AgentHost<TAgent> WithProvider<TProviderId>(TProviderId provider)` names the provider that serves the copy's runs,
 by its key, `AgentHost<TAgent> WithProvider(ChatProvider provider)` hands them a provider document of your app's
-([Providers your customers bring](./models.md#providers-your-customers-bring)), and
+([Provider documents](./models.md#provider-documents)), and
 `AgentHost<TAgent> WithModel(string model)` names the model they ask for. A record derived from `ChatProvider`
 binds to the generic overload and is taken as the document it is. Both return a copy of the host,
 as `WithSettingsId` does, which keeps the host's ids and what an earlier copy named. They win over the agent's code

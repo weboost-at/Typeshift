@@ -197,13 +197,13 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
 
     // D88: a provider of the app's own, which its connector turns into a client that Typeshift keeps
     /// <summary>
-    /// Returns a copy of this host whose runs a provider your app owns serves, such as a customer's own account, and
+    /// Returns a copy of this host whose runs a provider document serves, a provider your app keeps as data, and
     /// leaves this host as it was. Your <see cref="IChatProviderConnector"/> turns the document into a client, once for
     /// every equal document. It wins over the provider the agent's code and settings name, serves the whole run as a
-    /// key does, and its <c>Model</c> answers a run that names no model.
+    /// key does, so your <see cref="IDefaultProviderResolver"/> is not asked, and its <c>Model</c> answers a run that
+    /// names no model.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#providers-your-customers-bring">Providers your
-    /// customers bring</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#provider-documents">Provider documents</see>.
     /// </summary>
     /// <param name="provider">The document, as your app loaded it.</param>
     /// <returns>
@@ -937,7 +937,8 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
     /// <returns>The options, with the agent's tools.</returns>
     /// <exception cref="InvalidOperationException">
     /// Something the options need is not registered: a store for the type of the host's settings id, or an
-    /// <see cref="IMcpToolProvider"/> for the agent's MCP servers.
+    /// <see cref="IMcpToolProvider"/> for the agent's MCP servers. Or your <see cref="IDefaultProviderResolver"/> named
+    /// a document without a <c>Kind</c>.
     /// </exception>
     /// <exception cref="System.Text.Json.JsonException">
     /// The stored settings were written under a newer schema version than this code's.
@@ -1107,7 +1108,7 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
     /// <exception cref="InvalidOperationException">
     /// No chat client serves the options, the client runs a tool loop of its own, or something the options need is
     /// not registered: a store for the type of the host's settings id, or an <see cref="IMcpToolProvider"/> for the
-    /// agent's MCP servers.
+    /// agent's MCP servers. Or your <see cref="IDefaultProviderResolver"/> named a document without a <c>Kind</c>.
     /// </exception>
     /// <exception cref="System.Text.Json.JsonException">
     /// The stored settings were written under a newer schema version than this code's.
@@ -1137,11 +1138,13 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No chat client serves the options: they name a provider nothing is registered for, a document while no
-    /// <see cref="IChatProviderConnector"/> is registered, or no provider while no default provider is registered. The
+    /// <see cref="IChatProviderConnector"/> is registered, or no provider while your
+    /// <see cref="IDefaultProviderResolver"/> named none and no default provider is registered. The
     /// default provider never serves a provider the options name. Or they name no model, and the client reports none of
     /// its own; or the run can compact and its summary provider has no client, its model policy falls back to a
     /// provider nothing serves, an agent the run may call or hand off to names one, or the client runs a tool loop of
-    /// its own, as one registered with <c>UseFunctionInvocation()</c> does.
+    /// its own, as one registered with <c>UseFunctionInvocation()</c> does. Or your
+    /// <see cref="IDefaultProviderResolver"/> named a document without a <c>Kind</c>.
     /// </exception>
     public async Task<IChatClient> CreateChatClientAsync(
         ChatOptions options,
@@ -1293,7 +1296,8 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
 
     // D87: the providers of the agents the run may call or hand off to are checked before it stores anything too,
     // unless the run was handed one, which serves them all and was found as the run's own. D89: so are those their
-    // policies fall back to, unless the run was handed a policy, whose fallbacks were found as the run's own
+    // policies fall back to, unless the run was handed a policy, whose fallbacks were found as the run's own. D92:
+    // an agent that names none takes the run's default, which its options always hold
     private Task EnsureServedAsync(ResolvedChatOptions resolved, CancellationToken ct) =>
         resolved is { HandedProvider: not null, HandedPolicy: not null }
             ? Task.CompletedTask
@@ -1304,6 +1308,7 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
                 resolved.SettingsId,
                 resolved.HandedProvider,
                 resolved.HandedPolicy,
+                resolved.Default!,
                 ct);
 
     /// <summary>
@@ -1327,17 +1332,18 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
 
     // The options of the raw path and of the generated members that resolve them, with the host's own call site
     internal Task<ChatOptions> ResolveOptionsCoreAsync(StoreId? settingsId, object? settings, CancellationToken ct) =>
-        ResolveOptionsCoreAsync(settingsId, settings, _provider, _policy, ct);
+        ResolveOptionsCoreAsync(settingsId, settings, _provider, _policy, defaults: null, ct);
 
     // D27, D66: the agent's code, its own stored settings, those under the settings id, then the run's; values a layer
     // leaves null keep the one below. D87: over them the call site's provider, which the run may have been handed by
-    // the run that called it, and the host's model; D89: and its model policy, handed on the same way. D63: a run
-    // that names no provider then takes the default one
+    // the run that called it, and the host's model; D89: and its model policy, handed on the same way. D63, D92: a run
+    // that names no provider then takes the run's default, which a run hands on as well
     private async Task<ChatOptions> ResolveOptionsCoreAsync(
         StoreId? settingsId,
         object? settings,
         ProviderId? handed,
         ModelPolicy? policy,
+        RunDefaultProvider? defaults,
         CancellationToken ct)
     {
         SynchronizationContexts.Leave();
@@ -1371,7 +1377,10 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
         }
 
         if (_model is not null) options.ModelId = _model;
-        options.Provider ??= ChatClients.DefaultProvider(_services);
+
+        // D63, D92: the document the app's resolver names for the run, asked only when no layer names a provider
+        options.Default = defaults ??= new RunDefaultProvider(Agent, settingsId);
+        options.Provider ??= await defaults.GetAsync(_services, ct).ConfigureAwait(false);
 
         // D63, D88: a document's model answers a run that names none
         if (options is { ModelId: null, Provider: ProviderDocument { Provider.Model: { } model } })
@@ -1663,6 +1672,7 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
             settings,
             handover.Provider,
             handover.Policy,
+            handover.Default,
             ct).ConfigureAwait(false);
         options.Conversation = handover.Conversation;
         options.Claim = handover.Claim;

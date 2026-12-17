@@ -121,6 +121,10 @@ The table lists every entry by its ID, with the section that holds it and whethe
 | D89 | [A model policy is a value of rules](#d89) | Runtime | In force |
 | D90 | [Records whose values come from the library have init-only properties](#d90) | Repository | In force |
 | D91 | [From the first beta, every release only adds](#d91) | Repository | In force |
+| D92 | [A default provider resolved for each run](#d92) | Runtime | In force |
+| D93 | [A run's cost is measured against a loopback provider and checked against a real one](#d93) | Repository | In force |
+| D94 | [A decision's content leaves Typeshift by a call on your JSON options, and names its call](#d94) | Conversations | In force |
+| D95 | [The console trace prints the run's spans](#d95) | Runtime | In force |
 
 ## Registration and the generator
 
@@ -765,7 +769,7 @@ The table lists every entry by its ID, with the section that holds it and whethe
   each of its calls while the run goes on (`ReachableProviders`). A run handed a provider checks none of them, since
   that provider serves them all and was found as the run's own. Each agent's provider is resolved as its own run
   would resolve it: from its stored settings under the run's settings id where they may name one, else its code,
-  else the default provider (D63). The generated declaration says whether an agent's settings store a provider
+  else the run's default (D92). The generated declaration says whether an agent's settings store a provider
   (`AgentDeclaration.StoresProvider`, which raised the stamp version), so a run whose agents name theirs in code
   reads no settings for it.
 - **As built:** the call site's provider goes down the run in `RunHandover.Provider` (D33, D34), and the resolved
@@ -790,7 +794,8 @@ The table lists every entry by its ID, with the section that holds it and whethe
   address, a key, a model, which the app keeps and edits as its own.
 - **Decision:** `ChatProvider` is an open record the app derives from, with `Kind`, `Name`, `Endpoint`, `ApiKey` and
   `Model`. The app stores it where it likes; Typeshift saves, loads and lists none, and defines no store for them. A
-  run is handed one at its call site, `host.WithProvider(document)` (D87), and the app's one
+  run is handed one at its call site, `host.WithProvider(document)` (D87), or, for a run that names no provider, the
+  app's resolver names one (D92), and the app's one
   `IChatProviderConnector`, registered with `WithProviderConnector<T>()`, turns it into a client; a second call with
   another class throws, so the app has one, which switches on the document's `Kind`. An agent's code and
   `WithDefaultProvider` name keys only and refuse a document. `IChatClientProvider<T>`, `WithChatClientProvider<T>()`
@@ -890,6 +895,40 @@ The table lists every entry by its ID, with the section that holds it and whethe
   after each failure, the most power and nothing inline, which every app fills with the same counting; reading a
   vendor's status by reflection; a stable API now, which would freeze a shape no app has used yet.
 
+### D92. A default provider resolved for each run {#d92}
+
+- **Status:** owner, for 1.0.0-beta.1.
+- **Context:** the default provider (D63) is a key fixed at registration, and a customer's document reached a run
+  only at its call site (D87, D88), so an app whose customers bring their own accounts loaded the document and
+  handed it in at every call site, and a call site that forgot ran on the app's own default or failed. The owner:
+  "Allow configuring a runtime-resolved `ChatProvider` as the default provider, so agents automatically use the
+  dynamically configured provider without requiring explicit `.WithProvider()` calls."
+- **Decision:** `IDefaultProviderResolver`, registered with `WithDefaultProviderResolver<T>()`, scoped and one per
+  app, as the connector is (D88): a second class throws. A run in which an agent names no provider in any layer asks
+  it with a `DefaultProviderRequest`, the agent and the run's settings id, and that agent runs on the document it
+  returns, which the connector turns into a client that `ProviderClients` keeps per equal document; the document's
+  `Model` answers a run that names none. Null leaves the run to the default provider of D63, and with none the run
+  throws, naming the resolver. It is a default: the call site, the settings layers and the agent's code win over it,
+  as they win over the default provider, so a user's stored pick keeps working.
+- **Once per run:** the run that was handed no default makes a `RunDefaultProvider`, which asks the resolver when an
+  agent of the run first takes the default and keeps the answer; the run's sub-agents and the agents it hands off to
+  take it through `RunHandover.Default`, and the summary runs on the run's provider. The start-of-run check of every
+  provider a run may reach (D87) resolves each agent's provider, so a need shows at the start, and a run whose agents
+  all name keys never asks. A resolution that failed or was cancelled is not kept. A run handed a provider at its
+  call site asks nothing, since that provider serves it all.
+- **Documents only:** a choice among the app's keyed clients is a document too, which the connector builds once.
+- **Where:** `Hosting/IDefaultProviderResolver.cs`, `Hosting/DefaultProviderRequest.cs`,
+  `Hosting/RunDefaultProvider.cs`, `Hosting/AgentHost.cs` (`ResolveOptionsCoreAsync`), `Hosting/ReachableProviders.cs`,
+  `Hosting/IAgentHost.cs` (`RunHandover`), `Hosting/ResolvedChatOptions.cs`, `Hosting/ChatClients.cs` (`NoDefault`),
+  `Agents/SubAgentFunction.cs`, `Conversations/ConversationChatClient.cs`, `DependencyInjection/TypeshiftBuilder.cs`.
+- **Alternatives:** a delegate on the chain, which locates services by hand and binds as a key to
+  `WithDefaultProvider`; a scoped `ChatProvider` registration, synchronous and without the settings id; a second
+  member of the connector, whose client outlives the request the choice belongs to; a holder the app's request
+  middleware fills, which moves the call site's burden to every entry point; a resolver that overrides the agent's
+  code and settings like a call-site provider, which ignores a user's stored pick; asking it for each agent of a run;
+  throwing on null, which forces the app's own account into a document. D87 left "a selector service the app
+  implements, asked before each run" among its alternatives; this takes it for the default alone.
+
 ### D63. The default provider serves only a run that names none {#d63}
 
 - **Status:** owner; rewritten twice. It read "a registered chat client serves a run no `IChatClientProvider`
@@ -918,7 +957,8 @@ The table lists every entry by its ID, with the section that holds it and whethe
   | No model | A client that reports none | Throws before the conversation is touched. |
 
   - The default provider is the keyed client `WithDefaultProvider(key)` names, or else the `IChatClient` registered
-    for every agent, as `AddChatClient` and `TypeshiftRuntime.Create(client)` register it (D75). A second
+    for every agent, as `AddChatClient` and `TypeshiftRuntime.Create(client)` register it (D75). A resolver's
+    document comes before both (D92). A second
     `WithDefaultProvider` with another key throws an `InvalidOperationException` that names both, as a second
     connector does (D88) and a second store for one interface (D38): the order of two calls would pick it. An app whose
     customers bring their own providers registers none, so a call site that forgets its provider fails rather than
@@ -1300,6 +1340,27 @@ The table lists every entry by its ID, with the section that holds it and whethe
   its exception as an event, as the span of a run that survived a store's failure does.
 - **Where:** `Telemetry/Telemetry.cs`, `Telemetry/InstrumentedClients.cs`, `Telemetry/LogEvents.cs`,
   `Conversations/ConversationChatClient.cs` (`GetStreamingResponseAsync`).
+
+### D95. The console trace prints the run's spans {#d95}
+
+- **Status:** agent, for 1.0.0-beta.1, from the owner's extras.
+- **Decision:** `WithConsoleTrace(writer)` registers a singleton that listens to the `Typeshift` source and writes a
+  line when a run starts and when each run, model call and tool call ends, with the run's retry, fallback and decision
+  events before its end. It reads only what the spans hold, so content appears only where the spans carry it (D36).
+  It samples `AllData`, never `AllDataAndRecorded`, so what an exporter receives and the sampled flag a request carries
+  stay as the app's sampler set them. A run's span carries the trace that prints it, set as the run starts, so a trace
+  prints its own runtime's runs and, by their parents, the spans under them.
+- **Details:** the trace starts with the first run that resolves it and stops when the container is disposed. A run
+  without one looks it up once and finds nothing. Each line is one `WriteLine` on a synchronized writer, tagged with
+  six hex digits of the outermost run's span id. A span whose nearest run is another runtime's, or no traced run's,
+  writes nothing. A writer that throws stops the trace and the run goes on. The lines are for people: their wording
+  may change in any release.
+- **Where:** `Telemetry/ConsoleTrace.cs`, `Telemetry/Telemetry.cs` (`StartRun`),
+  `DependencyInjection/TypeshiftBuilder.cs`, `Conversations/ConversationChatClient.cs`.
+- **Alternatives:** a log event for each step, printed by a console logger, which adds events and cost to every run, a
+  logging provider to depend on and a second account of what the spans record; a run middleware, which sees no model
+  or tool call and sits below the conversation; a listener for the whole process, as the demos had, which prints other
+  runtimes' runs and, recording, makes an exporter send spans its sampler dropped.
 
 ### D37. No built-in toolsets {#d37}
 
@@ -2455,11 +2516,12 @@ The table lists every entry by its ID, with the section that holds it and whethe
   and earlier calls ran, and passed every test in which the model never made it. With rules registered, any of them
   may approve, so the run starts, and a call no rule decided throws the same exception there. `ask_user` is not
   offered there (D82), as handoffs are not (D34), so an agent that declares questions runs without them and fails
-  nothing. A streaming run holds back its updates from the first call of a response until the stream ends, since the loop
-  copies calls as they arrive; its decisions travel in the run's last update, after the run's end is stored, so
+  nothing. A streaming run holds back its updates from the first call of a response until the stream ends, since
+  the loop copies calls as they arrive; its decisions travel in the run's last update, after the run's end is stored, so
   every decision your app sees can be answered, and that update keeps the ids, the model and the finish reason of
   the response that asked. In a response, a decision is a `DecisionRequestContent`, derived from
-  `InputRequestContent`; it is never stored and never sent to a provider, and input that carries a request for
+  `InputRequestContent`; it is never stored and never sent to a provider; it names the call it waits for in `CallId`,
+  and a call on an app's options writes it as JSON (D94). Input that carries a request for
   input or an answer to one throws `ArgumentException`, naming `AnswerAsync`. New input expires a batch that still
   waits, and so does steering input the run takes after it asked: each call of the batch gets a result that says it
   did not run, the model reads them with the new input, and an answer recorded before grants nothing. A started
@@ -2518,6 +2580,34 @@ The table lists every entry by its ID, with the section that holds it and whethe
   a conversation of an agent that declares questions before its first model call, as one that offers a tool that
   requires approval fails (D81), which turns a chat agent that a job or a one-shot call reuses into one that only
   runs in a conversation, while a question, unlike such a tool, is never offered there.
+
+### D94. A decision's content leaves Typeshift by a call on your JSON options, and names its call {#d94}
+
+- **Status:** owner, for 1.0.0-beta.1.
+- **Context:** a response that waits carries each decision as a `DecisionRequestContent` (D81). A serializer of
+  Microsoft.Extensions.AI's types, such as AG-UI's conversion, an endpoint that returns a `ChatResponse` or a
+  `LoggingChatClient` at trace level, writes `AIContent` by its derived types and throws on one it does not know.
+  Microsoft.Extensions.AI adds a type only to options that are not read-only (`AddAIContentType`), and its
+  `DefaultOptions` are read-only from the start. That call alone fails under Native AOT too, where no resolver has the
+  type's contract. AG-UI's own approval binds a prompt to the call it shows by the model's call id, which a decision
+  does not carry (D80).
+- **Decision:** `options.AddTypeshiftContentTypes()` on options of the app's. It appends Typeshift's source-generated
+  contract of the content after the options' resolvers and Microsoft.Extensions.AI's defaults, which fill the
+  types an app's own JSON context leaves out, such as `ChatResponse`. It adds the content to the derived types of
+  `InputRequestContent` and `AIContent` under `decisionRequest`, through `AddAIContentType`. Each content also
+  carries `CallId`, the id of the model's call it waits for as the response names it, after a reused id was renamed
+  (D59); the decision's id stays the one to answer by.
+- **Details:** call it once for each options instance; a second call fails at their first use, with
+  System.Text.Json's message. Read-only options throw before anything changes. The discriminator follows
+  Microsoft.Extensions.AI's names for its own contents. The content is still never stored and never sent to a
+  provider.
+- **Where:** `Hosting/TypeshiftExtensions.cs`, `Decisions/DecisionContentJsonContext.cs`,
+  `Decisions/DecisionRequestContent.cs`, `Conversations/ConversationChatClient.cs`.
+- **Alternatives:** a module initializer, which finds no options to change and would be static mutable state;
+  Typeshift's own tool options, which never serialize a response; a ready-made read-only options instance, which an
+  app cannot combine with AG-UI's resolvers or its own contexts; Microsoft.Extensions.AI's `ToolApprovalRequestContent`
+  beside or in place of the decision, which the tool loop reads as a pause (D81), makes AG-UI repeat the call's events
+  and covers approvals only; the AG-UI mapping in the library, which would make every app depend on an AG-UI package.
 
 ## Repository
 
@@ -2587,6 +2677,34 @@ The table lists every entry by its ID, with the section that holds it and whethe
   shape of generated code into the library's tests; no promise for `Typeshift.Generated`, hidden from editors, which
   breaks a solution whose projects update the package one at a time; another round of alphas, which the owner
   declined.
+
+### D93. A run's cost is measured against a loopback provider and checked against a real one {#d93}
+
+- **Status:** owner, for 1.0.0-beta.1.
+- **Context:** a model call takes hundreds of milliseconds and varies by as much between two identical calls, while
+  what Typeshift adds to a run is a small part of one millisecond, so timing runs against a real provider measure the
+  provider. The allocation budgets hold bytes on a scripted client and say nothing of time, streaming or load.
+- **Decision:** `tools/Typeshift.Tools.Performance`, a console app outside the solution and the checks of a pull
+  request, measures runs against a loopback server that answers as an OpenAI-compatible provider with a fixed delay. It
+  compares Typeshift with plain Microsoft.Extensions.AI, written as an app writes it, on the same request, in
+  interleaved pairs, as medians, p95 and a confidence interval of the difference, with CPU time, allocations and a run's
+  self time, which is its time outside its model calls and tools. A real provider checks that the self time holds,
+  measures the time to the first streamed update and the tokens Typeshift adds to a request, and runs a smoke of every
+  call path a release uses. The tool reads its target from `TYPESHIFT_LIVE_*` variables, calls only that host and the
+  loopback, never reads a key a proxy injects, and stops before the caps that a committed ledger carries across
+  sessions: a EUR cap for each invocation and for the ledger, and prices for each model, since a request is priced by
+  the model it names. Its one use of the real clock is `TimeProvider.System` in `Program.cs`, under a pragma. The
+  numbers go to [Performance](../guide/performance.md), and a number there names the API shape and the model id, never
+  the endpoint.
+- **Alternatives:** a test project with live tests, which would skip without a key and need one in CI, and `AGENTS.md`
+  forbids a skipped test; BenchmarkDotNet, a package for micro-benchmarks with no place for an HTTP server, a budget
+  or live pairs; the real provider as the instrument, whose variation hides the overhead and whose calls cost money;
+  a scripted `IChatClient` in process, which skips the SDK's serialization and the stream parsing an app pays for, and
+  which the allocation budgets cover already; the loopback in a child process, which gives cleaner numbers and is
+  harder to script.
+- **Where:** `tools/Typeshift.Tools.Performance`, `docs/guide/performance.md`,
+  `docs/contributing/status.md#measurements`, `docs/contributing/releasing.md`,
+  `docs/guide/how-a-run-works.md#what-a-run-costs`.
 
 ## Withdrawn
 

@@ -10,9 +10,11 @@ docs and each agent as a small class that names its model, its instructions and 
 them into what Microsoft.Extensions.AI runs, so a mistake such as configuring a tool the agent doesn't offer fails
 the build, and an analyzer reports others while you type.
 
-::: warning Typeshift is in alpha
-The API may change between releases. The [changelog](https://github.com/weboost-at/Typeshift/blob/main/CHANGELOG.md)
-lists what changed in each release, and [Known gaps](../contributing/status.md#known-gaps) lists what is open.
+::: warning Typeshift is in beta
+From 1.0.0-beta.1 on, each release only adds: no member is removed or changed, and what your stores keep still
+reads. Members marked experimental, such as the model policy, may still change, and the
+[changelog](https://github.com/weboost-at/Typeshift/blob/main/CHANGELOG.md) says so. [Known
+gaps](../contributing/status.md#known-gaps) lists what is open.
 
 These pages describe the `main` branch, so they can be ahead of the package you installed. The version beside the
 Typeshift logo is the newest package.
@@ -151,9 +153,10 @@ you ship, your app has to do these things itself:
   ([Refuse a second run](./implementing-a-store.md#refuse-a-second-run)), and route each conversation to one
   instance ([Running on several instances](./conversations.md#running-on-several-instances)).
 - Read API keys from your app's configuration, never from code ([A real client](./models.md#a-real-client)).
-- Where each customer brings a key, register no default provider, so a run that names no provider fails instead of
-  running on your app's own key, and hand each run the document of the customer the request belongs to, loaded from
-  your storage, never one the request sends ([Providers your customers bring](./models.md#providers-your-customers-bring)).
+- Where runs use [provider documents](./models.md#provider-documents), load each from your storage by the
+  authenticated caller, never from the request. Register no default provider of your own that would serve a run your
+  code forgot to hand a document, unless it is a [resolver](./models.md#a-default-provider-per-run) that loads the
+  document from the request's scope.
 - Decide what your app shows when a run fails because its conversation could not be saved, and watch your logs or
   spans for those failures ([When the store fails](./conversations.md#when-the-store-fails)).
 - Show your users a text of your own for a failed run in a chat built from the entries: its last entry holds the

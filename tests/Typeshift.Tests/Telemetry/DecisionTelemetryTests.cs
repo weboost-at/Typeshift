@@ -45,7 +45,7 @@ public sealed class DecisionTelemetryTests : QuestionTestBase
     public async Task Given_No_Message_Capture_The_Event_Of_A_Decision_Asked_Leaves_The_Calls_Arguments_Out()
     {
         // Arrange
-        await CaptureMessagesAsync(false);
+        await Host<AskingAgent>().CaptureMessagesAsync(false, Ct);
         ChatClient.Reply(CloseTicket(Data.Tool.CallId, Data.Agent.Ticket));
 
         // Act
@@ -60,7 +60,7 @@ public sealed class DecisionTelemetryTests : QuestionTestBase
     public async Task Given_Message_Capture_The_Event_Of_A_Decision_Asked_Carries_The_Calls_Arguments()
     {
         // Arrange
-        await CaptureMessagesAsync(true);
+        await Host<AskingAgent>().CaptureMessagesAsync(true, Ct);
         ChatClient.Reply(CloseTicket(Data.Tool.CallId, Data.Agent.Ticket));
 
         // Act
@@ -104,7 +104,7 @@ public sealed class DecisionTelemetryTests : QuestionTestBase
     public async Task Given_Message_Capture_The_Event_Of_A_Rejected_Call_Carries_What_The_Model_Reads_For_It()
     {
         // Arrange
-        await CaptureMessagesAsync(true);
+        await Host<AskingAgent>().CaptureMessagesAsync(true, Ct);
 
         ChatClient
             .Reply(CloseTicket(Data.Tool.CallId, Data.Agent.Ticket))
@@ -158,7 +158,7 @@ public sealed class DecisionTelemetryTests : QuestionTestBase
     public async Task Given_Message_Capture_The_Event_Of_An_Expired_Call_Carries_No_Result()
     {
         // Arrange
-        await CaptureMessagesAsync(true);
+        await Host<AskingAgent>().CaptureMessagesAsync(true, Ct);
 
         ChatClient
             .Reply(CloseTicket(Data.Tool.CallId, Data.Agent.Ticket))
@@ -312,15 +312,5 @@ public sealed class DecisionTelemetryTests : QuestionTestBase
         var answered = await ledger.LoadAsync(conversation, Ct);
 
         await ledger.StartAsync(conversation, answered.Batch!, Ct);
-    }
-
-    // Capture as OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT sets it for a process, here for this test's host
-    private async Task CaptureMessagesAsync(bool capture)
-    {
-        var host = Host<AskingAgent>();
-        var options = await host.ResolveOptionsAsync(cancellationToken: Ct);
-        using var client = await host.CreateChatClientAsync(options, Ct);
-
-        client.GetService<OpenTelemetryChatClient>()!.EnableSensitiveData = capture;
     }
 }

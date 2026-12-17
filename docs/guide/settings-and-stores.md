@@ -37,8 +37,9 @@ live here too. Because this layer is reviewed, compiled code, it may set any set
 
 **3. The stored settings.** `WithSettingsId(42).UpdateSettingsAsync(...)` stores `Limit = 2` and
 `Temperature = 0.4f`, so every run with settings id 42 searches with 2, at a temperature of 0.4. `IncludeInactive`
-cannot be stored, because `ResearchAgent.Settings` has only the configurable members. Below the settings of the id lie the agent's own stored
-settings, which every run applies, with a settings id or without one ([Agent settings](#agent-settings)).
+cannot be stored, because `ResearchAgent.Settings` has only the configurable members. Below the settings of the id
+lie the agent's own stored settings, which every run applies, with a settings id or without one
+([Agent settings](#agent-settings)).
 
 **4. The run.** A run that passes `FindCompanies = new() { Limit = 1 }` in its settings searches with 1, for that run
 only. It leaves `Temperature` null, so the stored 0.4 holds.
@@ -57,7 +58,9 @@ The highest layer that sets a value wins:
 Because the layers resolve when a run starts, settings saved during a run apply from the next run on.
 
 A provider or a model your code hands the host for its runs, with `WithProvider` or `WithModel`, wins over all four
-layers ([Choosing at the call site](./models.md#choosing-at-the-call-site)).
+layers ([Choosing at the call site](./models.md#choosing-at-the-call-site)). A run that names no provider in any
+layer takes the document your default provider resolver names, else the default provider
+([A default provider per run](./models.md#a-default-provider-per-run)).
 
 ### Null values and nested records
 
@@ -75,8 +78,8 @@ The model resolves through the layers like any other value. It stays as the code
 agent's code allows that. Its provider is a value of its own, so a layer that sets only `Model` keeps the provider of
 the layer below.
 
-Stored or run `Instructions` replace the agent's own, from `WithInstructions` or `GetInstructions(services)`. Context providers and plan mode then
-append to whatever instructions the layers resolved.
+Stored or run `Instructions` replace the agent's own, from `WithInstructions` or `GetInstructions(services)`. Context
+providers and plan mode then append to whatever instructions the layers resolved.
 
 ### The mode of a conversation
 

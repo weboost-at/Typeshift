@@ -285,6 +285,38 @@ public class ConversationRunTests : AgentTestBase
     }
 
     [Fact]
+    public async Task Given_A_Cancelled_Stream_The_Next_Run_Sends_The_Updates_That_Arrived_Without_Its_Error()
+    {
+        // Arrange
+        ChatClient
+            .Reply(Text(Data.Tool.Answer), new TaskCompletionSource(), Text(Data.Agent.Reason))
+            .Reply(Text(Data.Tool.Answer));
+
+        var host = Host<ProbeAgent>().WithConversationId(Data.Agent.ConversationId);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var updates = host
+            .RunStreamingAsync(Data.Tool.Question, cancellationToken: cancel.Token)
+            .GetAsyncEnumerator(Ct);
+
+        await updates.MoveNextAsync();
+        await cancel.CancelAsync();
+        await Record.ExceptionAsync(async () => await updates.MoveNextAsync());
+        await updates.DisposeAsync();
+
+        // Act
+        await host.RunAsync(Data.Agent.FollowUp, cancellationToken: Ct);
+
+        // Assert
+        ChatClient.Requests[1].Select(message => message.Text)
+            .Should()
+            .Equal(Data.Tool.Question, Data.Tool.Answer, Data.Agent.FollowUp);
+
+        ChatClient.Requests[1].Select(message => message.Role)
+            .Should()
+            .Equal(ChatRole.User, ChatRole.Assistant, ChatRole.User);
+    }
+
+    [Fact]
     public async Task Given_A_Stream_Left_Early_The_Run_Ends_With_The_Updates_That_Arrived()
     {
         // Arrange

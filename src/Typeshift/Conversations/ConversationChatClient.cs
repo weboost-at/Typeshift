@@ -36,7 +36,10 @@ internal sealed class ConversationChatClient(
     {
         SynchronizationContexts.Leave();
         var resolved = WithNewConversation(messages, created.ForCall(options));
-        using var activity = Telemetry.StartRun(agent, resolved, InnerClient);
+
+        // D95: resolved first, since the first resolution adds the trace's listener, which the run's span needs
+        var trace = services.GetService<ConsoleTrace>();
+        using var activity = Telemetry.StartRun(agent, resolved, InnerClient, trace);
 
         try
         {
@@ -70,7 +73,10 @@ internal sealed class ConversationChatClient(
     {
         SynchronizationContexts.Leave();
         var resolved = WithNewConversation(messages, created.ForCall(options));
-        using var activity = Telemetry.StartRun(agent, resolved, InnerClient);
+
+        // D95: resolved first, since the first resolution adds the trace's listener, which the run's span needs
+        var trace = services.GetService<ConsoleTrace>();
+        using var activity = Telemetry.StartRun(agent, resolved, InnerClient, trace);
         var usage = new UsageDetails();
         var conversation = Named(resolved);
 
@@ -497,13 +503,15 @@ internal sealed class ConversationChatClient(
 
     // D80: the decisions a run waits for travel in a message of their own, in memory only
     private static ChatMessage Asking(DecisionBatch batch, string? messageId) =>
-        new(ChatRole.Assistant, [.. batch.Unanswered.Select(AsContent)])
+        new(ChatRole.Assistant, [.. batch.UnansweredCalls.Select(call => AsContent(batch, call))])
         {
             AuthorName = batch.Agent,
             MessageId = messageId
         };
 
-    private static AIContent AsContent(Decision decision) => new DecisionRequestContent(decision);
+    // D59: the batch holds each call by the id the response carries, after a reused id was renamed
+    private static AIContent AsContent(DecisionBatch batch, BatchCall call) =>
+        new DecisionRequestContent(call.ToDecision(batch)!) { CallId = call.CallId };
 
     private static ChatResponseUpdate AsUpdate(ChatMessage message) =>
         new(message.Role, message.Contents)
@@ -576,7 +584,7 @@ internal sealed class ConversationChatClient(
 
     // D34, D50: the conversation the run takes. A host's run took it before these options resolved, and they hold
     // the claim and the entries; a call on the raw path takes it here, and passes it on when another agent answers,
-    // with the settings id and the format of a typed run (D64) and none of its own settings
+    // with the settings id, the run's default (D92) and the format of a typed run (D64) and none of its own settings
     private Task<(RunHandover Taken, IAgentHost? Answering)> TakeAsync(
         ResolvedChatOptions options,
         CancellationToken ct)
@@ -590,7 +598,8 @@ internal sealed class ConversationChatClient(
             options.Entries,
             Retries: options.Retries,
             Provider: options.HandedProvider,
-            Policy: options.HandedPolicy);
+            Policy: options.HandedPolicy,
+            Default: options.Default);
 
         return new RunStart(agent, services, Ledger).TakeAsync(
             handover,
@@ -663,7 +672,8 @@ internal sealed class ConversationChatClient(
         await run.HandOffAsync(result, target.Agent.Name).ConfigureAwait(false);
         LogEvents.HandedOff(Logger, agent.Name, run.Conversation, target.Agent.Name);
 
-        // D87, D89: the agent handed to keeps the provider and the model policy the call site handed the run
+        // D87, D89: the agent handed to keeps the provider and the model policy the call site handed the run; D92:
+        // and the run's default
         var handed = new RunHandover(
             options.SettingsId,
             run.Conversation,
@@ -671,7 +681,8 @@ internal sealed class ConversationChatClient(
             options.ResultFormat,
             options.Handoffs + 1,
             Provider: options.HandedProvider,
-            Policy: options.HandedPolicy);
+            Policy: options.HandedPolicy,
+            Default: options.Default);
 
         return new Handoff(result, target, handed);
     }

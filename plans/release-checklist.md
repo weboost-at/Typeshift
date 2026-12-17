@@ -55,3 +55,24 @@ slice, fills in its numbers. The owner pushes the tag; no agent does.
 When a key is at hand and its ledger leaves at least 1 EUR, run the smoke against the tagged build before or after
 the tag (`live-provider/plan.md` 2.5, `smoke --spend`); it is required only before an `[Experimental]` mark is lifted
 (`live-provider/decisions.md` 8). E5 spends nothing.
+
+`measure live`'s table in `docs/contributing/status.md` is from 0.1.0-alpha.8.100 and was not rerun after
+`live-provider/decisions.md` 59 and 64 (stop message, L4 marking; no numbers changed). Rerun it with the smoke when
+a fresh table is wanted. The smoke itself was observed on alpha.8.113: 18 pass, 1 blocked, 0 fail.
+
+**E5's numbers (2026-12-17, shared 4-core VM, not chased: owner call 15)**
+
+- API: no `-` line in `PublicApi.verified.txt` since `v0.1.0-alpha.8`, 11 added; only new interface
+  `IDefaultProviderResolver`; `GeneratedContract` unchanged, `StampVersion` 25; no analyzer release row added.
+  Changelog section has only `### Added`.
+- Packs: branch pack and a simulated `1.0.0-beta.1` pack (`MinVerVersionOverride`) both pass package validation
+  against 0.1.0-alpha.8; the consumer ran against the branch pack.
+- Generator `measure`: bytes match `status.md` (per pair at 100: 256,868 B); ten-tool shape 724,713 B per pair, 1.4%
+  under the page's "about 735 KB". `fuzz 4`: 0 of 8497 cuts threw.
+- Performance `measure` (offline): run 1 crashed in M10 on a 50 ms model-policy timeout over the loopback (exit 134);
+  run 2 finished with unstable rows. Medians (us, B - A): M1 116.7, M2 36.3, M4 101.6 for 1 round, 276.7 for 4.
+  Bytes equal `status.md`. `status.md` unchanged. The M10 crash is a tool flake under load; owner call 20.
+- Demos built and ran offline; AOT and trimmed runs check the trace (ruling 28: the traced answer equals the first).
+
+- **Before the tag:** slice CX settles the smoke's `cancellation` empty answer (perf-compare ruling 86): a fix with
+  its CHANGELOG line, or a Known gaps entry.

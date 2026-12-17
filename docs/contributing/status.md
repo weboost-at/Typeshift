@@ -33,7 +33,7 @@ that no row names, and on a name that is no test class.
 |---|---|
 | The runtime, its hosts and its catalog | `TypeshiftRuntimeTests`, `RuntimeCatalogTests` |
 | Registration: the chain, its stores, the interceptor | `AddTypeshiftTests`, `StoreRegistrationTests` |
-| Providers and chat clients, the default rule, the call site's provider and model, provider documents | `ChatClientResolutionTests`, `HostSelectionTests`, `ProviderClientsTests`, `ChatProviderTests`, `ProviderRegistrationTests` |
+| Providers and chat clients, the default rule, the call site's provider and model, provider documents, the default provider resolver | `ChatClientResolutionTests`, `HostSelectionTests`, `ProviderClientsTests`, `ChatProviderTests`, `ProviderRegistrationTests`, `DefaultProviderResolverTests`, `RunDefaultProviderTests` |
 | The model policy: its value, the kinds of failure, the runs under it | `ModelPolicyTests`, `ModelFailureTests`, `ModelPolicyRunTests` |
 | Tools: schemas, arguments, overrides, unions | `ToolSchemaTests`, `ToolInvocationTests`, `ToolOverridesTests`, `UnionToolTests` |
 | Tool results and failed calls | `ToolResultWireTests`, `ToolFailureTests` |
@@ -44,14 +44,14 @@ that no row names, and on a name that is no test class.
 | Stores and their contract | `StoreExtensionsTests`, `FileAgentSettingsStoreTests`, `DecisionStoreTests` |
 | Conversations: storage, resume, steering, live updates | `ConversationRunTests`, `ConversationStoreTests`, `ConversationHistoryTests`, `PersistAllConversationsTests`, `ChatMessagesTests` |
 | Approval, rules and modes | `ToolApprovalTests`, `ModeTests`, `LegacyApprovalTests` |
-| Decisions: answers, expiry, recovery, standing approvals | `DecisionAnswerTests`, `DecisionLedgerTests`, `ExpiredDecisionTests`, `CancelledDecisionTests`, `DecisionRecoveryTests`, `DecisionConcurrencyTests`, `StandingApprovalTests`, `ToolLoopGuardTests` |
+| Decisions: answers, expiry, recovery, standing approvals, their content as JSON | `DecisionAnswerTests`, `DecisionContentJsonTests`, `DecisionLedgerTests`, `ExpiredDecisionTests`, `CancelledDecisionTests`, `DecisionRecoveryTests`, `DecisionConcurrencyTests`, `StandingApprovalTests`, `ToolLoopGuardTests` |
 | Questions to the user | `QuestionTests` |
 | Middleware and context providers | `RunMiddlewareTests`, `ToolMiddlewareTests`, `ContextProviderTests` |
 | Compaction | `CompactionTests`, `SummaryTranscriptTests` |
 | Sub-agents | `SubAgentTests`, `SubAgentResultTests`, `SubAgentUsageTests`, `OpenDecisionBackgroundTests` |
 | Handoffs | `HandoffTests` |
 | MCP servers | `McpTests` |
-| Spans, metrics and logs | `TelemetryTests`, `DecisionTelemetryTests`, `LogEventTests` |
+| Spans, metrics and logs, the console trace | `TelemetryTests`, `DecisionTelemetryTests`, `LogEventTests`, `ConsoleTraceTests` |
 | What a run allocates | `AllocationBudgetTests` |
 | The generator: toolsets, tool names, XML docs | `ToolsetGenerationTests`, `ToolNamesTests`, `XmlDocsTests` |
 | The generator: agents, their hosts, modules | `AgentGenerationTests` |
@@ -182,6 +182,42 @@ that no row names, and on a name that is no test class.
   client of an API with hosted MCP. Other clients, such as OpenAI's Chat Completions client and Anthropic's default
   adapter, drop it without an error, and Typeshift neither logs nor throws. The guide warns about it; a check
   against the client that serves the run would need a decision next to D35.
+- **A stored run grows with its history.** A run on a long stored conversation costs time in step with its length
+  beyond the same history sent by hand from memory ([row M5](../guide/performance.md#on-a-loopback-provider)). The
+  load path of the store and the mapping of the entries are where a later slice starts to profile.
+
+## Measurements
+
+The comparison of a run through Typeshift with the same work written with Microsoft.Extensions.AI, its tables and
+how to read them are on [Performance](../guide/performance.md). [D93](./decisions.md#d93) explains why the tool
+measures against a loopback and not against a provider. This section keeps what is open: the smoke's verdicts and the
+ledger's balance. The generator's own table is under [Known gaps](#known-gaps).
+
+### Against a real provider
+
+- **Version:** 0.1.0-alpha.8.181 for the smoke, 0.1.0-alpha.8.192 for its rerun, and 0.1.0-alpha.8.196, with the
+  same library as .192, for `cancellation` alone.
+- **Date:** 2026-12-17.
+- **Target:** the OpenAI-compatible Chat Completions shape, model `qwen/qwen4-35b-a3b`, with `z-ai/glm-5.3-flash` as
+  the second model.
+- **Command:** `smoke --spend`, after its `dry-run`, and `smoke --spend --check cancellation`.
+
+The smoke passed 17 of its 19 checks. It sent 34 requests, with 5,664 input and 3,707 output tokens, for 0.0019 EUR.
+The rerun passed 16. It sent 35 requests, with 5,653 input and 4,138 output tokens, for 0.0021 EUR.
+
+| Check | Verdict | Why |
+|---|---|---|
+| `probe`, `run`, `stream`, `raw-path`, `tool-call`, `approval`, `question`, `resume`, `compaction`, `sub-agent`, `handoff`, `connector`, `resolved-default-provider`, `timeout-fallback`, `timeout`, `burst` | pass | |
+| `structured-output` | pass, then inconclusive | In the rerun the answer did not fill the result, also after a retry with a blunter prompt. |
+| `cancellation` | fail, fail, then pass | The run after the cancelled stream answered with no text in the smoke and its rerun; its other findings held: the stream was cancelled, charged its worst case and gave its slot back. Run alone on the same library, it passed: the next run answered, with 149 output tokens for its one word. Offline, the cancelled run stores the question, the one update that arrived and its end, and the next run sends the model the question, that partial answer and the new input, with no tool call and no error; the loopback's run answers. So the empty answers are the model's. The check now reads an empty answer as the other answer checks do, inconclusive when the model reasoned or reached the output cap, and names the finish reason, the tokens and what the cancelled run stored. |
+| `fallback-unknown-model` | blocked | The provider answers an unknown model with 401, which the policy reads as `Auth` and rightly does not fall back on. |
+
+The ledger, `tools/Typeshift.Tools.Performance/ledger.json`, holds 14 invocations, 7,869 requests, 32,713,825 input
+tokens (27,491,584 of them cached) and 983,350 output tokens. The live runs of 2026-12-17 spent 1.4603 EUR at the
+dated prices of [Performance](../guide/performance.md#against-a-real-provider): 0.0039 EUR for the smoke and its
+rerun, 1.4544 EUR for six `measure live` invocations, three per model, none above 0.32 EUR, 0.0018 EUR for M12 alone
+on `z-ai/glm-5.3-flash`, and 0.0002 EUR for `cancellation` alone. The four earlier entries carry no prices, and the
+tool charges them at the dearer model's, so it reads the whole ledger as 1.4770 EUR of its 21.00 EUR cap.
 
 ## Related
 

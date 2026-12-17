@@ -211,40 +211,69 @@ public sealed class TypeshiftBuilder
                 .Where(StoreAccess.IsStoreInterface)
         ];
 
-    // D88: the app's one class that turns a document into a client, resolved from the run's services. D63: a second
-    // one throws, as a second store for one interface does (D38), since the order of two calls would pick it
+    // D88: the app's one class that turns a document into a client, resolved from the run's services
     /// <summary>
     /// Registers the class that turns a <see cref="ChatProvider"/> a run is handed into the chat client that serves
     /// it, scoped: Typeshift resolves it from the services of the run that hands in a document it holds no client for.
     /// An app has one connector, which may switch on the document's <c>Kind</c>: the same class again changes nothing,
     /// and another throws.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#providers-your-customers-bring">Providers your
-    /// customers bring</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-connector">The connector</see>.
     /// </summary>
     /// <typeparam name="TConnector">The connector.</typeparam>
     /// <returns>The same chain.</returns>
     /// <exception cref="InvalidOperationException">Another connector is registered.</exception>
     public TypeshiftBuilder WithProviderConnector<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TConnector>()
-        where TConnector : class, IChatProviderConnector
+        where TConnector : class, IChatProviderConnector =>
+        AddOne<IChatProviderConnector, TConnector>(held => new InvalidOperationException(
+            $"WithProviderConnector<{TypeNames.Of<TConnector>()}>() names a second provider connector, and {held} is "
+            + "registered as the IChatProviderConnector already: an app has one connector, which may switch on the "
+            + "document's Kind. Register one of them."));
+
+    // D92: the app's one resolver, scoped as the connector is (D88); a second one throws, as a second connector does
+    /// <summary>
+    /// Registers the class that names the provider document of each run that names no provider, scoped: Typeshift
+    /// resolves it from the services of the run, at most once for a run, and runs that it names none for go to the
+    /// default provider. An app has one resolver: the same class again changes nothing, and another throws.
+    /// More in the guide:
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#a-default-provider-per-run">A default provider
+    /// per run</see>.
+    /// </summary>
+    /// <typeparam name="TResolver">The resolver.</typeparam>
+    /// <returns>The same chain.</returns>
+    /// <exception cref="InvalidOperationException">Another default provider resolver is registered.</exception>
+    public TypeshiftBuilder WithDefaultProviderResolver<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TResolver>()
+        where TResolver : class, IDefaultProviderResolver =>
+        AddOne<IDefaultProviderResolver, TResolver>(held => new InvalidOperationException(
+            $"WithDefaultProviderResolver<{TypeNames.Of<TResolver>()}>() names a second default provider resolver, "
+            + $"and {held} is registered as the IDefaultProviderResolver already: an app has one resolver. Register "
+            + "one of them."));
+
+    // D63: a second class for a service the app has one of throws, as a second store for one interface does (D38),
+    // since the order of two calls would pick it; one the app registered itself counts, and the same class again
+    // changes nothing
+    private TypeshiftBuilder AddOne<
+        TService,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TImplementation>(
+        Func<string, InvalidOperationException> second)
+        where TService : class
+        where TImplementation : class, TService
     {
-        var registered = _services.LastOrDefault(service => service.ServiceType == typeof(IChatProviderConnector));
+        var registered = _services.LastOrDefault(service => service.ServiceType == typeof(TService));
 
         if (registered is null)
         {
-            _services.AddScoped<IChatProviderConnector, TConnector>();
+            _services.AddScoped<TService, TImplementation>();
             return this;
         }
 
-        if (registered.ImplementationType == typeof(TConnector)) return this;
+        if (registered.ImplementationType == typeof(TImplementation)) return this;
 
         var held = registered.ImplementationType ?? registered.ImplementationInstance?.GetType();
 
-        throw new InvalidOperationException(
-            $"WithProviderConnector<{TypeNames.Of<TConnector>()}>() names a second provider connector, and "
-            + $"{(held is null ? "a factory" : TypeNames.Of(held))} is registered as the IChatProviderConnector "
-            + "already: an app has one connector, which may switch on the document's Kind. Register one of them.");
+        throw second(held is null ? "a factory" : TypeNames.Of(held));
     }
 
     /// <summary>
@@ -265,7 +294,8 @@ public sealed class TypeshiftBuilder
     // D63: the default provider is a choice of the app's, made once, so a typo of a provider's key never falls back,
     // and a second call that names another key throws rather than leave the order of two calls to pick it
     /// <summary>
-    /// Names the provider that serves every run that names none, by its key: the client registered under the key, as
+    /// Names the provider that serves every run that names none and that your <see cref="IDefaultProviderResolver"/>,
+    /// when registered, names no document for, by its key: the client registered under the key, as
     /// <c>services.AddKeyedChatClient(key, client)</c> registers one, in place of the client registered for every
     /// agent. A run that names a provider is never served by it, and a key nothing serves fails the runs that take it,
     /// naming the keys clients are registered under. The same key again changes nothing, and another throws.
@@ -389,6 +419,30 @@ public sealed class TypeshiftBuilder
         where TProvider : class, IMcpToolProvider
     {
         _services.AddScoped<IMcpToolProvider, TProvider>();
+        return this;
+    }
+
+    // D95: a factory, so the container builds the trace with the first run and disposes its listener with itself
+    /// <summary>
+    /// Writes each run's steps to the console while you develop, one line each: the run's start and end with its
+    /// model, provider, duration and tokens, each model call and tool call, and the run's retries, fallbacks and
+    /// decisions. Every line names its run, so lines of concurrent runs stay apart. Tool arguments and results appear
+    /// only when <c>OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT</c> is <c>true</c>, as on the spans. What
+    /// OpenTelemetry records stays as it is. The lines are for people and may change in any release.
+    /// A later call replaces the writer.
+    /// More in the guide:
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/observability#runs-in-the-console">Runs in the
+    /// console</see>.
+    /// </summary>
+    /// <param name="writer">
+    /// The writer, such as <c>Console.Error</c> to keep standard output for your app; null for
+    /// <see cref="Console.Out"/>.
+    /// </param>
+    /// <returns>The same chain.</returns>
+    public TypeshiftBuilder WithConsoleTrace(TextWriter? writer = null)
+    {
+        _services.RemoveAll<ConsoleTrace>();
+        _services.AddSingleton(_ => new ConsoleTrace(writer ?? Console.Out));
         return this;
     }
 }

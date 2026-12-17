@@ -3,7 +3,7 @@
 #   check.sh quick   the build and the suite once, while a slice is in progress
 #   check.sh full    what a slice passes before it hands back: the build, the suite three times and under da-DK, the
 #                    pack and its consumer, the docs scenarios, the Native AOT and trimmed publishes, slopwatch,
-#                    docs:check, the demos built and run offline
+#                    docs:check, the demos built and run offline, the performance tool built and its check
 # Stops at the first failing step and exits non-zero. Run one at a time: it builds and tests the whole solution.
 # artifacts/check/summary.txt keeps the commit, the mode and the step lines, so a claim of green can be checked.
 set -uo pipefail
@@ -77,5 +77,11 @@ step "demos build" dotnet build demos/Typeshift.Demos.slnx -c Release -warnaserr
 step "demo multi-provider" dotnet run --project demos/Typeshift.Demos.MultiProvider -c Release --no-build
 step "demo coder" dotnet run --project demos/Typeshift.Demos.Coder -c Release --no-build -- --yes --trace
 step "demo support" dotnet run --project demos/Typeshift.Demos.Support -c Release --no-build -- --trace
+if [ -d tools/Typeshift.Tools.Performance ]; then
+  step "performance tool build" dotnet build tools/Typeshift.Tools.Performance -c Release -warnaserror
+  step "performance tool check" dotnet run --project tools/Typeshift.Tools.Performance -c Release --no-build -- check
+  step "performance tool smoke --offline" dotnet run --project tools/Typeshift.Tools.Performance -c Release --no-build -- smoke --offline
+  step "performance tool measure --quick" dotnet run --project tools/Typeshift.Tools.Performance -c Release --no-build -- measure --quick
+fi
 dotnet build-server shutdown > /dev/null 2>&1
 say "FULL GREEN"

@@ -117,6 +117,33 @@ public class ProviderClientsTests : AgentTestBase
     }
 
     [Fact]
+    public async Task Given_A_Runtime_Disposed_While_A_Document_Connects_Its_Client_Is_Disposed_And_The_Run_Fails()
+    {
+        // Arrange
+        Connections.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runtime = TypeshiftRuntime.Create(ChatClient, typeshift =>
+        {
+            typeshift.WithProviderConnector<CountingConnector>();
+            typeshift.Services.AddSingleton(Connections).AddSingleton(ChatClient);
+        });
+
+        await using var host = runtime.CreateHost<ModelOnlyAgent>();
+        var run = host
+            .WithProvider(Document(Data.Agent.Provider))
+            .RunAsync(Data.Tool.Question, cancellationToken: Ct);
+
+        await Connections.Entered(0).WaitAsync(Ct);
+        await runtime.DisposeAsync();
+
+        // Act
+        Connections.Gate.SetResult();
+
+        // Assert
+        await run.Awaiting(task => task).Should().ThrowAsync<ObjectDisposedException>();
+        Connections[0].Disposed.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Given_A_Client_The_App_Registered_Typeshift_Never_Disposes_It()
     {
         // Arrange

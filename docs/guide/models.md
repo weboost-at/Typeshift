@@ -1,19 +1,96 @@
 ---
 title: Models and providers
-description: Register clients, name a model and a provider apart, choose both at the call site, run on providers your customers bring, and say what a run does when a model call fails.
+description: Register chat clients, build clients from provider documents at run time, see how a run resolves its provider and model, and set what a run does when a model call fails.
 ---
 
 # Models and providers
 
-An agent names its model, such as `WithModel("gpt-5-mini")`, and may name the provider that serves it, by its key,
-such as `WithProvider("openai")`; the code that runs the agent may name others. Typeshift takes the `IChatClient` your
-app registered for the run's provider, or the default provider's when the run names none, and sends it the model as
-`ChatOptions.ModelId`, so one client serves every model of its provider. A provider nothing is registered for fails
-the run: no other client stands in for it.
+You register a chat client for each provider your agents use, and every run then takes a provider and a model: the
+provider picks the `IChatClient` that serves the run, and the model is the name it sends as `ChatOptions.ModelId`.
+Typeshift resolves both when the run starts, from the call site, the agent's settings or its code, and for a run that
+names no provider from the default provider: the document your resolver names for the run, or else the default your
+app registered. A provider or a model nothing serves fails the run before it stores anything.
+
+## Providers, clients and models
+
+A run's provider is a key or a provider document, and each reaches its client another way:
+
+| Provider | Example | Its client | Set up with |
+|---|---|---|---|
+| A key | `"openai"`, an enum member, a `Guid` | The `IChatClient` your app registered under that key | `services.AddKeyedChatClient(key, client)` |
+| A provider document | A record derived from `ChatProvider` | The client your connector built from it, which Typeshift keeps | `AddTypeshift().WithProviderConnector<T>()` |
+| None | | The default provider's: the client of the document your resolver names, the keyed client `WithDefaultProvider` names, or the default client | `WithDefaultProviderResolver<T>()`, `WithDefaultProvider(key)`, `services.AddChatClient(client)` |
+
+- The model is text that goes out as `ChatOptions.ModelId` in every request, so one client serves every model of its
+  provider.
+- The provider and the model are chosen apart, each through its own layers, so a run may take its provider from one
+  place and its model from another.
+- What the run names alone decides its client. Nothing stands in for a provider nothing serves.
+
+## How a run finds its client and model
+
+A run resolves its provider and its model when it starts, each from the first source below that names one. The flow
+shows the provider: a key finds the client registered under it, a document the client the cache holds or the
+connector builds, a run that names neither takes the default provider, and anything nothing serves throws.
+
+```mermaid
+flowchart TD
+    start([A run starts]) --> named{What does the first layer name?}
+    named -- a key --> keyed{A client under the key?}
+    named -- a document --> cache[The cached client, or the connector's]
+    named -- nothing --> fallback{The default provider}
+    fallback -- a resolved document --> cache
+    fallback -- a key --> keyed
+    fallback -- the default client --> client[The run's client]
+    fallback -- none --> fail[InvalidOperationException]
+    keyed -- yes --> client
+    keyed -- no --> fail
+    cache --> client
+```
+
+The provider, rank 1 first:
+
+| Rank | Source | Named with |
+|---|---|---|
+| 1 | The call site | `host.WithProvider(key)` or `host.WithProvider(document)` ([Choosing at the call site](#choosing-at-the-call-site)) |
+| 2 | A settings layer: the run's settings, then those under the settings id, then the agent's own stored settings ([Settings layering](./settings-and-stores.md#settings-layering)) | `Provider`, with `Configurable(o => o.ModelId)` |
+| 3 | The agent's code | `WithChatOptions().WithProvider(key)` |
+| 4 | Your default provider resolver | The document `ResolveAsync` returns; null passes the run on ([A default provider per run](#a-default-provider-per-run)) |
+| 5 | The default provider's key | `WithDefaultProvider(key)` ([The default provider](#the-default-provider)) |
+| 6 | The default client | `services.AddChatClient(client)` or `TypeshiftRuntime.Create(client)` |
+
+When none of them names a provider, the run throws an `InvalidOperationException`.
+
+The model, rank 1 first:
+
+| Rank | Source | Named with |
+|---|---|---|
+| 1 | The call site | `host.WithModel(model)` |
+| 2 | A settings layer, in the order above | `Model`, with `Configurable(o => o.ModelId)` |
+| 3 | The agent's code | `WithChatOptions().WithModel(model)` |
+| 4 | The run's provider document | Its `Model` |
+| 5 | The client's own model | `ChatClientMetadata.DefaultModelId`: Typeshift sends no `ModelId`, and the client applies its own |
+
+When none of them names a model, the run throws an `InvalidOperationException`.
+
+- A key finds only the client registered under an equal key, as the container compares keys: by type and value. So
+  `"OpenAI"` is not `"openai"`, and an enum member is not its name as text. Nothing stands in for a key nothing
+  serves, the default provider included, so a typo never reaches another account's client.
+- A layer that sets only `Model` keeps the provider of the layer below, so a layer that switches providers sets both.
+- A provider the call site names serves the whole run: sub-agents, the agents a handoff reaches and the summary. The
+  call site's model is the host's agent's alone. Without a provider at the call site, each agent the run reaches
+  resolves its own, from its settings under the run's settings id, its code, then the run's default provider. A
+  document handed in at the call site wins over your default provider resolver, which the run then does not ask.
+- The run takes its clients before it stores its input and before its `invoke_agent` span starts: its own, each one
+  its model policy falls back to, and the summary provider's when it can compact because it has a `MaxInputTokens`.
+  It also checks that a client is registered under each key the agents it may call or hand off to name, so a
+  sub-agent nothing serves fails the run at its start, not at its first call
+  ([When a provider fails](#when-a-provider-fails)).
 
 ## Registering clients
 
-With one provider, register one client. It is the default client, which serves every run that names no provider:
+Register the `IChatClient` of each provider your agents name by key, with Microsoft.Extensions.AI's registration
+calls. With one provider, one client registered for every agent is enough:
 
 <!-- snippet: chat-client -->
 <a id='snippet-chat-client'></a>
@@ -22,11 +99,6 @@ services.AddChatClient(openAi);
 ```
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Models.cs#L37-L39' title='Snippet source file'>snippet source</a> | <a href='#snippet-chat-client' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
-
-An agent then names its model alone, as `WithModel("gpt-5-mini")` does, or no model at all. Without a model the run
-sends no `ModelId`, so the client's own model answers, the one you built it with, and a demo or a local test needs
-nothing else. `TypeshiftRuntime.Create(client)` registers its client as the default too
-([The runtime](./registration.md#the-runtime)).
 
 With several providers, register one client per provider, with the provider's name as its key:
 
@@ -39,132 +111,94 @@ services.AddKeyedChatClient("anthropic", anthropic);
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Models.cs#L18-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-keyed-chat-clients' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`AddKeyedChatClient` comes with Microsoft.Extensions.AI. Its key is the provider your agents name in
-`WithProvider(provider)`, here `"openai"` and `"anthropic"`, and `openAi` and `anthropic` stand for the
-`IChatClient` instances your app creates ([A real client](#a-real-client)). Register them however you like, as long
-as none runs a tool loop of its own ([Wrapping a client](#wrapping-a-client) says why). An app may register both: a
-default client, and clients under the providers some agents name.
-
-Which client a run gets depends on the provider it names: at the call site
-([Choosing at the call site](#choosing-at-the-call-site)), in its settings or in its agent's code. Which model it
-asks for comes from the same places, and then from the client:
-
-| The run names | Your app registered | The run gets |
+| Call | Registers | Serves |
 |---|---|---|
-| No provider | A [default provider](#the-default-provider) | The default provider's client. Naming no provider is how a run means the default. |
-| No provider | No default provider | An exception that names the ways to register one or to name a provider |
-| A provider's key | A client under that key | That client. It receives the model the run names, and answers with its own when the run names none. |
-| A provider's key | Nothing under that key | An exception that lists the keys your app registered clients under |
-| A provider document | A connector | The client your connector built for an equal document, made once and kept ([Providers your customers bring](#providers-your-customers-bring)) |
-| No model | A client built with a model of its own, as `GetChatClient("gpt-5-mini")` builds one | That model: the client reports it as its `ChatClientMetadata.DefaultModelId` |
-| No model | A client without a model of its own | An exception that names the ways to name a model |
+| `services.AddChatClient(client)` | The default client | The runs that resolve no provider, unless the resolver's document or the default provider's key takes the run |
+| `services.AddKeyedChatClient(key, client)` | A client under a key of any type ([The provider id type](#the-provider-id-type)) | The runs whose provider is that key |
+| `TypeshiftRuntime.Create(client)` | The default client of a runtime without a container ([The runtime](./registration.md#the-runtime)) | As `AddChatClient` |
 
-The default provider never stands in for a provider a run names. A typo, as in `WithProvider("opnai")`, a
-stored `Provider` in another case and a provider your app no longer registers each fail the run, where they would
-otherwise send a customer's prompt to another account. The exception is an `InvalidOperationException`, thrown before
-the run calls a model or stores an entry in its conversation ([When a provider fails](#when-a-provider-fails)). A run
-checks the providers of the agents it may call or hand off to there too, so a sub-agent nothing serves fails the run
-at its start, not at its first call.
+- `openAi` and `anthropic` stand for the clients your app builds ([A real client](#a-real-client)). An app may
+  register both kinds: a default client, and clients under the providers some agents name.
+- Typeshift resolves a registered client from the run's services and never disposes it: your app's container does.
+- A client must not run a tool loop of its own ([Wrapping a client](#wrapping-a-client) says why).
+- An agent that names no model runs on the client's own model, the one you built it with, so a demo or a local test
+  needs nothing else.
+- The message of a key nothing serves lists the keys of your `IChatClient` registrations. Typeshift reads them from
+  the service collection, because a container cannot list its keys, so a registration for `KeyedService.AnyKey` adds
+  none.
 
-### The default provider
+<!-- Kept for the links in the XML docs of 0.1.0-alpha.8 -->
+<a id="providers-your-customers-bring"></a>
 
-The default provider serves every run that names no provider. It is the client registered for every agent, or, with
-several providers, the one `WithDefaultProvider(key)` names among your keyed clients:
+## Provider documents
 
-<!-- snippet: default-provider -->
-<a id='snippet-default-provider'></a>
+A provider document is a `ChatProvider`: a provider described as data, which your app keeps in its own storage and
+hands to a run in place of a key. Your connector builds the client from it, and Typeshift keeps that client for every
+run handed an equal document.
+
+Use documents for the providers your app learns about while it runs, such as a key per tenant, an endpoint per
+region, a key your app rotates in its database or a local server a user adds on a settings page. Providers known when
+the app starts are simpler as registered clients. Derive a record from `ChatProvider`:
+
+<!-- snippet: provider-document -->
+<a id='snippet-provider-document'></a>
 ```cs
-services.AddKeyedChatClient("openai", openAi);
-services.AddKeyedChatClient("anthropic", anthropic);
-
-services.AddTypeshift()
-    .WithDefaultProvider("openai");
+// A provider document: a record your app keeps in its own storage, with the members it needs
+internal sealed record StoredProvider(Guid Id, int Owner) : ChatProvider;
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Models.cs#L26-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-default-provider' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/StoredProvider.cs#L3-L6' title='Snippet source file'>snippet source</a> | <a href='#snippet-provider-document' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-- An agent that names no provider then runs on `openai`, and one with `WithProvider("anthropic")` on `anthropic`.
-- The key must be one a client is registered under. A key nothing serves fails the runs that take it, and the message
-  says that the key is the default provider's and lists the keys that are registered.
-- Your app has one default provider. The same key again changes nothing, and a second call with another key throws
-  an `InvalidOperationException` that names both, rather than leave the order of two calls to decide.
-- An app whose customers each bring their own provider registers no default provider, so a run that forgets to name
-  one fails rather than spend your app's own account.
+| Member | Type | Meaning |
+|---|---|---|
+| `Kind` | `string`, required | Which client your connector builds, such as `openai`. A blank `Kind` is refused with an `ArgumentException` |
+| `Name` | `string?` | What spans, entries, log lines and messages show for the provider; `Kind` when null |
+| `Endpoint` | `Uri?` | The address the client calls; null for the vendor's own |
+| `ApiKey` | `string?` | The key, or a reference your connector resolves. Left out of `ToString()`, spans, logs, entries and messages, and written nowhere |
+| `Model` | `string?` | The run's model when no layer names one |
+| Your record's members | Yours | Part of its equality and of its `ToString()` |
 
-## Choosing at the call site
+- Two documents are one provider when they are of the same record type and every member is equal, yours included. A
+  rotated key or a new endpoint is a new provider with a client of its own, and the old client is disposed once idle.
+- A member that compares by reference, such as an array or a `List<T>`, makes every loaded document a new provider
+  and a new connector call. Keep your members to text, numbers, `Guid`s, enums and records of those.
+- Typeshift saves, loads and lists no document, so where the record lives, a table, a file or memory, is your app's
+  choice.
 
-The code that runs an agent may choose its provider and its model for each run, from what it knows at that moment:
-the customer's plan, a choice on a settings page, a test. `WithProvider` and `WithModel` on the agent's host return a
-copy of the host, as [`WithSettingsId`](./settings-and-stores.md#ids-of-your-own-types) does:
+Load the document from your storage, and hand it to the host:
 
-<!-- snippet: call-site-provider -->
-<a id='snippet-call-site-provider'></a>
+<!-- snippet: provider-document-run -->
+<a id='snippet-provider-document-run'></a>
 ```cs
-var premium = await support
-    .WithProvider("anthropic")
-    .WithModel("claude-sonnet-5-5")
-    .RunAsync("Where is my refund?");
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/RunningAgents.cs#L75-L80' title='Snippet source file'>snippet source</a> | <a href='#snippet-call-site-provider' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-- What the call site names wins over the agent's code and over every
-  [settings layer](./settings-and-stores.md#settings-layering). The model needs no `Configurable(o => o.ModelId)`:
-  the allow list guards what stored data may change, and the call site is your app's code.
-- The provider serves the whole run: the agent's sub-agents, the agents it hands off to, and the summary of a long
-  conversation. A customer who brings a key expects every call of the run on it. The model is the host's agent's
-  alone, so each sub-agent keeps its own.
-- A copy leaves the host it came from as it was, and a later copy keeps what an earlier one named, so
-  `support.WithSettingsId(42).WithProvider("anthropic")` carries both. A copy whose result your code drops changes
-  nothing, which the analyzer reports ([TSH041](./diagnostics.md#tsh041)).
-- `IAgentHost`, the host of an agent your code does not name, has the same copies
-  ([The catalog](./registration.md#the-catalog)).
-
-## Providers your customers bring
-
-When each customer brings their own account, such as their own API key or endpoint, a provider is data your app
-owns rather than a client it registers. Derive a record from `ChatProvider` and keep it in your app's storage as you
-keep any other entity:
-
-<!-- snippet: customer-provider -->
-<a id='snippet-customer-provider'></a>
-```cs
-// A provider a customer brings: the record your app keeps in its own storage, with the members it needs
-internal sealed record CustomerProvider(Guid Id, int Customer) : ChatProvider;
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/CustomerProvider.cs#L3-L6' title='Snippet source file'>snippet source</a> | <a href='#snippet-customer-provider' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-- `Kind` says which client your connector builds, such as `openai`. `Name` is what spans, entries and messages show
-  for the provider. `Endpoint`, `ApiKey` and `Model` are what the client needs, and `Model` answers a run that names
-  no model.
-- A record compares by its values, the members you add included, so two equal documents are one provider, and a
-  rotated key or a new endpoint makes another.
-- Typeshift saves, loads and lists no documents. It sees one only when a run is handed it, so where the record lives,
-  a table, a file or memory, is your app's choice.
-
-Load the document of the customer the run is for, and hand it to the host:
-
-<!-- snippet: customer-provider-run -->
-<a id='snippet-customer-provider-run'></a>
-```cs
-var account = await providers.LoadAsync(customer.Id, ct);
+var document = await providers.LoadAsync(customer.Id, ct);
 
 var reply = await support
     .WithSettingsId(customer.Id)
-    .WithProvider(account)
+    .WithProvider(document)
     .RunAsync("Where is my refund?", ct);
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/RunningAgents.cs#L87-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-customer-provider-run' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/RunningAgents.cs#L87-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-provider-document-run' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`ICustomerProviders` stands for your app's storage of the documents its customers entered. The document serves the
-whole run, its sub-agents and its summary included, as a provider the call site names by key does
-([Choosing at the call site](#choosing-at-the-call-site)).
+`IStoredProviders` stands for that storage. A run takes a document in these places:
+
+| Call | Where |
+|---|---|
+| `host.WithProvider(document)`, `IAgentHost.WithProvider(document)` | The call site, serving the whole run ([Choosing at the call site](#choosing-at-the-call-site)) |
+| `FallbackToProvider(document)`, `FallbackTo(document, model)` | A model policy's fallback, connected when the run starts ([The model policy](#the-model-policy)) |
+| `IDefaultProviderResolver.ResolveAsync` | The default of a run that names no provider ([A default provider per run](#a-default-provider-per-run)) |
+| `WithChatOptions().WithProvider(...)`, `WithDefaultProvider(...)` | Neither: both refuse a document with an `ArgumentException`, and a settings layer stores keys only ([TSH029](./diagnostics.md#tsh029)) |
+
+::: danger A document from the request picks the endpoint and the key
+A run handed a document calls the endpoint in it with the key in it, so build none from what a request sends. Load it
+from your storage by an id your app derives, such as the owner of the authenticated request, which a resolver reads
+from its scope or from the settings id your app set. Keep `ApiKey` plain, encrypted at rest or as a reference such as
+`vault:providers/42` that your connector resolves.
+:::
 
 ### The connector
 
-One class of yours turns a document into a client, an `IChatProviderConnector`:
+One class of your app's turns a document into a client: an `IChatProviderConnector`, registered once on the chain.
 
 <!-- snippet: provider-connector -->
 <a id='snippet-provider-connector'></a>
@@ -197,8 +231,6 @@ internal sealed class Connectors : IChatProviderConnector
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/Connectors.cs#L8-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-provider-connector' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Register it on the chain:
-
 <!-- snippet: provider-connector-registration -->
 <a id='snippet-provider-connector-registration'></a>
 ```cs
@@ -208,31 +240,341 @@ services.AddTypeshift()
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Models.cs#L91-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-provider-connector-registration' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-- Typeshift asks the connector once for each document it holds no client for, and runs that hand in equal documents
-  at the same time share that one call. Every later run with an equal document takes the same client, so build it
-  from the document alone: the client outlives the request. The connector is resolved from the run's scope, so it may
-  use your services to do its work, such as a vault that holds the keys.
-- Typeshift owns the clients your connector returns. One that no run used for
-  `TypeshiftOptions.ProviderClientIdleTime`, 10 minutes by default, is disposed when a later run takes a client, and
-  disposing the runtime disposes the rest. Clients your app registered itself are never disposed.
-- A connector that throws fails the run with its own exception, before the run stores anything. A run handed a
-  document while no connector is registered throws an `InvalidOperationException` that names
+- It is registered scoped. The same class again changes nothing, and another class throws an
+  `InvalidOperationException` that names both, so one connector switches on `Kind`.
+- Typeshift resolves it from the scope of the run that needs a client the cache does not hold, so `ConnectAsync` may
+  use that scope's services, such as a vault client.
+- The client outlives that scope and serves later runs, so build it from the document alone, and keep no scoped
+  service, such as a `DbContext` or the current user, in it.
+- A null client fails the run with an `InvalidOperationException`, and an exception fails it with that exception,
+  both before the run stores anything. Nothing is kept, so the next run with an equal document calls the connector
+  again.
+- Without a connector, a run handed a document fails with an `InvalidOperationException` that names
   `WithProviderConnector<T>()`.
-- Your app has one connector, which switches on the document's `Kind`. Registering a second class throws an
-  `InvalidOperationException` that names both.
-- An agent's code and `WithDefaultProvider` take keys only, and refuse a document with an `ArgumentException`: a
-  document belongs to the run your code hands it to.
-- Register no default provider when every run should be on a customer's account. A run that forgets `WithProvider`
-  then fails, where a default provider would answer it with your app's own key
-  ([The default provider](#the-default-provider)).
 
-::: warning Load only the document of the customer the run is for
-A document is what a run spends: whoever hands it in runs on that account. Load it from your storage by the customer
-the request belongs to, never take one from the request as it is. Keep the keys there in the form you choose, plain,
-encrypted by your persistence or as a reference such as `vault:customers/42` that your connector resolves. Typeshift
-holds a document in memory while its client lives, writes it nowhere, and leaves `ApiKey` out of the record's
-`ToString()`, its spans, its logs, its entries and its messages.
+### The client cache
+
+Typeshift keeps one client per equal document, in a cache that lives as long as the runtime, and owns every client in
+it:
+
+| When | Typeshift |
+|---|---|
+| A run takes a document the cache does not hold | Calls the connector and keeps the client under the document |
+| Runs take equal documents at the same time | Calls the connector once; the other runs wait for that call |
+| The run that calls the connector is cancelled | A waiting run that was not cancelled calls it again |
+| The connector throws or returns null | Keeps nothing, so the next run calls it again |
+| A run uses the client | Holds it until the run ends, a streamed run until its stream ends or is disposed; sub-agents on the same document share it |
+| No run held the client for `ProviderClientIdleTime` | Disposes it when a later run takes a document's client, looking at most once a minute; no timer runs |
+| The runtime is disposed | Disposes every client it kept. A client that connects after that is disposed, and its run fails with an `ObjectDisposedException` |
+
+| Option | Type | Default | Limit |
+|---|---|---|---|
+| `TypeshiftOptions.ProviderClientIdleTime`, set with `WithOptions(options => ...)` | `TimeSpan` | 10 minutes | Zero or more; a negative time throws an `ArgumentOutOfRangeException` |
+
+- Typeshift disposes the clients your connector returns, so never return one your app registers or shares elsewhere.
+  It never disposes the clients your app registered.
+- Calls of `ConnectAsync` for equal documents never overlap. Calls for different documents may, also on one connector
+  when their runs share a scope, so a connector that keeps state guards it.
+- A document stays in memory while its client is kept, and is written nowhere.
+
+## The default provider
+
+The default provider serves every run that resolves no provider: the document your
+[resolver](#a-default-provider-per-run) names for the run, else the keyed client `WithDefaultProvider(key)` names,
+or else the client registered with `AddChatClient`. With several providers, name the key among your keyed clients:
+
+<!-- snippet: default-provider -->
+<a id='snippet-default-provider'></a>
+```cs
+services.AddKeyedChatClient("openai", openAi);
+services.AddKeyedChatClient("anthropic", anthropic);
+
+services.AddTypeshift()
+    .WithDefaultProvider("openai");
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Models.cs#L26-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-default-provider' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+- An agent that names no provider then runs on `openai`, and one with `WithProvider("anthropic")` on `anthropic`.
+- Your app has one default provider. The same key again changes nothing, and another key throws an
+  `InvalidOperationException` that names both, rather than leave the order of two calls to decide.
+- A `ChatProvider` throws an `ArgumentException`, since the default provider is the key of a registered client. A
+  document for the runs that name none comes from the resolver below.
+- A key nothing serves fails the runs that take it, and the message says that the key is the default provider's and
+  lists the keys that are registered.
+- Without any default provider, a run that names none fails. That is what you want when every run must name its
+  provider or be handed a document, since no run then lands on a client of your app's by accident.
+
+### A default provider per run
+
+When the default differs from run to run, such as a key per tenant, a key fixed at registration cannot name it. Your
+app registers a default provider resolver instead: a class that implements `IDefaultProviderResolver` and returns the
+[provider document](#provider-documents) of the run, as `ChatProvider?`. Typeshift resolves it from the run's scope,
+so it reads whom the request is for from the services your app filled there:
+
+<!-- snippet: default-provider-resolver -->
+<a id='snippet-default-provider-resolver'></a>
+```cs
+// The customer comes from the request's scope, which the app filled, and never from what the request sent
+internal sealed class StoredProviderResolver(ICurrentCustomer customer, IStoredProviders providers)
+    : IDefaultProviderResolver
+{
+    public async ValueTask<ChatProvider?> ResolveAsync(
+        DefaultProviderRequest request,
+        CancellationToken cancellationToken) =>
+        customer.Plan == "Business"
+            ? await providers.LoadAsync(customer.Id, cancellationToken)
+            : null;
+}
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/StoredProviderResolver.cs#L3-L15' title='Snippet source file'>snippet source</a> | <a href='#snippet-default-provider-resolver' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: default-provider-resolver-registration -->
+<a id='snippet-default-provider-resolver-registration'></a>
+```cs
+services.AddTypeshift()
+    .WithProviderConnector<Connectors>()
+    .WithDefaultProviderResolver<StoredProviderResolver>();
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/DefaultProviders.cs#L16-L20' title='Snippet source file'>snippet source</a> | <a href='#snippet-default-provider-resolver-registration' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+- `WithDefaultProviderResolver<T>()` registers it scoped, as the connector is, and your app has one. The same class
+  again changes nothing, and another throws an `InvalidOperationException` that names both
+  ([The chain](./registration.md#the-chain)).
+- Typeshift asks the resolver only when an agent of the run takes the default
+  ([How a run finds its client and model](#how-a-run-finds-its-client-and-model)), at most once for a run, and keeps
+  the answer.
+- The document serves every agent of the run that names no provider, sub-agents and the agents a handoff reaches
+  included, and the summary unless the settings name a summary provider. It is a default: a provider a layer names
+  wins.
+- Null leaves the run to the default provider above. With none registered, the run fails with an
+  `InvalidOperationException` that names the resolver, so an app that registers a default provider too serves some
+  runs on its own account on purpose.
+- The document's `Model` answers a run that names none. An agent's `WithModel` wins over it, so agents that run on
+  documents leave the model to the document or make it configurable.
+- The document goes through the connector and the [client cache](#the-client-cache), so the resolver needs a
+  connector. A record loaded again for each run is equal by value and keeps its client.
+- The request holds the agent and the run's settings id. A resolver that keys on the id reads it with
+  `TryGetSettingsId`, and returns null for a run without one:
+
+<!-- snippet: default-provider-by-settings-id -->
+<a id='snippet-default-provider-by-settings-id'></a>
+```cs
+internal sealed class SettingsProviderResolver(IStoredProviders providers) : IDefaultProviderResolver
+{
+    public async ValueTask<ChatProvider?> ResolveAsync(
+        DefaultProviderRequest request,
+        CancellationToken cancellationToken) =>
+        request.TryGetSettingsId<int>(out var owner)
+            ? await providers.LoadAsync(owner, cancellationToken)
+            : null;
+}
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/StoredProviderResolver.cs#L17-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-default-provider-by-settings-id' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+- A resolver that throws and a document without a `Kind` each fail the run before it stores anything
+  ([When a provider fails](#when-a-provider-fails)). `TypeshiftRuntime.Create(client)` takes the client for the runs
+  the resolver returns null for.
+
+## Naming a model
+
+`WithModel` takes the model as the provider's API names it, as the
+[getting started](./getting-started.md#_3-write-an-agent) agent's `WithModel("gpt-5-mini")` does. `WithProvider`
+names the provider apart from the model, by its key:
+
+<!-- snippet: agent-model -->
+<a id='snippet-agent-model'></a>
+```cs
+WithChatOptions()
+    .WithProvider("openai")
+    .WithModel("gpt-5-mini")
+    .WithTemperature(0.3f)
+    .Configurable(o => o.ModelId)
+    .Configurable(o => o.Instructions)
+    .Configurable(o => o.Temperature);
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Agents/SupportAgent.cs#L15-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-agent-model' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Configurable(o => o.ModelId)` adds `Provider` and `Model` to the agent's
+[`Settings`](./generated-members.md#settings), so stored settings or a run can pick another provider and model. Each
+layers on its own ([How a run finds its client and model](#how-a-run-finds-its-client-and-model)), so an agent may
+name a model and leave its provider to the default, or name a provider and leave the model to the client. A settings
+layer may name a provider for an agent that names none in code, as a string.
+
+Leave out `WithProvider` and `WithModel` but keep `Configurable(o => o.ModelId)`, and the choice is the user's.
+Every run then takes its provider and model from stored settings or from the run's own settings, and a run without a
+provider takes the default provider. Store the pick under a settings id, from a settings page that offers your
+providers and their models, for example:
+
+<!-- snippet: configure-settings -->
+<a id='snippet-configure-settings'></a>
+```cs
+await support.WithSettingsId(42).UpdateSettingsAsync(settings => settings with
+{
+    Provider = "anthropic",
+    Model = "claude-sonnet-5-5",
+    Instructions = "Answer in German.",
+    SearchTickets = settings.SearchTickets with { Limit = 20 }
+});
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/AgentSettings.cs#L14-L22' title='Snippet source file'>snippet source</a> | <a href='#snippet-configure-settings' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A provider in settings picks among the clients your app registered, and so whose key pays for the run. So a
+settings page offers the providers the user may pick, rather than taking one from the request as it is
+([Settings from a request](./settings-and-stores.md#settings-from-a-request)).
+
+## The provider id type
+
+A provider is the key an agent passes to `WithProvider`, and that key's type is the agent's provider id type.
+`WithProvider("openai")` names a `string`, which suits most apps. You may name providers by a type of
+your own instead: an enum suits providers known in code, so the compiler checks each one you name, and a `Guid` suits
+providers that are rows in your database. Each agent takes the type from its own `WithProvider`, so one app can run an
+agent of enum providers beside agents of strings.
+
+Pass a value of your type to `WithProvider`, here a member of the Native AOT sample's enum:
+
+<!-- snippet: provider-enum -->
+<a id='snippet-provider-enum'></a>
+```cs
+internal enum Provider
+{
+    Scripted
+}
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Console/Chat/Providers.cs#L6-L11' title='Snippet source file'>snippet source</a> | <a href='#snippet-provider-enum' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: provider-enum-model -->
+<a id='snippet-provider-enum-model'></a>
+```cs
+WithChatOptions()
+    .WithProvider(Provider.Scripted)
+    .WithModel("scripted-model")
+    .WithTemperature(0.2f)
+    .Configurable(o => o.ModelId)
+    .Configurable(o => o.Temperature);
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Console/Companies/ResearchAgent.cs#L14-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-provider-enum-model' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Register the provider's client under the enum's value, as you register one under a string:
+
+<!-- snippet: provider-enum-client -->
+<a id='snippet-provider-enum-client'></a>
+```cs
+services.AddKeyedChatClient(Provider.Scripted, new ScriptedChatClient());
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Console/Program.cs#L24-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-provider-enum-client' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+- Keyed services take keys of any type, so the runs of this agent find the client under `Provider.Scripted`, and
+  the runs of an agent with string providers the clients under their strings, in one app. A run of this agent that
+  names no provider takes the default provider, whatever its type.
+- With `Configurable(o => o.ModelId)`, the agent's `Settings` store its provider, so a user's pick is a `Provider`
+  too. An agent that makes its model configurable and names no provider in code, without `WithProvider`, stores
+  providers as strings.
+- A stored provider that the type no longer has, such as an enum member you renamed or removed, fails the load of
+  its settings and every run that applies them, naming the stored text
+  ([The stored JSON](./settings-and-stores.md#the-stored-json)). Change the stored values before you ship the rename.
+- `Settings` store a provider as a single value, so an agent whose `Settings` store one needs a string, a number, a
+  `Guid` or an enum ([TSH029](./diagnostics.md#tsh029)). The generated `Settings` name the type in a file of their
+  own, so it may not be nested as `private` or `protected` or be a `file` type, and a public agent's must be public
+  ([TSH006](./diagnostics.md#tsh006)).
+
+## Choosing at the call site
+
+`WithProvider` and `WithModel` on the agent's host return a copy of the host that runs on the provider and model you
+name, as [`WithSettingsId`](./settings-and-stores.md#ids-of-your-own-types) returns one for a settings id:
+
+<!-- snippet: call-site-provider -->
+<a id='snippet-call-site-provider'></a>
+```cs
+var premium = await support
+    .WithProvider("anthropic")
+    .WithModel("claude-sonnet-5-5")
+    .RunAsync("Where is my refund?");
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/RunningAgents.cs#L75-L80' title='Snippet source file'>snippet source</a> | <a href='#snippet-call-site-provider' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+- What the call site names wins over the agent's code and over every settings layer. The model needs no
+  `Configurable(o => o.ModelId)`: the allow list guards what stored data may change, and the call site is your app's
+  code.
+- The provider serves the whole run, and the model the host's agent alone
+  ([How a run finds its client and model](#how-a-run-finds-its-client-and-model)).
+- A copy leaves the host it came from as it was, and a later copy keeps what an earlier one named, so
+  `support.WithSettingsId(42).WithProvider("anthropic")` carries both. A copy whose result your code drops changes
+  nothing, which the analyzer reports ([TSH041](./diagnostics.md#tsh041)).
+- `IAgentHost`, the host of an agent your code does not name, has the same copies
+  ([The catalog](./registration.md#the-catalog)). Their signatures are in
+  [`WithProvider` and `WithModel`](./generated-members.md#withprovider-and-withmodel).
+
+## The summary model
+
+[Compaction](./conversations.md#compaction) summarizes the oldest turns with the run's own model unless you name
+another. In code you name only the model, and the run's provider serves it:
+
+<!-- snippet: long-running-options -->
+<a id='snippet-long-running-options'></a>
+```cs
+WithRunOptions()
+    .WithMode(AgentMode.Plan)
+    .WithMaxToolIterations(500)
+    .WithMaxInputTokens(150_000)
+    .WithSummaryModel("claude-haiku-5-5")
+    .Configurable(r => r.MaxToolIterations)
+    .Configurable(r => r.SummaryModel);
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Agents/CodingAgent.cs#L24-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-long-running-options' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+With `Configurable(r => r.SummaryModel)`, stored settings or a run may name another provider for it too:
+
+<!-- snippet: summary-provider -->
+<a id='snippet-summary-provider'></a>
+```cs
+var settings = new CodingAgent.Settings
+{
+    SummaryProvider = "openai",
+    SummaryModel = "gpt-5-mini"
+};
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Models.cs#L152-L158' title='Snippet source file'>snippet source</a> | <a href='#snippet-summary-provider' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+| Named | The summary runs on |
+|---|---|
+| Nothing | The run's provider and model |
+| `WithSummaryModel(model)`, or `SummaryModel` in settings | The run's provider, that model |
+| `SummaryProvider` and `SummaryModel` in settings | That provider, that model |
+| `SummaryProvider` alone in settings | That provider, the run's model |
+| A provider the call site names | That provider; a `SummaryProvider` in settings is ignored, and a `SummaryModel` still applies |
+
+::: warning The summary model follows the run's provider
+The run's provider is whichever provider the layers resolved for that run, so it changes when a user switches the
+agent to another provider. The summary model named in code then goes to that provider too, which may not know it.
+Make the summary model configurable wherever users switch providers.
 :::
+
+A summary call that fails does not end the run, whether the model is down, its provider throws for it, or the run's
+provider does not know it:
+
+1. When the summary named a model or a provider of its own, the run's own provider and model write the summary
+   instead.
+2. When that call fails too, or the run's own model was the one asked, the run's call goes out without a summary and
+   with the oldest tool results cleared. The provider answers it, or rejects it for its length.
+
+Typeshift logs each failed summary call as a warning and records its exception on the run's span. Watch for them,
+because every compaction asks a failing summary model again before it falls back.
+
+Only a call fails that softly. A `SummaryProvider` that no client is registered for fails the run when it starts,
+as the run's own provider does, if the run can compact because it has a `MaxInputTokens`
+([How a run finds its client and model](#how-a-run-finds-its-client-and-model)).
 
 ## A real client
 
@@ -483,197 +825,32 @@ internal sealed class UnstoredBilling : IRunMiddleware
 An agent's `WithChatOptions()` has no call for it: the factory is a function that runs, and an agent's chain only
 records values ([How Typeshift reads your code](./how-typeshift-reads-your-code.md)).
 
-## The provider id type
-
-A provider is the key an agent passes to `WithProvider`, and that key's type is the agent's provider id type.
-`WithProvider("openai")` names a `string`, which suits most apps. You may name providers by a type of
-your own instead: an enum suits providers known in code, so the compiler checks each one you name, and a `Guid` suits
-providers that are rows in your database. Each agent takes the type from its own `WithProvider`, so one app can run an
-agent of enum providers beside agents of strings.
-
-Pass a value of your type to `WithProvider`, here a member of the Native AOT sample's enum:
-
-<!-- snippet: provider-enum -->
-<a id='snippet-provider-enum'></a>
-```cs
-internal enum Provider
-{
-    Scripted
-}
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Console/Chat/Providers.cs#L6-L11' title='Snippet source file'>snippet source</a> | <a href='#snippet-provider-enum' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-<!-- snippet: provider-enum-model -->
-<a id='snippet-provider-enum-model'></a>
-```cs
-WithChatOptions()
-    .WithProvider(Provider.Scripted)
-    .WithModel("scripted-model")
-    .WithTemperature(0.2f)
-    .Configurable(o => o.ModelId)
-    .Configurable(o => o.Temperature);
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Console/Companies/ResearchAgent.cs#L14-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-provider-enum-model' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-Register the provider's client under the enum's value, as you register one under a string:
-
-<!-- snippet: provider-enum-client -->
-<a id='snippet-provider-enum-client'></a>
-```cs
-services.AddKeyedChatClient(Provider.Scripted, new ScriptedChatClient());
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Console/Program.cs#L23-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-provider-enum-client' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-- Keyed services take keys of any type, so the runs of this agent find the client under `Provider.Scripted`, and
-  the runs of an agent with string providers the clients under their strings, in one app. A run of this agent that
-  names no provider takes the default provider, whatever its type.
-- With `Configurable(o => o.ModelId)`, the agent's `Settings` store its provider, so a user's pick is a `Provider`
-  too. An agent that makes its model configurable and names no provider in code, without `WithProvider`, stores
-  providers as strings.
-- A stored provider that the type no longer has, such as an enum member you renamed or removed, fails the load of
-  its settings and every run that applies them, naming the stored text
-  ([The stored JSON](./settings-and-stores.md#the-stored-json)). Change the stored values before you ship the rename.
-- `Settings` store a provider as a single value, so an agent whose `Settings` store one needs a string, a number, a
-  `Guid` or an enum ([TSH029](./diagnostics.md#tsh029)). The generated `Settings` name the type in a file of their
-  own, so it may not be nested as `private` or `protected` or be a `file` type, and a public agent's must be public
-  ([TSH006](./diagnostics.md#tsh006)).
-
-## Naming a model
-
-`WithModel` takes the model as the provider's API names it, as the
-[getting started](./getting-started.md#_3-write-an-agent) agent's `WithModel("gpt-5-mini")` does, and an agent that
-names no provider runs on the default client. `WithProvider` names the provider apart from the model, by its key:
-
-<!-- snippet: agent-model -->
-<a id='snippet-agent-model'></a>
-```cs
-WithChatOptions()
-    .WithProvider("openai")
-    .WithModel("gpt-5-mini")
-    .WithTemperature(0.3f)
-    .Configurable(o => o.ModelId)
-    .Configurable(o => o.Instructions)
-    .Configurable(o => o.Temperature);
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Agents/SupportAgent.cs#L15-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-agent-model' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-`Configurable(o => o.ModelId)` adds `Provider` and `Model` to the agent's
-[`Settings`](./generated-members.md#settings), so stored settings or a run can pick another model. The two values
-[layer](./settings-and-stores.md#settings-layering) separately: a layer that sets only `Model` keeps the provider of
-the layer below, so set both when you switch providers.
-
-The provider and the model are two calls, so an agent may name a model and leave its provider to the default
-client, or name a provider and leave the model to the client. With `Configurable(o => o.ModelId)` a settings layer may
-still name a provider for an agent that names none in code, as a string. A layer that names a provider moves
-the run off the default client, to the client registered for that provider
-([Registering clients](#registering-clients)).
-
-Leave out `WithProvider` and `WithModel` but keep `Configurable(o => o.ModelId)`, and the choice is the user's.
-Every run then takes its provider and model from stored settings or from the run's own settings. A run without a provider takes the default
-client, or fails before it starts when there is none
-([When a provider fails](#when-a-provider-fails)). Store the pick under a settings id, from a settings page
-that offers your providers and their models, for example:
-
-<!-- snippet: configure-settings -->
-<a id='snippet-configure-settings'></a>
-```cs
-await support.WithSettingsId(42).UpdateSettingsAsync(settings => settings with
-{
-    Provider = "anthropic",
-    Model = "claude-sonnet-5-5",
-    Instructions = "Answer in German.",
-    SearchTickets = settings.SearchTickets with { Limit = 20 }
-});
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/AgentSettings.cs#L14-L22' title='Snippet source file'>snippet source</a> | <a href='#snippet-configure-settings' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-A provider in settings picks among the clients your app registered, and so whose key pays for the run. So a
-settings page offers the providers the user may pick, rather than taking one from the request as it is
-([Settings from a request](./settings-and-stores.md#settings-from-a-request)).
-
-## The summary model
-
-[Compaction](./conversations.md#compaction) summarizes the oldest turns with the run's own model unless you name
-another. In code you name only the model, and the run's provider serves it:
-
-<!-- snippet: long-running-options -->
-<a id='snippet-long-running-options'></a>
-```cs
-WithRunOptions()
-    .WithMode(AgentMode.Plan)
-    .WithMaxToolIterations(500)
-    .WithMaxInputTokens(150_000)
-    .WithSummaryModel("claude-haiku-5-5")
-    .Configurable(r => r.MaxToolIterations)
-    .Configurable(r => r.SummaryModel);
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Agents/CodingAgent.cs#L24-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-long-running-options' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-With `Configurable(r => r.SummaryModel)`, stored settings or a run may name another provider for it too:
-
-<!-- snippet: summary-provider -->
-<a id='snippet-summary-provider'></a>
-```cs
-var settings = new CodingAgent.Settings
-{
-    SummaryProvider = "openai",
-    SummaryModel = "gpt-5-mini"
-};
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Models.cs#L152-L158' title='Snippet source file'>snippet source</a> | <a href='#snippet-summary-provider' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-| Named | The summary runs on |
-|---|---|
-| Nothing | The run's provider and model |
-| `WithSummaryModel(model)`, or `SummaryModel` in settings | The run's provider, that model |
-| `SummaryProvider` and `SummaryModel` in settings | That provider, that model |
-| `SummaryProvider` alone in settings | That provider, the run's model |
-
-::: warning The summary model follows the run's provider
-The run's provider is whichever provider the layers resolved for that run, so it changes when a user switches the
-agent to another provider. The summary model named in code then goes to that provider too, which may not know it.
-Make the summary model configurable wherever users switch providers.
-:::
-
-A summary call that fails does not end the run, whether the model is down, its provider throws for it, or the run's
-provider does not know it:
-
-1. When the summary named a model or a provider of its own, the run's own provider and model write the summary
-   instead.
-2. When that call fails too, or the run's own model was the one asked, the run's call goes out without a summary and
-   with the oldest tool results cleared. The provider answers it, or rejects it for its length.
-
-Typeshift logs each failed summary call as a warning and records its exception on the run's span. Watch for them,
-because every compaction asks a failing summary model again before it falls back.
-
-Only a call fails that softly. A `SummaryProvider` that no client is registered for fails the run when it starts,
-as the run's own provider does, if the run can compact because it has a `MaxInputTokens`
-([Registering clients](#registering-clients)).
-
 ## When a provider fails
 
-What your code sees depends on whether the run fails before or after it stores its input in the conversation:
+What your code sees depends on whether the run fails before or after it stores its input in the conversation.
+[Errors at run time](./diagnostics.md#errors-at-run-time) lists the words each message holds, to search your logs
+for, and how to fix its cause:
 
-| What fails | Your code gets | The run's conversation |
+| What fails | Exception | The run's conversation |
 |---|---|---|
-| Nothing serves the run: it names a provider your app registered no client for, or no provider while no default provider is registered, or it can compact and its settings name such a summary provider, or an agent it may call or hand off to names such a provider | An `InvalidOperationException` that names the agent, what it named and the keys your app registered clients under | Unchanged |
-| No model: no layer names one, and the client that serves the run was built without one | An `InvalidOperationException` that names the ways to name a model | Unchanged |
-| Your connector throws for a document, such as one of a kind it does not know | Your connector's exception | Unchanged |
-| The summary call fails, when compaction asks for it during the run | Nothing: the run goes on ([The summary model](#the-summary-model)) | Goes on, with a summary by the run's own model or without one |
-| The model call fails, such as on a wrong key, an unknown model or a rate limit that outlasts the retries, and no rule of the run's [model policy](#the-model-policy) handles it | The client library's exception, or a `TimeoutException` for the policy's timeout | Ends with an entry that holds an `ErrorContent` |
-| The model call fails, and a rule of the run's model policy handles it | Nothing: the call is tried again, or goes to another model or provider | Holds nothing of the failed attempt |
+| No provider and no default provider | `InvalidOperationException` | Unchanged |
+| A key nothing serves: the run's, its summary's when it can compact, a fallback's, or that of an agent it may reach | `InvalidOperationException` | Unchanged |
+| No model | `InvalidOperationException` | Unchanged |
+| Your resolver returns null, and no default provider takes the run | `InvalidOperationException` | Unchanged |
+| Your resolver returns a document without a `Kind` | `InvalidOperationException` | Unchanged |
+| Your resolver throws | Your resolver's exception | Unchanged |
+| A document and no connector | `InvalidOperationException` | Unchanged |
+| The connector returns null | `InvalidOperationException` | Unchanged |
+| The connector throws, such as for a kind it does not know | Your connector's exception | Unchanged |
+| The client runs a tool loop of its own | `InvalidOperationException` | Unchanged |
+| The summary call fails | None: the run goes on ([The summary model](#the-summary-model)) | Goes on, with a summary by the run's own model or without one |
+| A model call fails, such as on a wrong key, an unknown model or a rate limit that outlasts the retries, and no rule of the [model policy](#the-model-policy) handles it | The client library's exception, or `TimeoutException` for the policy's timeout | Ends with an entry that holds an `ErrorContent` |
+| A model call fails and a rule of the policy handles it | None: the call is tried again, or goes to another model or provider | Holds nothing of the failed attempt |
 
-- Typeshift finds the run's client before the run stores its input, so the first three fail with the conversation's
-  entries as they were, and before the run's `invoke_agent` span starts. The run has loaded the conversation by
-  then, and saved a mode its own settings name ([How a run works](./how-a-run-works.md#the-steps)). Run the agent
-  again once you fix the cause.
+- Typeshift finds the run's clients before the run stores its input, so every row marked "Unchanged" leaves the
+  conversation's entries as they were, and fails before the run's `invoke_agent` span starts. The run has loaded the
+  conversation by then, and saved a mode its own settings name ([How a run works](./how-a-run-works.md#the-steps)).
+  Run the agent again once you fix the cause.
 - A run that fails later has stored its input already ([What is stored](./conversations.md#what-is-stored)), so
   running the agent again with the same input puts it into the conversation twice. `RetryAsync` continues the run
   that failed from its stored steps instead ([Retrying a failed run](./conversations.md#retrying-a-failed-run)).
@@ -704,19 +881,34 @@ WithRunOptions()
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Agents/HelpCenterAgent.cs#L16-L22' title='Snippet source file'>snippet source</a> | <a href='#snippet-model-policy' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+| Call | Does | Limits |
+|---|---|---|
+| `ModelPolicy.None` | One attempt for each model call, as a run without a policy makes | |
+| `ModelPolicy.Handle(failures)`, `Or(failures)` | Start a rule for the kinds of failure it handles | At least one kind |
+| `Retry(times, delay, backoff)` | Tries the call again on the same provider and model | `times` 1 or more; `delay` zero unless set, from zero to `uint.MaxValue - 1` milliseconds; `backoff` 2 unless set, finite and 1 or more |
+| `FallbackToModel(model)` | Moves the run to another model | `model` not blank |
+| `FallbackToProvider(provider)` | Moves the run to another provider, with the model it is on | A key, or a document whose `Kind` is not blank |
+| `FallbackTo(provider, model)` | Moves the run to another provider and model | As both above |
+| `Timeout(untilFirstUpdate)` | Fails an attempt that waits longer for its first update | Above zero and at most `uint.MaxValue - 1` milliseconds, about 49.7 days, or `Timeout.InfiniteTimeSpan` |
+
+A call whose argument breaks its limit throws an `ArgumentOutOfRangeException`, or an `ArgumentException` for a
+blank model or `Kind`.
+
 - A model call starts on the pair of provider and model the run resolved. When it fails, the failure gets a kind
   ([Which failure is which](#which-failure-is-which)), and the first rule, top to bottom, that handles the kind and is
   not used up applies. A failure no rule handles reaches your code as the client threw it.
-- `Retry(times, delay, backoff)` tries the call again on the same pair, up to `times` for each model call of the run
-  and each pair. It waits `delay` before the first try and multiplies each later wait by `backoff`, 2 unless you set
-  it.
-- `FallbackToModel(model)`, `FallbackToProvider(key)` and `FallbackTo(key, model)` move the run to another pair. The
-  run stays there for the rest of its model calls, and each fallback applies once in a run. A fallback to a provider
-  keeps the model the run is on, for one model that two vendors serve; `FallbackTo` names both, for a vendor that
-  names the model otherwise. A provider is a key or a [provider document](#providers-your-customers-bring).
-- `Timeout(untilFirstUpdate)` counts from the start of an attempt to its first update when the run streams, or to the
-  response when it does not. An attempt that waits longer fails as a `Timeout`, which a rule may handle; without one,
-  the run throws a `TimeoutException`. An answer that started keeps coming, however long it takes.
+- `Retry` tries up to `times` for each model call of the run and each pair. It waits `delay` before the first try and
+  multiplies each later wait by `backoff`.
+- A fallback moves the run to another pair for the rest of its model calls, and each fallback applies once in a run.
+  A fallback to a provider keeps the model the run is on, for one model that two vendors serve; `FallbackTo` names
+  both, for a vendor that names the model otherwise. A provider is a key or a
+  [provider document](#provider-documents).
+- A fallback declared in an agent's code applies whichever provider the run is on, a document included. A call site
+  that must keep the run on its document hands a policy of its own
+  ([A policy at the call site](#a-policy-at-the-call-site)).
+- `Timeout` counts from the start of an attempt to its first update when the run streams, or to the response when it
+  does not. An attempt that waits longer fails as a `Timeout`, which a rule may handle; without one, the run throws a
+  `TimeoutException`. An answer that started keeps coming, however long it takes.
 - A run checks that a client serves every provider its policy falls back to when it starts, as it checks its own, so
   a fallback nothing serves fails the run before it stores anything, not on the night the first provider is down.
 - The policy sits below the steps a conversation stores, so the conversation holds nothing of a failed attempt and
@@ -724,7 +916,6 @@ WithRunOptions()
   failure comes out of the stream, and `RetryAsync` continues the run
   ([Retrying a failed run](./conversations.md#retrying-a-failed-run)).
 - Settings cannot store a policy, so `Configurable(r => r.ModelPolicy)` is [TSH012](./diagnostics.md#tsh012).
-  Without a policy, a run makes one attempt for each model call, as `ModelPolicy.None` does.
 
 Each retry and each fallback is an event on the run's span, and each attempt has a chat span of its own
 ([Spans](./observability.md#spans)). The entry of the answer names the provider and the model that gave it.
@@ -754,9 +945,8 @@ var answer = await helpCenter
 <!-- endSnippet -->
 
 - The policy of the call site replaces the agent's for the run. Build it from what your app knows when the run
-  starts, such as the customer's plan, as in
-  `ModelPolicy.Handle(ModelFailure.Auth | ModelFailure.RateLimit).FallbackToProvider("house")` beside the customer's
-  own provider.
+  starts, such as a fallback to a key of your app's when the document's account rejects or limits the call:
+  `ModelPolicy.Handle(ModelFailure.Auth | ModelFailure.RateLimit).FallbackToProvider("house")`.
 - It serves the whole run: the agent's sub-agents, the agents it hands off to and the summary of a long conversation.
   A sub-agent goes by its own declared policy only in a run that was handed none.
 
@@ -796,6 +986,7 @@ services.AddTypeshift()
 - Your function answers first, for every failure but your app's own cancellation and the policy's timeout. Null
   leaves the exception to Typeshift's table, and `ModelFailure.None` lets it reach your code as it is.
   `ModelFailure.FromStatus(status)` reads a status as the table does.
+- Runs call your function at the same time, so make it thread-safe.
 - An `Unknown` failure that no rule of the run's policy can handle logs the warning `UnknownModelFailure`, once for
   each exception type, which names the type to classify ([Logs](./observability.md#logs)). Otherwise a retry that
   never fires looks like a policy that does not work.
@@ -811,3 +1002,5 @@ services.AddTypeshift()
 - [Registration](./registration.md#the-chain): the chain calls and their lifetimes.
 - [Builders](./builders.md#chatoptionsbuilder): every chat and run option.
 - [Observability](./observability.md): the spans and metrics of each model call.
+- [Diagnostics](./diagnostics.md#errors-at-run-time): each error a run can throw, with its fix.
+- [Glossary](./glossary.md): provider, provider document, connector.

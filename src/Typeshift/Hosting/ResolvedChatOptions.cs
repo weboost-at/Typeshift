@@ -23,6 +23,10 @@ internal sealed class ResolvedChatOptions : ChatOptions
     // D89: the policy the call site handed the run, which serves its whole run as its provider does
     public ModelPolicy? HandedPolicy { get; set; }
 
+    // D92: the run's default provider, which its sub-agents and the agents it hands off to share, so the app's
+    // resolver is asked once for the run
+    public RunDefaultProvider? Default { get; set; }
+
     public RunOptions RunOptions { get; set; } = new();
 
     // D52: a run whose settings name a mode switches the conversation to it
@@ -145,6 +149,7 @@ internal sealed class ResolvedChatOptions : ChatOptions
             SummaryProvider = SummaryProvider,
             HandedProvider = HandedProvider,
             HandedPolicy = HandedPolicy,
+            Default = Default,
             RunOptions = RunOptions,
             RunSetsMode = RunSetsMode,
             SettingsId = SettingsId,

@@ -5,6 +5,38 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0-beta.1] - 2026-12-17
+
+The first beta. From this release on, every release only adds, as
+[Compatibility from the first beta](https://weboost-at.github.io/Typeshift/contributing/releasing#compatibility-from-the-first-beta)
+says: no public member of 0.1.0-alpha.8 is removed or changed, module stamps stay at version 25, so a referenced
+project built with alpha.8 keeps working, and everything alpha.8 stored still reads. Members marked experimental,
+the model policy among them, may still change, each with a line under Changed.
+
+### Added
+
+- `AddTypeshift().WithConsoleTrace()` writes each run's steps to the console while you develop, one line each: the
+  run's start and end with its model, provider, duration and tokens, each model call and tool call, and its retries,
+  fallbacks and decisions. Every line names its run, so concurrent runs stay apart. Tool arguments and results appear
+  only when `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` is `true`, as on the spans, and what OpenTelemetry
+  records stays as it is. `WithConsoleTrace(Console.Error)` writes to another writer.
+- `options.AddTypeshiftContentTypes()`, on `JsonSerializerOptions` of your own, adds `DecisionRequestContent`, the
+  content a response that waits carries its decisions in, with a contract of its own, and Microsoft.Extensions.AI's
+  contracts after the options' own resolvers, so a whole `ChatResponse` or update serializes, as AG-UI's conversion
+  or an endpoint that returns one writes it, under Native AOT too.
+  `AIJsonUtilities.AddAIContentType<DecisionRequestContent>(...)` alone, as the docs showed, failed under Native AOT
+  for want of the type's contract. Microsoft.Extensions.AI's own `DefaultOptions` cannot take it: they are
+  read-only.
+- `DecisionRequestContent.CallId` names the model's call a decision waits for, the id of the call in the response
+  that asked for it, so a UI shows the prompt beside the call. Answer by the decision's id, as before. The
+  docs' AG-UI endpoint uses it to ask with AG-UI's own tool approval fields.
+- `IDefaultProviderResolver`, registered with `AddTypeshift().WithDefaultProviderResolver<TResolver>()`, names the
+  provider document of each run that names no provider, such as the account of the customer a request is for, so a
+  call site no longer hands it in with `host.WithProvider(document)`. Typeshift asks it once for a run, from the run's
+  scope, with the agent and the run's settings id (`DefaultProviderRequest`); the run's sub-agents, the agents it
+  hands off to and its summary take the same document where they name no provider, and null leaves the run to the
+  default provider.
+
 ## [0.1.0-alpha.8] - 2026-11-21
 
 The last alpha: from here on every release only adds, as

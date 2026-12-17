@@ -1,5 +1,6 @@
 #pragma warning disable TYPESHIFT001 // the model policy is experimental, and Native AOT runs it here
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Typeshift;
 using Typeshift.Samples;
 using Typeshift.Samples.Chat;
@@ -104,6 +105,15 @@ var sent = JsonSerializer.Serialize(asking.Decisions[0], EndpointJsonContext.Def
 var question = JsonSerializer.Deserialize(sent, EndpointJsonContext.Default.Decision) as QuestionDecision;
 Expect(question is { Questions: [{ Header: "Company", Options.Count: 2 }] }, sent);
 
+// A whole response that waits crosses JSON too, as AG-UI's conversion writes one, once the options know its content
+var whole = new JsonSerializerOptions(AIJsonUtilities.DefaultOptions);
+whole.AddTypeshiftContentTypes();
+var responseJson = (JsonTypeInfo<ChatResponse>)whole.GetTypeInfo(typeof(ChatResponse));
+var written = JsonSerializer.Serialize(asking, responseJson);
+var read = JsonSerializer.Deserialize(written, responseJson)!;
+Expect(written.Contains("\"decisionRequest\"", StringComparison.Ordinal), written);
+Expect(read.Decisions is [QuestionDecision { Id: var readId }] && readId == question!.Id, written);
+
 var posted = $$"""{"decisionId":"{{question!.Id}}","answers":[{"selected":["Prater Motion"]}]}""";
 var answers = JsonSerializer.Deserialize(posted, EndpointJsonContext.Default.DecisionAnswer)!;
 var answered = await contact.AnswerAsync([answers]);
@@ -139,6 +149,28 @@ Expect(!tenant.ToString().Contains("not-a-key", StringComparison.Ordinal), "the 
 var policy = ModelPolicy.Handle(ModelFailure.Unavailable).FallbackToProvider(tenant);
 var fallen = await customer.WithProvider(DownChatClient.Key).WithModelPolicy(policy).RunAsync("Vienna");
 Expect(fallen.Text == answer.Text, fallen.Text);
+
+// The console trace of a runtime without a container: a line for the model call and one for the end of the run
+var trace = new StringWriter();
+await using var traced = TypeshiftRuntime.Create(
+    new ScriptedChatClient(),
+    typeshift =>
+    {
+        typeshift.Services.AddKeyedChatClient(Provider.Scripted, new ScriptedChatClient());
+        typeshift.WithConsoleTrace(trace);
+    });
+await using var tracedResearch = traced.CreateHost<ResearchAgent>();
+var tracedCustomer = tracedResearch.WithSettingsId(customerId);
+await tracedCustomer.UpdateSettingsAsync(settings => settings with
+{
+    Provider = Provider.Scripted,
+    Temperature = 0.4f,
+    FindCompanies = new CompanyToolset.FindCompaniesOverrides { Limit = 2 }
+});
+var tracedAnswer = await tracedCustomer.RunAsync("Vienna");
+Expect(trace.ToString().Contains(": chat ", StringComparison.Ordinal), trace.ToString());
+Expect(trace.ToString().Contains(": run ended", StringComparison.Ordinal), trace.ToString());
+Expect(tracedAnswer.Text == answer.Text, tracedAnswer.Text);
 
 Console.WriteLine(
     $"{research.Agent.Name}: {answer.Text} {streamed} {count.Result} {counting.Response.Result} {robotics.Text} "
