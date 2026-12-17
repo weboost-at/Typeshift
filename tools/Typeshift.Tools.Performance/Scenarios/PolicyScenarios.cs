@@ -74,7 +74,7 @@ internal static class PolicyScenarios
         Func<CancellationToken, Task<ChatResponse>> next,
         string name,
         Func<Task>? prepare = null) =>
-        new(
+        Variant.Reading(
             name,
             async token =>
             {
@@ -96,13 +96,14 @@ internal static class PolicyScenarios
                     var thrown = context.Time.GetElapsedTime(cancelled);
                     var answer = await next(token);
 
-                    return new RunOutcome(First: thrown, Answer: answer.Text);
+                    return (Thrown: thrown, Answer: answer);
                 }
 
                 throw new InvalidOperationException("The cancelled stream did not throw.");
             },
-            prepare,
-            rig.Traffic);
+            ran => new RunOutcome(First: ran.Thrown, Answer: ran.Answer.Text),
+            rig.Traffic,
+            prepare);
 
     private static async Task PathAsync(
         ScenarioContext context,

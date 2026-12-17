@@ -3,36 +3,47 @@ using Typeshift.Tools.Performance.Loopback;
 
 namespace Typeshift.Tools.Performance.Measuring;
 
-// One way of doing the same work: Run makes the call and returns what it did; Prepare, untimed, sets up what each run
+// One way of doing the same work: Run makes the call and returns what it returned, or Stream hands the sampler the
+// updates to read; Read, untimed, turns that into the outcome a pair compares. Prepare, untimed, sets up what each run
 // needs fresh, such as a seeded conversation; Traffic, the loopback that answers the run, counts its model calls and
 // request bytes, which no live provider does
 internal sealed record Variant(
     string Name,
-    Func<CancellationToken, Task<RunOutcome>> Run,
+    Func<CancellationToken, Task<object?>>? Run,
+    Func<object?, RunOutcome> Read,
     Func<Task>? Prepare = null,
-    LoopbackProvider? Traffic = null)
+    LoopbackProvider? Traffic = null,
+    Func<CancellationToken, IAsyncEnumerable<ChatResponseUpdate>>? Stream = null)
 {
     // A run whose outcome no pair compares
     public static Variant Of(string name, Func<CancellationToken, Task> run, Func<Task>? prepare = null) =>
         new(name, async ct =>
         {
             await run(ct);
-            return RunOutcome.Unread;
-        }, prepare);
+            return null;
+        }, _ => RunOutcome.Unread, prepare);
 
     public static Variant Answering(
         string name,
         Func<CancellationToken, Task<ChatResponse>> run,
         LoopbackProvider? traffic,
         Func<Task>? prepare = null) =>
-        new(name, async ct => RunOutcome.Of(await run(ct)), prepare, traffic);
+        Reading(name, run, RunOutcome.Of, traffic, prepare);
+
+    public static Variant Reading<T>(
+        string name,
+        Func<CancellationToken, Task<T>> run,
+        Func<T, RunOutcome> read,
+        LoopbackProvider? traffic,
+        Func<Task>? prepare = null) =>
+        new(name, async ct => await run(ct), raw => read((T)raw!), prepare, traffic);
 
     public static Variant Streaming(
         string name,
-        Func<CancellationToken, IAsyncEnumerable<ChatResponseUpdate>> run,
-        TimeProvider time,
+        Func<CancellationToken, IAsyncEnumerable<ChatResponseUpdate>> stream,
         LoopbackProvider? traffic) =>
-        new(name, ct => RunOutcome.OfStreamAsync(run(ct), time), Traffic: traffic);
+        new(name, Run: null, raw => RunOutcome.Of((IReadOnlyList<ChatResponseUpdate>)raw!), Traffic: traffic,
+            Stream: stream);
 }
 
 // How hard a measurement tries: the warm-up runs of each variant, the pairs it takes in blocks and until the interval

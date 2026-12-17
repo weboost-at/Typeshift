@@ -234,8 +234,8 @@ internal sealed class LiveMeasureCommand(TimeProvider time, Effort? pairs = null
         var plain = rig.Plain(SmokeAgent.Instruction);
 
         return await sampler.PairAsync(
-            Variant.Streaming("plain", token => plain.StreamAsync(Question, token), time, rig.Traffic),
-            Variant.Streaming("Typeshift", token => host.RunStreamingAsync(Question, token), time, rig.Traffic),
+            Variant.Streaming("plain", token => plain.StreamAsync(Question, token), rig.Traffic),
+            Variant.Streaming("Typeshift", token => host.RunStreamingAsync(Question, token), rig.Traffic),
             ct);
     }
 

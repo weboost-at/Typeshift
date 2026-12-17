@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Microsoft.Extensions.AI;
 
 namespace Typeshift.Tools.Performance.Measuring;
 
@@ -102,7 +103,9 @@ internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort)
 
         using var run = Source.StartActivity("perf.run", ActivityKind.Internal, parentContext: default);
         var started = time.GetTimestamp();
-        var outcome = await variant.Run(ct);
+        var (raw, firstAt) = variant.Stream is { } stream
+            ? await ReadAsync(stream(ct))
+            : (await variant.Run!(ct), (long?)null);
         var wall = time.GetElapsedTime(started);
 
         // Read before the span stops, since what a listener allocates for a stopped span is not the variant's
@@ -110,14 +113,13 @@ internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort)
         var bytes = GC.GetTotalAllocatedBytes(precise: true) - bytesBefore;
         run?.Stop();
         var self = run is null ? double.NaN : spans.TakeSelfTime(run.TraceId);
-        if (variant.Traffic is { } traffic)
+        var read = variant.Read(raw);
+        var outcome = read with
         {
-            outcome = outcome with
-            {
-                ModelCalls = traffic.Requests - requestsBefore,
-                RequestBytes = traffic.Bytes - sentBefore
-            };
-        }
+            First = firstAt is { } at ? time.GetElapsedTime(started, at) : read.First,
+            ModelCalls = variant.Traffic is { } traffic ? traffic.Requests - requestsBefore : null,
+            RequestBytes = variant.Traffic is { } sent ? sent.Bytes - sentBefore : null
+        };
 
         return new Sample(
             wall.TotalMicroseconds,
@@ -127,6 +129,21 @@ internal sealed class Sampler(TimeProvider time, SpanClock spans, Effort effort)
             outcome.First?.TotalMicroseconds ?? double.NaN,
             outcome.RequestBytes ?? double.NaN,
             outcome);
+    }
+
+    // Reads a stream to its end, as an app that shows it does, and notes when its first text arrived
+    private async Task<(object? Updates, long? FirstAt)> ReadAsync(IAsyncEnumerable<ChatResponseUpdate> stream)
+    {
+        var updates = new List<ChatResponseUpdate>();
+        long? firstAt = null;
+
+        await foreach (var update in stream)
+        {
+            if (firstAt is null && update.Text.Length > 0) firstAt = time.GetTimestamp();
+            updates.Add(update);
+        }
+
+        return (updates, firstAt);
     }
 }
 

@@ -17,17 +17,19 @@ internal static class StructuredScenario
         await using var host = rig.Host<PlainAgent>();
         var plain = rig.Plain(PlainAgent.Instruction);
 
-        var a = new Variant(
+        var a = Variant.Reading(
             "plain",
-            async token => Outcome((await plain.AskAsync<OrderSummary>(ScenarioContext.Prompt, token)).Result),
-            Prepare,
-            rig.Traffic);
+            async token => (await plain.AskAsync<OrderSummary>(ScenarioContext.Prompt, token)).Result,
+            Outcome,
+            rig.Traffic,
+            Prepare);
 
-        var b = new Variant(
+        var b = Variant.Reading(
             "Typeshift",
-            async token => Outcome((await host.RunAsync<OrderSummary>(ScenarioContext.Prompt, token)).Result),
-            Prepare,
-            rig.Traffic);
+            async token => (await host.RunAsync<OrderSummary>(ScenarioContext.Prompt, token)).Result,
+            Outcome,
+            rig.Traffic,
+            Prepare);
 
         context.Report.Pair(
             "M12",

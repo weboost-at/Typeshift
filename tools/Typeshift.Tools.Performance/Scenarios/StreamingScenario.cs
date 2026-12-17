@@ -17,12 +17,10 @@ internal static class StreamingScenario
         var a = Variant.Streaming(
             "plain",
             token => plain.StreamAsync(ScenarioContext.Prompt, token),
-            context.Time,
             rig.Traffic);
         var b = Variant.Streaming(
             "Typeshift",
             token => host.RunStreamingAsync(ScenarioContext.Prompt, token),
-            context.Time,
             rig.Traffic);
 
         context.Report.Pair("M3", "Streaming", "plain / Typeshift", await sampler.PairAsync(a, b, ct));
