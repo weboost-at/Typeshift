@@ -109,6 +109,21 @@
       "outputTokens": 170947,
       "chargedAtWorstCase": 0,
       "eur": 0.31099236
+    },
+    {
+      "at": "2026-12-17T13:37:40.6303752+00:00",
+      "command": "measure live",
+      "typeshift": "0.1.0-alpha.8.181\u002B16ff6cde2782931b0b6bf34a8b5fd2d4436c2e89",
+      "api": "openai",
+      "models": [
+        "qwen/qwen4-35b-a3b"
+      ],
+      "requests": 1298,
+      "inputTokens": 6040105,
+      "cachedInputTokens": 5270272,
+      "outputTokens": 145548,
+      "chargedAtWorstCase": 0,
+      "eur": 0.171689250
     }
   ]
 }
