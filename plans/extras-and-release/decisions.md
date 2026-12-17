@@ -59,3 +59,29 @@ Answers and rulings, newest section last.
     page's sentence states it only if a check covers it. Rides in E4.
 17. **Accepted (low): `MeasureChecks`' comment says "every run of L4 called the tool"; the check requires at least
     one.** Fix: reword the comment to what the check does (ruling 64 only asks that the row say how many). Rides in E4.
+
+## Review of E3 (opus, 2026-12-17, phase 5 session): 0 high, 1 medium, 7 low
+
+18. **Accepted (medium): `ConsoleTrace`'s catches call `Dispose()`, which disposes the listener inside the runtime's
+    stop-handler loop** (verified: `ConsoleTrace.cs:50,72` at cde5dbe0). .NET restarts that loop when the list
+    changes, so a listener registered before ours (an exporter) sees `ActivityStopped` twice: a span exported twice
+    when the console pipe closes mid-run. Fix: both catches set only `_stopped = true`; the container disposes the
+    listener. Test: a writer that fails on its second line, with a recording listener registered first, sees each
+    span stop once. Goes to the E3-fix builder (strongest), first.
+19. **Accepted (low): the sampling test checks the constant only.** Fix: run an agent with the trace as the only
+    listener and assert the run span is not `Recorded`. E3-fix.
+20. **Accepted (low): the second-call test passes without `RemoveAll`.** Fix: also assert
+    `GetServices<ConsoleTrace>()` holds one entry. E3-fix.
+21. **Accepted (low): observability.md says an exception's message always appears;** a failed model call prints only
+    `error.type`. Fix: "a failed tool's or run's exception message". E3-fix.
+22. **Accepted (low): `WithConsoleTrace`'s XML doc says messages appear where spans carry them, and its `writer`
+    param attaches the example to null.** Fix: "Tool arguments and results appear only ..."; "the writer, such as
+    `Console.Error`; null for `Console.Out`". E3-fix.
+23. **Accepted (low): `ToolOf` and `EndOf` print `StatusDescription` without the CR/LF replacement,** so a multi-line
+    message leaves an untagged line. Fix: the same replacement as `Cut`; a test with a two-line exception message.
+    E3-fix.
+24. **Accepted (low), safe default for an owner call: the page and CHANGELOG state fallback, settled-decision, plan
+    and question lines no test covers.** Default: the page states nothing untested; add a test per line kind the page
+    names, or drop the sentence. The `traceparent` note likewise. E3-fix.
+25. **Rejected (low): 1697b3ee edits D94 apart from its code commit.** Both landed in one slice; history is not
+    rewritten. Its line past 120 columns is rewrapped by E3-fix.
