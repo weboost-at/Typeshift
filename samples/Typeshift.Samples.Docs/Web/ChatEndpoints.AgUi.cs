@@ -38,11 +38,20 @@ internal static partial class ChatEndpoints
         """);
 
     // An approval or a plan ends the run as AG-UI's own tool approval, bound to the model's call, and questions as
-    // an input request. The id is the decision's, and the decision's JSON is the metadata
+    // an input request. The id is the decision's, and the decision's JSON is the metadata. A decision without a
+    // call, content the app made, is a plain interrupt
     private static AGUIInterrupt? Interrupt(AIContent content)
     {
-        if (content is not DecisionRequestContent { Decision: var decision, CallId: { } callId })
+        if (content is not DecisionRequestContent { Decision: var decision, CallId: var callId })
             return null;
+
+        if (callId is null)
+            return new AGUIInterrupt
+            {
+                Id = decision.Id,
+                Reason = "decision",
+                Metadata = JsonSerializer.SerializeToElement(decision, AgUiJson)
+            };
 
         var (reason, message, schema) = decision switch
         {

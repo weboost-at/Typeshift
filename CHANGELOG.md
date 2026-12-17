@@ -21,7 +21,7 @@ All notable changes to this project are documented here. The format follows
   read-only.
 - `DecisionRequestContent.CallId` names the model's call a decision waits for, the id of the call in the response
   that asked for it, so a UI shows the prompt beside the call. Answer by the decision's id, as before. The
-  docs' AG-UI endpoint uses it to ask with AG-UI's own tool approval, which a generic AG-UI frontend shows by itself.
+  docs' AG-UI endpoint uses it to ask with AG-UI's own tool approval fields.
 - `IDefaultProviderResolver`, registered with `AddTypeshift().WithDefaultProviderResolver<TResolver>()`, names the
   provider document of each run that names no provider, such as the account of the customer a request is for, so a
   call site no longer hands it in with `host.WithProvider(document)`. Typeshift asks it once for a run, from the run's

@@ -521,7 +521,7 @@ chat.MapPost("/ag-ui", async Task<IResult> (
     }
 });
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.AgUi.cs#L75-L106' title='Snippet source file'>snippet source</a> | <a href='#snippet-ag-ui-endpoint' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.AgUi.cs#L84-L115' title='Snippet source file'>snippet source</a> | <a href='#snippet-ag-ui-endpoint' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 - The endpoint sits on the chat group, so the owner filter checks the chat and the busy filter answers a second run
@@ -562,11 +562,20 @@ private static readonly JsonElement AnswersSchema = JsonElement.Parse(
     """);
 
 // An approval or a plan ends the run as AG-UI's own tool approval, bound to the model's call, and questions as
-// an input request. The id is the decision's, and the decision's JSON is the metadata
+// an input request. The id is the decision's, and the decision's JSON is the metadata. A decision without a
+// call, content the app made, is a plain interrupt
 private static AGUIInterrupt? Interrupt(AIContent content)
 {
-    if (content is not DecisionRequestContent { Decision: var decision, CallId: { } callId })
+    if (content is not DecisionRequestContent { Decision: var decision, CallId: var callId })
         return null;
+
+    if (callId is null)
+        return new AGUIInterrupt
+        {
+            Id = decision.Id,
+            Reason = "decision",
+            Metadata = JsonSerializer.SerializeToElement(decision, AgUiJson)
+        };
 
     var (reason, message, schema) = decision switch
     {
@@ -593,7 +602,7 @@ private static AGUIInterrupt? Interrupt(AIContent content)
     };
 }
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.AgUi.cs#L16-L71' title='Snippet source file'>snippet source</a> | <a href='#snippet-ag-ui-options' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.AgUi.cs#L16-L80' title='Snippet source file'>snippet source</a> | <a href='#snippet-ag-ui-options' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 - Each event carries the update it came from as its raw event, and a tool call's events carry its arguments and
@@ -605,7 +614,7 @@ private static AGUIInterrupt? Interrupt(AIContent content)
 - `MapInterrupt` turns each decision into an AG-UI interrupt, so the run ends with `RUN_FINISHED` and the outcome
   `interrupt`. An approval becomes AG-UI's own tool approval: the reason is `tool_call`, the `toolCallId` is
   the id of the `TOOL_CALL_START` the stream carried (the decision's `CallId`), and the response schema is
-  `{"approved": boolean}`, so a generic AG-UI frontend shows the prompt beside the call. Questions become
+  `{"approved": boolean}`. Questions become
   `input_required` with a call id and a schema of the answers.
 - The interrupt's `id` is the decision's id, and its metadata is the decision's JSON as the [reply](#return-the-answer)
   holds it, so a UI that knows Typeshift shows the same prompt as the chat UI.
@@ -648,7 +657,7 @@ private static DecisionAnswer Answer(AGUIResume resume)
     return body.Deserialize<DecisionAnswer>(AgUiJson)!;
 }
 ```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.AgUi.cs#L109-L120' title='Snippet source file'>snippet source</a> | <a href='#snippet-ag-ui-answer' title='Start of snippet'>anchor</a></sup>
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/ChatEndpoints.AgUi.cs#L118-L129' title='Snippet source file'>snippet source</a> | <a href='#snippet-ag-ui-answer' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 - The payload of a resolved interrupt is the body that [Answer a decision](#answer-a-decision) takes. AG-UI's own
