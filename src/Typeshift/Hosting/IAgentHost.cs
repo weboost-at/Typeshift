@@ -10,7 +10,7 @@ namespace Typeshift;
 /// creates by the agent's kind, or a scope resolves as a service keyed by it. It has the members of
 /// <see cref="AgentHost{TAgent}"/> that take none of the agent's generated <c>Settings</c>, so one endpoint runs any
 /// agent. Only the library implements it.
-/// More in the guide: <see href="https://weboost-at.github.io/Typeshift/guide/registration#the-catalog">The
+/// More in the guide: <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#the-catalog">The
 /// catalog</see>.
 /// </summary>
 public interface IAgentHost : IAsyncDisposable, IDisposable

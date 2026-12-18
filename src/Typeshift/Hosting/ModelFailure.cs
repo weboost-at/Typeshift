@@ -11,8 +11,7 @@ namespace Typeshift;
 /// such as an <see cref="HttpRequestException"/> by its status, and
 /// <see cref="TypeshiftOptions.ClassifyModelFailure"/> the kind of a client library's own.
 /// More in the guide:
-/// <see href="https://weboost-at.github.io/Typeshift/guide/models#which-failure-is-which">Which failure is
-/// which</see>.
+/// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-model-policy">The model policy</see>.
 /// </summary>
 [Flags]
 [Experimental(ExperimentalIds.ModelPolicy, UrlFormat = ExperimentalIds.ModelPolicyUrl)]

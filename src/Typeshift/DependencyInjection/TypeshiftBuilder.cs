@@ -300,7 +300,7 @@ public sealed class TypeshiftBuilder
     /// agent. A run that names a provider is never served by it, and a key nothing serves fails the runs that take it,
     /// naming the keys clients are registered under. The same key again changes nothing, and another throws.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-default-provider">The default provider</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#registering-clients">Registering clients</see>.
     /// </summary>
     /// <param name="provider">The provider's key.</param>
     /// <typeparam name="TProviderId">The key's type, any type the app registered a client under.</typeparam>

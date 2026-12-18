@@ -7,7 +7,8 @@ namespace Typeshift;
 /// Creates the runtime of an app without a container. An app with a container gets its <see cref="ITypeshiftRuntime"/>
 /// from <c>services.AddTypeshift()</c> instead.
 /// More in the guide:
-/// <see href="https://weboost-at.github.io/Typeshift/guide/registration#the-runtime">The runtime</see>.
+/// <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#without-a-container">Without a
+/// container</see>.
 /// </summary>
 public static class TypeshiftRuntime
 {
@@ -18,7 +19,8 @@ public static class TypeshiftRuntime
     /// that names no provider. The runtime owns the container it builds. The generator intercepts the call; one it
     /// did not intercept throws, saying what to check.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/registration#the-runtime">The runtime</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#without-a-container">Without a
+    /// container</see>.
     /// </summary>
     /// <param name="client">
     /// The default chat client. An agent that names a provider needs a client registered for that provider, through

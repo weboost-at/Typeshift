@@ -20,11 +20,10 @@ const describes = version
 // GitHub Pages serves a project site under the repository's name; the Pages workflow passes the real base
 const base = process.env.DOCS_BASE ?? '/Typeshift/'
 
-// The sidebar order is the reading order: the Introduction first, which takes a reader from nothing to an app that
-// uses the library, then building agents, running them, their settings and storage, production, the concepts that
-// explain the pages before them, and the reference.
-// The Introduction has no `collapsed` key, so it is always open; the others start collapsed, and VitePress opens one
-// when it holds the current page.
+// The sidebar order is the reading order: the Introduction first, then the essentials every app needs, the features
+// an app adds as it grows, production and the reference.
+// The Introduction and Essentials have no `collapsed` key, so they are always open; the others start collapsed, and
+// VitePress opens one when it holds the current page.
 // A section a reader looks for has an entry of its own, after its page's entry: VitePress takes a page's first link
 // for the previous and next links, so an entry before it would move the pager.
 // docs/.vitepress/lint.mjs fails on a page the sidebar leaves out.
@@ -34,76 +33,50 @@ const sidebar = {
       text: 'Introduction',
       items: [
         { text: 'What is Typeshift?', link: '/guide/what-is-typeshift' },
-        { text: 'Getting started', link: '/guide/getting-started' },
-        { text: 'Using an agent in your app', link: '/guide/using-an-agent' },
-        { text: 'Registration', link: '/guide/registration' },
-        { text: 'The runtime', link: '/guide/registration#the-runtime' }
+        { text: 'Getting started', link: '/guide/getting-started' }
       ]
     },
     {
-      text: 'Building agents',
-      collapsed: true,
+      text: 'Essentials',
       items: [
-        { text: 'Toolsets', link: '/guide/toolsets' },
-        { text: 'Tool settings', link: '/guide/tool-settings' },
         { text: 'Agents', link: '/guide/defining-agents' },
-        { text: 'Models and providers', link: '/guide/models' },
-        { text: 'MCP servers', link: '/guide/mcp' },
-        { text: 'Sub-agents and handoffs', link: '/guide/multi-agent' }
+        { text: 'Tools', link: '/guide/toolsets' },
+        { text: 'Providers and models', link: '/guide/models' },
+        { text: 'Dependency injection', link: '/guide/dependency-injection' },
+        { text: 'Running agents', link: '/guide/running-agents' },
+        { text: 'Testing', link: '/guide/running-agents#testing-an-agent' },
+        { text: 'Settings', link: '/guide/settings-and-stores' }
       ]
     },
     {
-      text: 'Runs and conversations',
+      text: 'Features',
       collapsed: true,
       items: [
-        { text: 'Running an agent', link: '/guide/running-agents' },
-        { text: 'Testing an agent', link: '/guide/running-agents#testing-an-agent' },
         { text: 'Conversations', link: '/guide/conversations' },
-        { text: 'Running on several instances', link: '/guide/conversations#running-on-several-instances' },
-        { text: 'Compaction', link: '/guide/conversations#compaction' },
         { text: 'Approval and modes', link: '/guide/tool-approval' },
-        { text: 'Plan and auto modes', link: '/guide/tool-approval#the-three-modes' },
+        { text: 'Sub-agents and handoffs', link: '/guide/multi-agent' },
         { text: 'Middleware and context', link: '/guide/middleware' },
-        { text: 'Context providers', link: '/guide/middleware#context-providers' },
-        { text: 'Serving a chat endpoint', link: '/guide/chat-endpoint' }
-      ]
-    },
-    {
-      text: 'Settings and storage',
-      collapsed: true,
-      items: [
-        { text: 'Settings and stores', link: '/guide/settings-and-stores' },
-        { text: 'Implementing a store', link: '/guide/implementing-a-store' }
+        { text: 'MCP servers', link: '/guide/toolsets#mcp-servers' },
+        { text: 'Chat endpoints', link: '/guide/chat-endpoint' }
       ]
     },
     {
       text: 'Production',
       collapsed: true,
       items: [
-        { text: 'Before you ship', link: '/guide/what-is-typeshift#before-you-ship' },
+        { text: 'Stores', link: '/guide/implementing-a-store' },
         { text: 'Observability', link: '/guide/observability' },
-        { text: 'Native AOT', link: '/guide/native-aot' }
-      ]
-    },
-    {
-      text: 'Concepts',
-      collapsed: true,
-      items: [
-        { text: 'How Typeshift reads your code', link: '/guide/how-typeshift-reads-your-code' },
-        { text: 'How a run works', link: '/guide/how-a-run-works' },
-        { text: 'Performance', link: '/guide/performance' }
+        { text: 'Native AOT', link: '/guide/native-aot' },
+        { text: 'Before you ship', link: '/guide/what-is-typeshift#before-you-ship' }
       ]
     },
     {
       text: 'Reference',
       collapsed: true,
       items: [
-        { text: 'Builders', link: '/guide/builders' },
-        { text: 'The AddTypeshift() chain', link: '/guide/registration#the-chain' },
-        { text: 'AgentHost and generated members', link: '/guide/generated-members' },
+        { text: 'API reference', link: '/guide/reference' },
         { text: 'Diagnostics', link: '/guide/diagnostics' },
-        { text: 'Errors at run time', link: '/guide/diagnostics#errors-at-run-time' },
-        { text: 'Glossary', link: '/guide/glossary' }
+        { text: 'Errors at run time', link: '/guide/diagnostics#errors-at-run-time' }
       ]
     },
     // Last, since VitePress takes these links for the pager too, and they leave the site

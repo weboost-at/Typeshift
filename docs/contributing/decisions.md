@@ -324,7 +324,7 @@ The table lists every entry by its ID, with the section that holds it and whethe
 - **Alternatives:** one reference per solution, guarded by an app-over-library pair in
   `samples/Typeshift.Samples.PackageConsumer` that fails CI the day the SDK stops passing analyzers on; declined,
   since the docs would promise what NuGet documents otherwise.
-- **Where:** `docs/guide/registration.md`, `src/Typeshift/PACKAGE.md`.
+- **Where:** `docs/guide/dependency-injection.md`, `src/Typeshift/PACKAGE.md`.
 
 ### D10. The hidden public surface generated code calls {#d10}
 
@@ -2696,17 +2696,16 @@ The table lists every entry by its ID, with the section that holds it and whethe
   loopback, never reads a key a proxy injects, and stops before the caps that a committed ledger carries across
   sessions: a EUR cap for each invocation and for the ledger, and prices for each model, since a request is priced by
   the model it names. Its one use of the real clock is `TimeProvider.System` in `Program.cs`, under a pragma. The
-  numbers go to [Performance](../guide/performance.md), and a number there names the API shape and the model id, never
-  the endpoint.
+  numbers go to [Measurements](./status.md#measurements), and a number there names the API shape and the model id,
+  never the endpoint.
 - **Alternatives:** a test project with live tests, which would skip without a key and need one in CI, and `AGENTS.md`
   forbids a skipped test; BenchmarkDotNet, a package for micro-benchmarks with no place for an HTTP server, a budget
   or live pairs; the real provider as the instrument, whose variation hides the overhead and whose calls cost money;
   a scripted `IChatClient` in process, which skips the SDK's serialization and the stream parsing an app pays for, and
   which the allocation budgets cover already; the loopback in a child process, which gives cleaner numbers and is
   harder to script.
-- **Where:** `tools/Typeshift.Tools.Performance`, `docs/guide/performance.md`,
-  `docs/contributing/status.md#measurements`, `docs/contributing/releasing.md`,
-  `docs/guide/how-a-run-works.md#what-a-run-costs`.
+- **Where:** `tools/Typeshift.Tools.Performance`, `docs/contributing/status.md#measurements`,
+  `docs/contributing/releasing.md`.
 
 ## Withdrawn
 

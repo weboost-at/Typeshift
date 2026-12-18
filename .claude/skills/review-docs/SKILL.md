@@ -37,14 +37,13 @@ Read each section in sidebar order against `docs/contributing/writing.md`:
 
 - a lead that answers what and why, and no summary box;
 - pitch lines and the README following "The pitch" in `writing.md`, and short paragraphs;
-- varied sentences that read like a person wrote them, the reason for each rule, no filler, no trailing "say";
-- explanations rather than compressed lines: no sentence the reader has to read twice, no slogan as a heading, no
-  tell from "No staging" in `writing.md` or from the `humanizer` skill (with the Voice section of `writing.md` as its
-  voice sample), and "your app" where the application is meant;
-- no fact a page explains that another page owns, and no page longer than its topic needs;
+- short, natural sentences, code before prose, no filler, no trailing "say", and "your app" where the application is
+  meant;
+- no prose a snippet already shows, no internals, no exhaustive edge cases or exception lists, and no page longer
+  than its topic needs (roughly 300 to 1,200 words of prose, see the Voice section of `writing.md`);
+- no fact a page explains that another page owns;
 - callouts for what they mean: security cautions as `danger`, silent surprises as `warning`;
-- `## Related` that links forward to details and back to the concept;
-- every term used as the glossary defines it.
+- `## Related` with two to four links.
 
 ## 5. Reader test
 

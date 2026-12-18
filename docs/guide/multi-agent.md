@@ -1,28 +1,23 @@
 ---
 title: Sub-agents and handoffs
-description: Let an agent call another agent as a sub-agent, or hand the conversation to it.
+description: Let an agent call another agent as a tool, or hand the conversation over to it.
 ---
 
 # Sub-agents and handoffs
 
-Split a job across agents when one agent would need too many tools, or instructions too long to follow well. An agent
-can call another as a sub-agent, a tool that answers its question, or hand the conversation over to it, so that agent
-goes on with the customer.
+When one agent would need too many tools or too long instructions, split the job. An agent can call another as a
+sub-agent, or hand the conversation over to it.
 
 ## Sub-agent or handoff
 
-| | Sub-agent | Handoff |
+| | Declared with | Use it when |
 |---|---|---|
-| Declared with | `UseAgent<T>()` | `UseHandoff<T>()` |
-| The model calls | A tool named like the agent, with one `input` | `handoff_to_{name}` |
-| Works with | A fresh context and no conversation of its own | The whole conversation |
-| Answers | The calling agent, which gets the text and goes on working | The run, in place of the calling agent |
-| Needs a conversation | No | Yes |
+| Sub-agent | `UseAgent<T>()` | The caller needs an answer to go on, such as research or a lookup. The sub-agent works in a fresh context, and only its answer reaches the caller. |
+| Handoff | `UseHandoff<T>()` | Another agent should take over the conversation, such as billing after triage. It answers the user, with the whole conversation. |
 
 ## Sub-agents
 
-`UseAgent<T>()` offers another agent as a tool. The tool has the agent's name and description, and takes one `input`
-parameter:
+`UseAgent<T>()` offers another agent as a tool, named after the agent and taking one `input`:
 
 <!-- snippet: agent-as-tool -->
 <a id='snippet-agent-as-tool'></a>
@@ -44,34 +39,7 @@ internal partial class ReportAgent : Agent
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Agents/ReportAgent.cs#L5-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-agent-as-tool' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A call runs the sub-agent in a fresh context, with no conversation of its own, and returns its answer's text. It
-runs with the caller's settings id, so the settings stored for the sub-agent under that id apply. It also runs in the
-caller's mode and shares the caller's [standing approvals](./tool-approval.md#approving-for-the-conversation) and
-[approval rules](./tool-approval.md#approval-rules). In [plan mode](./tool-approval.md#plan-mode) it researches with
-its read-only tools and answers the caller, which presents the plan.
-
-Each agent runs on the client of the provider it names itself. Here `ReportAgent` takes the client registered
-under `anthropic`. `ResearchAgent` names no provider, so it takes the run's default: the document your resolver named
-for the run, which every agent of the run that names no provider shares, or else the default provider's client
-([A default provider per run](./models.md#a-default-provider-per-run)). A provider the call site names with
-`reports.WithProvider(...)` serves both, and each keeps its own model
-([Choosing at the call site](./models.md#choosing-at-the-call-site)).
-
-The run checks the sub-agents' providers before it stores anything, so a sub-agent whose provider no client serves
-fails the run at its start. A sub-agent that fails later, on its model's error for example, fails its call as
-[a tool that fails](./toolsets.md#when-a-tool-fails) does. The calling model reads that the call failed, but not
-why, the exception is logged and set on the call's span, and the calling run goes on.
-
-Its tool calls and tokens stay out of the caller's history, which keeps a long run's context small. A sub-agent can
-read twenty files and answer in one paragraph, and only the paragraph reaches the caller. What it spent counts all
-the same: the `Usage` of the caller's response adds the tokens of the sub-agent's model calls to the caller's own,
-those of the sub-agent's own sub-agents too, and the caller's stored entries hold them
-([What is stored](./conversations.md#what-is-stored)). A background sub-agent's tokens count once it answered. When
-the calling agent's run options set `WithConcurrentToolCalls(true)`, the sub-agents the model calls in one response work
-at the same time, in the caller's scope
-([Tool calls at the same time](./defining-agents.md#tool-calls-at-the-same-time)).
-
-Run the calling agent like any other:
+Run the caller like any other agent:
 
 <!-- snippet: agent-as-tool-run -->
 <a id='snippet-agent-as-tool-run'></a>
@@ -84,29 +52,25 @@ var report = await reports.RunAsync("Compare the robotics scenes of Vienna and G
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/MultiAgent.cs#L15-L20' title='Snippet source file'>snippet source</a> | <a href='#snippet-agent-as-tool-run' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A sub-agent needs a description and a lower_snake_case name ([TSH023](./diagnostics.md#tsh023)), because its name
-becomes the tool's and the model reads its description to decide when to call it. That name is the agent's alone:
-no tool of the calling agent and no other sub-agent of it may have it ([TSH025](./diagnostics.md#tsh025)). The
-analyzer rejects agents that call each other in a circle through `UseAgent` ([TSH026](./diagnostics.md#tsh026)),
-but handoffs may form circles.
+- The sub-agent runs in a fresh context and returns its answer's text. Its tool calls stay out of the caller's history,
+  which keeps a long run's context small, but its tokens count in the caller's `Usage`.
+- It needs a description and a lower_snake_case name, since the model reads both to decide when to call it
+  ([TSH023](./diagnostics.md#tsh023)). Agents can't call each other in a circle ([TSH026](./diagnostics.md#tsh026)).
+- A sub-agent that fails fails its call, like [a tool that fails](./toolsets.md#when-a-tool-fails), and the caller goes
+  on.
+- With `WithConcurrentToolCalls(true)`, the sub-agents of one model response work at the same time, in the caller's
+  scope ([Tool calls at the same time](./dependency-injection.md#tool-calls-at-the-same-time)).
 
-::: warning A sub-agent cannot ask for approval
-A sub-agent cannot stop to ask your app for approval. In the default mode, each of its calls that needs approval is
-rejected unless a standing approval or a rule covers it, and the sub-agent's model reads why. The analyzer warns
-about such tools
-([TSH024](./diagnostics.md#tsh024)), so add a rule, or hand off to the agent instead.
+::: warning A sub-agent can't ask your app
+A sub-agent can't stop for approval. Its calls that need approval are rejected unless a rule or a standing approval
+covers them ([TSH024](./diagnostics.md#tsh024)), and it isn't offered `ask_user` ([TSH034](./diagnostics.md#tsh034)).
+Add an [approval rule](./tool-approval.md#approval-rules), or hand off instead.
 :::
 
-A sub-agent cannot [ask the user](./tool-approval.md#asking-the-user) either. An agent that declares
-`UseQuestions()` is not offered `ask_user` while it runs as a sub-agent, and the analyzer warns at its `UseAgent<T>()`
-([TSH034](./diagnostics.md#tsh034)). Declare `UseQuestions()` on the calling agent, which asks on the sub-agent's
-behalf, or hand off to the agent.
+## Typed answers
 
-### Typed answers
-
-By default, the calling model reads the sub-agent's answer as text. `WithResult<T>()` asks the sub-agent for JSON of
-`T`'s schema instead, as [`RunAsync<T>`](./running-agents.md#structured-output) does, and hands that JSON to the
-calling model as the call's result:
+`WithResult<T>()` asks the sub-agent for JSON of `T` instead of text, as
+[structured output](./running-agents.md#structured-output) does, and the caller's model reads that JSON:
 
 <!-- snippet: agent-as-tool-result -->
 <a id='snippet-agent-as-tool-result'></a>
@@ -132,17 +96,12 @@ internal sealed record CityCompanies(string City, IReadOnlyList<string> Companie
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Agents/MarketAgent.cs#L5-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-agent-as-tool-result' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-- The calling model gets an object it can read field by field, here a city and its companies, instead of prose it
-  has to pick apart.
-- When the sub-agent answers without that JSON, the call fails, and the calling model reads why.
-- In the background, the JSON arrives as the sub-agent's answer, and so does the failure.
-- Under [Native AOT](./native-aot.md), `T` needs JSON metadata, as for `RunAsync<T>`. Without it, the call
-  fails. The calling model reads only that it failed, and the `NotSupportedException` that names the type is in
-  your log and on the call's span.
+If the sub-agent answers without that JSON, the call fails and the caller's model reads why. Under Native AOT, `T`
+needs [JSON metadata](./native-aot.md#tool-parameter-and-result-types).
 
-### In the background
+## In the background
 
-`InBackground()` starts the sub-agent and returns at once, so the caller goes on working:
+`InBackground()` starts the sub-agent and returns at once, so the caller keeps working:
 
 <!-- snippet: background-sub-agent -->
 <a id='snippet-background-sub-agent'></a>
@@ -153,67 +112,22 @@ UseAgent<ExploreAgent>()
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Agents/CodingAgent.cs#L19-L22' title='Snippet source file'>snippet source</a> | <a href='#snippet-background-sub-agent' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-When the sub-agent finishes, its answer reaches the calling run as a message before the run's next model call.
-A run takes no other kind of message between two model calls, so it is in the user's role. Its `AuthorName` names
-the sub-agent, and its first line tells the model that what follows is that agent's output and not a message from
-the user, since the answer may repeat what the sub-agent read, a web page for example. The conversation stores it
-too, and `message.IsBackgroundAnswer` tells it apart from what the user wrote, so a chat view can show it as the
-sub-agent's.
+The answer reaches the calling run as a message before its next model call. `message.IsBackgroundAnswer` tells it
+apart from what the user wrote, so a chat view can show it as the sub-agent's.
 
-- A run does not end while its sub-agents work. Once the model stops calling tools, the run waits for the next
-  answer and continues with it.
-- A run that ends some other way, for example with an error or a cancellation, stops the sub-agents still working
-  and waits until they have stopped, so none of them works on after the run. A sub-agent stops once its model call
-  or tool call sees the cancellation, so a tool that ignores its `CancellationToken` holds up the end of the run.
-- A [handoff](#handoff) stops them the same way: the sub-agents the handing agent left working stop before the
-  other agent takes over, and that agent reads which of them were lost.
-- When a background sub-agent never answered, because the calling run ended first or the process crashed, the
-  conversation's next run tells the model it was lost, so the model can call it again.
-- A background sub-agent that fails tells the calling model so in its message, without the exception's message.
-  Typeshift logs the exception as an error and records it on the calling run's span.
-- It works in the caller's scope, beside the caller's next tool calls, so its tools and the caller's share that
-  scope's services ([Tool calls at the same time](./defining-agents.md#tool-calls-at-the-same-time)).
+- A run doesn't end while its sub-agents work. Once the model stops calling tools, it waits for the next answer.
+- A run that fails, is cancelled or hands off stops its sub-agents first. A tool that ignores its `CancellationToken`
+  holds that up.
+- A sub-agent that never answered, because the process crashed for example, is reported to the model as lost on the
+  conversation's next run, so it can call it again.
 
-The sub-agent itself is an agent like any other. This one explores the workspace with a fast model and offers only
-the reading tools of the app's `WorkspaceToolset`, so none of its calls needs approval:
-
-<!-- snippet: sub-agent -->
-<a id='snippet-sub-agent'></a>
-```cs
-internal partial class ExploreAgent : Agent
-{
-    public ExploreAgent()
-    {
-        WithDescription("Explores the workspace and answers one question about it, citing files and lines.");
-
-        WithInstructions("Answer the question from the files. Read only what you need; quote the lines you rely on.");
-
-        WithChatOptions()
-            .WithProvider("openai")
-            .WithModel("gpt-5-mini");
-
-        UseToolset<WorkspaceToolset>()
-            .Include(t => t.ReadFile)
-            .Include(t => t.ListFiles)
-            .Include(t => t.SearchFiles);
-    }
-}
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Agents/ExploreAgent.cs#L5-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-sub-agent' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-Typeshift ships no file or shell tools, so `WorkspaceToolset` is yours to write. The
-[Coder demo](https://github.com/weboost-at/Typeshift/tree/main/demos/Typeshift.Demos.Coder) has complete ones, and
-an explorer like this one that works in the background.
+The [Coder demo](https://github.com/weboost-at/Typeshift/tree/main/demos/Typeshift.Demos.Coder) has a complete
+explorer that works in the background.
 
 ## Handoff
 
-`UseHandoff<T>()` gives the model a tool, `handoff_to_{name}`, that carries the other agent's description. For
-`BillingAgent` it is `handoff_to_billing_agent`. When the model calls
-it, the other agent takes over and answers in the same run, with the whole conversation and its own instructions,
-tools and stored settings. Like a sub-agent, it needs a description and a lower_snake_case name
-([TSH023](./diagnostics.md#tsh023)). Names that start with `handoff_to_` belong to these tools, so no tool of a
-toolset or an agent may have one ([TSH035](./diagnostics.md#tsh035)):
+`UseHandoff<T>()` gives the model a `handoff_to_{name}` tool. When the model calls it, the other agent takes over in
+the same run, with the whole conversation and its own instructions, tools and stored settings:
 
 <!-- snippet: handoff -->
 <a id='snippet-handoff'></a>
@@ -245,9 +159,8 @@ internal partial class TriageAgent : Agent
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Agents/TriageAgent.cs#L5-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-handoff' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The conversation records which agent answered last, and its later runs go to that agent. That holds whichever host
-you start them on, as long as that host's agent can reach the last agent through its handoffs, directly or through
-other agents' handoffs. Each message carries its agent's name as `AuthorName`:
+The conversation remembers which agent answered last, and later runs go to that agent, whichever host you start them
+on:
 
 <!-- snippet: handoff-run -->
 <a id='snippet-handoff-run'></a>
@@ -264,36 +177,29 @@ Console.WriteLine($"{second.Messages[^1].AuthorName}: {second.Text}");
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/MultiAgent.cs#L24-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-handoff-run' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A handoff ends the handing agent's turn, and none of the tool calls the model made in the same response runs.
-Each gets a result that says it did not run because the conversation was handed off, so the agent that takes over
-reads what was left undone and can do it. When one response calls two handoffs, the last one is carried out. A
-handoff called next to a call that [waits for your app](./tool-approval.md#when-a-call-needs-approval) is not carried
-out: the model reads that it was not handed off, and the agent that asked keeps the conversation.
+- A handoff needs a conversation id. Without one, the handoff tools aren't offered.
+- The other tool calls of the same model response don't run, and the agent that takes over reads what was left undone.
+- Plan mode offers no handoffs, and a run hands off at most ten times, so two agents can't pass the user back and forth
+  forever.
+- The agent handed to needs a description and a lower_snake_case name too. Unlike sub-agents, handoffs may form
+  circles.
 
-[Plan mode](./tool-approval.md#plan-mode) offers no handoff tools, so an agent hands off only in the default or the
-auto mode.
+## What other agents run with
 
-A run hands off at most ten times. Each agent that takes the run over counts its own
-[rounds of tool calls](./builders.md#runoptionsbuilder), so without that limit two agents that each send the user to the
-other would call their models for as long as your app waits. The eleventh handoff call is answered with a note that
-the run has no handoffs left, and the agent that made it answers the user itself.
+- **Provider.** Each agent runs on the provider it names, and one that names none takes the run's default. A provider
+  your code picks at the call site serves every agent of the run, each with its own model
+  ([Choosing at the call site](./models.md#choosing-at-the-call-site)).
+- **Settings.** Sub-agents and agents handed to load their own settings stored under the caller's settings id.
+  Settings passed to one run apply only to the agent you started it on, except `Mode`, which switches the conversation
+  ([Settings](./settings-and-stores.md#settings-layering)).
+- **Mode and approvals.** A sub-agent runs in the caller's mode, with its standing approvals and rules.
 
-The `Settings` you pass to one run apply only to the agent you started it on. An agent it hands off to runs with its
-own settings stored under the same settings id. The mode is the one exception: a `Mode` in a run's settings switches
-the conversation, so the agent that answers the run is in it too, as it is in the mode of an approved plan
-([Setting the mode](./tool-approval.md#setting-the-mode)). A provider the call site names serves the agent handed to
-as well, with that agent's own model, and so does it serve the agent that answers a later run of the conversation. A
-run checks the providers of the agents it may hand off to when it starts, as it checks its sub-agents'.
-
-::: warning Handoffs need a conversation
-A run without a conversation id does not offer the handoff tools, so its agent cannot hand off, unless your app
-[keeps every conversation](./conversations.md#keeping-every-conversation).
-:::
+A run checks the providers of all its sub-agents and handoff targets when it starts, so a missing client fails it
+before anything is stored.
 
 ## Related
 
-- [Agents](./defining-agents.md#declaring-an-agent): declaring the other agents an agent uses.
-- [Settings layering](./settings-and-stores.md#settings-layering): which settings sub-agents and handoffs run with.
-- [Approval rules](./tool-approval.md#approval-rules): rules that decide a sub-agent's calls.
-- [Compaction](./conversations.md#compaction): sub-agents that keep a long run's context small.
-- [Conversations](./conversations.md): where a handoff's conversation is stored.
+- [Agents](./defining-agents.md)
+- [Approval and modes](./tool-approval.md)
+- [Conversations](./conversations.md)
+- [Settings](./settings-and-stores.md)

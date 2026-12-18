@@ -15,7 +15,7 @@ namespace Typeshift;
 /// calls them too. The generator adds the agent's typed members: the same runs with the agent's <c>Settings</c> for
 /// the run, and <c>LoadSettingsAsync</c>, <c>SaveSettingsAsync</c> and <c>UpdateSettingsAsync</c>.
 /// More in the guide:
-/// <see href="https://weboost-at.github.io/Typeshift/guide/generated-members#the-agent-host">The agent host</see>.
+/// <see href="https://weboost-at.github.io/Typeshift/guide/reference#the-agent-host">The agent host</see>.
 /// </summary>
 /// <typeparam name="TAgent">The agent.</typeparam>
 public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, IDisposable where TAgent : Agent
@@ -84,8 +84,8 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
     /// <see cref="ITypeshiftRuntime.CreateHost{TAgent}"/> created for it. A job sets scoped state through them before
     /// it runs, such as the current tenant its tools read.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/using-an-agent#run-from-a-background-job">Run from a
-    /// background job</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#background-jobs">Background
+    /// jobs</see>.
     /// </summary>
     public IServiceProvider Services => _services;
 

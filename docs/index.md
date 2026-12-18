@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: Typeshift
-  text: Agents and tools, defined in code
-  tagline: Build AI agents for .NET with just a few lines of code, and let the compiler catch your mistakes.
+  text: Strongly typed AI agents for .NET
+  tagline: Write tools as static methods and agents as small classes, and let the build catch what doesn't fit.
   actions:
     - theme: brand
       text: Get started
@@ -17,46 +17,30 @@ hero:
       link: https://github.com/weboost-at/Typeshift
 
 features:
-  - title: Design your toolsets
-    details: Group your tools as you like, by feature, domain or permission level. A tool is a static method you add with one line, and its XML docs tell the model what it does.
+  - title: Write tools as methods
+    details: A static method with XML docs becomes a tool. Settings such as a search limit reach the tool, never the model.
     link: /guide/toolsets
-    linkText: Write a toolset
-  - title: Create an agent
-    details: A few chained calls in the agent's constructor pick the model, the instructions, the tools and their settings.
+    linkText: Tools
+  - title: Define agents in code
+    details: The constructor picks the model, instructions and tools. Configure a tool the agent doesn't offer, and the build fails.
     link: /guide/defining-agents
-    linkText: Write an agent
-  - title: Use an agent in your app
-    details: Inject the agent's host into a controller or an endpoint, or take one from the runtime in a background job, and its tools use that request's or job's services.
-    link: /guide/using-an-agent
-    linkText: Use an agent
-  - title: Catch mistakes at compile time
-    details: Configure a tool the agent does not offer, and the build fails. The analyzer reports the rest, each with how to fix it.
-    link: /guide/how-typeshift-reads-your-code#mistakes-the-build-catches
-    linkText: See what the build catches
+    linkText: Agents
+  - title: Switch providers and models
+    details: Name them per agent, per customer or per run, with retries and fallbacks when a model call fails.
+    link: /guide/models
+    linkText: Providers and models
+  - title: Inject agents anywhere
+    details: Inject an agent's host into an endpoint or a service, and its tools use that request's services.
+    link: /guide/dependency-injection
+    linkText: Dependency injection
   - title: Store settings per customer
-    details: Each agent gets a typed Settings record of what you mark configurable. Store it in your own database, under your own ids.
+    details: Each agent gets a typed Settings record of what you mark configurable, stored under your own ids.
     link: /guide/settings-and-stores
-    linkText: Store settings
-  - title: Keep conversations that survive a crash
-    details: Every step is stored as it happens, so a run resumes where it stopped. Steer a run while it works, or watch it live.
+    linkText: Settings
+  - title: Keep conversations
+    details: Every step is stored as it happens, so a run resumes after a crash. Approve tool calls before they run.
     link: /guide/conversations
-    linkText: Keep a conversation
-  - title: Approve tool calls and plan first
-    details: Pause a run until your app approves a tool call, and let the model plan before it changes anything.
-    link: /guide/tool-approval
-    linkText: Approve tool calls
-  - title: Delegate to other agents
-    details: Let an agent call another agent as a sub-agent, or hand the conversation to it.
-    link: /guide/multi-agent
-    linkText: Add a sub-agent
-  - title: Serve a chat UI
-    details: Run an agent from ASP.NET Core endpoints, and stream its answer to a chat UI as server-sent events.
-    link: /guide/chat-endpoint
-    linkText: Serve a chat endpoint
-  - title: Publish with Native AOT
-    details: The generator writes the code every run takes, so nothing reflects over your types, and the build names each tool type that still needs JSON metadata.
-    link: /guide/native-aot
-    linkText: Publish with AOT
+    linkText: Conversations
 ---
 
 ## Quick start
@@ -64,8 +48,6 @@ features:
 ```bash
 dotnet add package Typeshift --prerelease
 ```
-
-An agent picks its model, its instructions and its tools in its constructor:
 
 <!-- snippet: quickstart-agent -->
 <a id='snippet-quickstart-agent'></a>
@@ -93,8 +75,6 @@ internal partial class ResearchAgent : Agent
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Quickstart/ResearchAgent.cs#L3-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-quickstart-agent' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A console app or a script creates the runtime with your provider's chat client and takes the agent's host from it:
-
 <!-- snippet: typeshift-runtime -->
 <a id='snippet-typeshift-runtime'></a>
 ```cs
@@ -108,4 +88,4 @@ Console.WriteLine($"{research.Agent.Name}: {answer.Text}");
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/NoContainer.cs#L14-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-typeshift-runtime' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-[Getting started](./guide/getting-started.md) writes the toolset this agent offers and explains every line.
+[Getting started](./guide/getting-started.md) writes the toolset this agent uses.

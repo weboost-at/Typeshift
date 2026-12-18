@@ -2,7 +2,7 @@ namespace Typeshift;
 
 /// <summary>
 /// A toolset of your app as the runtime lists it, for a tool picker or a page that shows what your agents can offer.
-/// More in the guide: <see href="https://weboost-at.github.io/Typeshift/guide/registration#the-catalog">The
+/// More in the guide: <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#the-catalog">The
 /// catalog</see>.
 /// </summary>
 public sealed record ToolsetInfo

@@ -74,8 +74,8 @@ Read `docs/contributing/architecture.md`, "The generator and the analyzer", firs
    `tools/Typeshift.Tools.Generators`, as step 5 of `docs/contributing/releasing.md` shows: compare what `measure`
    prints with the table under "Known gaps" in `docs/contributing/status.md`, and `fuzz` must end with no cut that
    made the generator or the analyzer throw.
-6. A generated member your app calls or reads is documented in `docs/guide/generated-members.md`, with its
-   signature, and what an emitter writes in `docs/contributing/architecture.md`, "The generator and the analyzer".
+6. A generated member your app calls or reads is documented in `docs/guide/reference.md#generated-members`,
+   with its signature, and what an emitter writes in `docs/contributing/architecture.md`, "The generator and the analyzer".
 7. Debug the output of a real project: no project keeps the generated files, so build it with
    `dotnet build <project> -c Release -p:EmitCompilerGeneratedFiles=true` and read them in its
    `obj/Release/net11.0/generated/Typeshift.Generators/Typeshift.Generators.TypeshiftGenerator/` folder.

@@ -183,17 +183,66 @@ that no row names, and on a name that is no test class.
   adapter, drop it without an error, and Typeshift neither logs nor throws. The guide warns about it; a check
   against the client that serves the run would need a decision next to D35.
 - **A stored run grows with its history.** A run on a long stored conversation costs time in step with its length
-  beyond the same history sent by hand from memory ([row M5](../guide/performance.md#on-a-loopback-provider)). The
+  beyond the same history sent by hand from memory ([row M5](#on-a-loopback-provider)). The
   load path of the store and the mapping of the entries are where a later slice starts to profile.
 
 ## Measurements
 
-The comparison of a run through Typeshift with the same work written with Microsoft.Extensions.AI, its tables and
-how to read them are on [Performance](../guide/performance.md). [D93](./decisions.md#d93) explains why the tool
-measures against a loopback and not against a provider. This section keeps what is open: the smoke's verdicts and the
-ledger's balance. The generator's own table is under [Known gaps](#known-gaps).
+`tools/Typeshift.Tools.Performance` compares a run through Typeshift with the same work written with
+Microsoft.Extensions.AI. [D93](./decisions.md#d93) explains why it measures against a loopback and not against a
+provider. A release records a run on a quiet machine here; read B - A within one run first, since both medians drift
+together between runs. Times are microseconds of wall time, and a row is `unstable` when the thirds of its samples
+disagree by more than 10% in the median.
 
-### Against a real provider
+### On a loopback provider
+
+- **Version:** 0.1.0-alpha.8.172+52df114d, as the run printed it.
+- **Date:** 2026-12-17.
+- **Machine:** 4 cores, Ubuntu 24.04.5 LTS, .NET 11.0.0, a shared cloud VM with nothing else running.
+- **Command:** `dotnet run --project tools/Typeshift.Tools.Performance -c Release -- measure`, which took about three
+  and a half minutes and exited 1, because 13 of the run's 20 rows are flagged `unstable`.
+
+| Row | Pairs | Plain median | Typeshift median | B - A median [95% CI] | Self plain / Typeshift | Request bytes plain / Typeshift | Parity | Flag |
+|---|---|---|---|---|---|---|---|---|
+| M0 HTTP floor | 1,000 | 181.6 | - | - | 232.0 | - | - | unstable |
+| M1 A run, no tools | 1,000 | 203.9 | 338.8 | 128.1 [124.8, 132.7] | 47.8 / 132.6 | 171 / 171 | 1,000 of 1,000 |  |
+| M2 A run with a conversation | 1,000 | 178.5 | 286.6 | 107.5 [103.8, 111.5] | 49.8 / 115.4 | 171 / 171 | 1,000 of 1,000 | unstable |
+| M3 Streaming | 100 | 67,777 | 68,321 | 288.6 [-33.3, 699.3] | 68.8 / 277.6 | 225 / 225 | 100 of 100 |  |
+| M4 Tool round trip, 1 round | 1,000 | 449.4 | 601.6 | 145.5 [135.1, 156.0] | 49.4 / 139.6 | 2,577 / 2,597 | 1,000 of 1,000 | unstable |
+| M4 Tool round trip, 4 rounds | 1,000 | 915.0 | 1,161 | 221.8 [210.4, 238.7] | 72.5 / 194.6 | 8,280 / 8,480 | 1,000 of 1,000 | unstable |
+| M4 Tool round trip, 8 rounds | 650 | 1,570 | 1,988 | 358.5 [338.2, 381.7] | 106.1 / 296.8 | 19,314 / 20,034 | 650 of 650 | unstable |
+| M5 Stored history of 0 entries | 100 | 168.5 | 278.3 | 96.7 [81.2, 119.4] | 44.2 / 107.5 | 171 / 171 | 100 of 100 | unstable |
+| M5 Stored history of 100 entries | 100 | 346.5 | 977.0 | 567.8 [530.6, 645.2] | 47.7 / 579.0 | 22,051 / 22,051 | 100 of 100 | unstable |
+| M5 Stored history of 400 entries | 100 | 846.0 | 2,696 | 1,809 [1,763, 1,917] | 48.9 / 1,794 | 88,351 / 88,351 | 100 of 100 |  |
+| M5 Stored history of 1,600 entries | 100 | 2,626 | 9,999.6 | 7,499 [6,908, 8,128] | 138.4 / 7,323 | 354,751 / 354,751 | 100 of 100 | unstable |
+| M6 Compaction by summary | 100 | 659.5 | 1,843 | 1,188 [1,163, 1,244] | 59.3 / 1,201 | 44,921 / 39,373 | 100 of 100 |  |
+| M7 Sub-agent | 1,000 | 490.3 | 694.3 | 201.5 [192.6, 208.7] | 69.3 / 198.5 | 1,554 / 1,572 | 1,000 of 1,000 |  |
+| M11 Cancellation | 1,000 | 535.3 | 1,459 | 872.8 [847.8, 897.8] | 64.6 / 797.6 | 450 / 508 | 1,000 of 1,000 | unstable |
+| M12 Structured output | 1,000 | 277.3 | 251.0 | -29.8 [-32.6, -26.9] | 117.0 / 86.4 | 540 / 479 | 1,000 of 1,000 | unstable |
+
+### Tokens against a real provider
+
+- **Version:** 0.1.0-alpha.8.181+16ff6cde, as the runs printed it.
+- **Date:** 2026-12-17.
+- **Target:** the OpenAI-compatible Chat Completions shape, models `qwen/qwen4-35b-a3b` and `z-ai/glm-5.3-flash`. Both
+  report a context of 1,048,576 tokens, so the longest stored history keeps its 1,600 entries. Both reason before
+  they answer and report those tokens as output.
+- **Prices on that date,** in EUR per million tokens of input, cached input and output: 0.066, 0.012 and 0.396 for
+  `qwen/qwen4-35b-a3b`, and 0.12, 0.03 and 0.48 for `z-ai/glm-5.3-flash`.
+- **Commands:** `measure live --spend` and `measure live --spend --model 2`, each after its `dry-run`,
+  run three times for each model on the same day. The tables show the first.
+
+| First request of a run | `qwen/qwen4-35b-a3b` plain / Typeshift | `z-ai/glm-5.3-flash` plain / Typeshift |
+|---|---|---|
+| No tools | 46 / 46 | 30 / 30 |
+| A toolset of three tools | 759 / 759 | 659 / 659 |
+| A sub-agent | 518 / 527 | 457 / 469 |
+| Structured output | 46 / 46 | 30 / 30 |
+| `UseQuestions()`, Typeshift only | - / 591 | - / 574 |
+
+Typeshift sends the same input tokens as the plain call. The sub-agent's first request is 9 or 12 tokens longer.
+
+### The smoke against a real provider
 
 - **Version:** 0.1.0-alpha.8.181 for the smoke, 0.1.0-alpha.8.192 for its rerun, and 0.1.0-alpha.8.196, with the
   same library as .192, for `cancellation` alone.
@@ -214,7 +263,7 @@ The rerun passed 16. It sent 35 requests, with 5,653 input and 4,138 output toke
 
 The ledger, `tools/Typeshift.Tools.Performance/ledger.json`, holds 14 invocations, 7,869 requests, 32,713,825 input
 tokens (27,491,584 of them cached) and 983,350 output tokens. The live runs of 2026-12-17 spent 1.4603 EUR at the
-dated prices of [Performance](../guide/performance.md#against-a-real-provider): 0.0039 EUR for the smoke and its
+dated prices of [Tokens against a real provider](#tokens-against-a-real-provider): 0.0039 EUR for the smoke and its
 rerun, 1.4544 EUR for six `measure live` invocations, three per model, none above 0.32 EUR, 0.0018 EUR for M12 alone
 on `z-ai/glm-5.3-flash`, and 0.0002 EUR for `cancellation` alone. The four earlier entries carry no prices, and the
 tool charges them at the dearer model's, so it reads the whole ledger as 1.4770 EUR of its 21.00 EUR cap.
