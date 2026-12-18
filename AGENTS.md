@@ -19,7 +19,7 @@ the playbook. That is meant to be enough; if you had to dig for something, add i
 | Audit the docs for drift and rule breaks | "Docs" below | `.claude/skills/review-docs` |
 | A release | `docs/contributing/releasing.md` | none: prepare its steps 1 to 5 (the changelog section, the API comparison, the demos, the generator's and the runs' measurements), a person pushes the tag |
 | Non-test C# | "Code style" below | the `csharp-code-structure` skill, then the playbook of the code |
-| A milestone built by sub-agents, or resuming one | "Delegated builds" below; `plans/RESUME.md` | the `long-horizon-delegation` skill; `.claude/agents/` |
+| A milestone built by sub-agents, or resuming one | "Delegated builds" below; the ledger's `RESUME.md` | the `long-horizon-delegation` skill; `.claude/agents/` |
 
 - **What is built, what is open.** `docs/contributing/status.md` lists the slices of the rewrite, the test classes of
   each area and the known gaps.
@@ -286,7 +286,7 @@ These fail the build when the repository's own rules slip, so a rule never depen
 | `src/Typeshift/buildTransitive/Typeshift.props` | What the package gives a consumer: XML docs on (D68), the interceptor opt-in, the schema annotations class (D55). Edit this one. |
 | `build/UseGenerator.props` | What a project of this repository imports in the package's place: the generator as an analyzer, and the props above. |
 | `.claude/agents/`, `.claude/scripts/` | The builder, reviewer and sweeper of a delegated build, and `check.sh`. |
-| `plans/` | The ledger of the delegated build in progress: the request, the plans, the rulings, the state to resume from. |
+| `plans/` | The ledger of a delegated build while it runs: the request, the plans, the rulings, the state to resume from. Deleted from `main` after the build's release. |
 
 ## Code style
 
@@ -418,7 +418,7 @@ them for every test project, without exemptions. A failure reads `<file>:<line>:
 
 A milestone of many slices runs as the `long-horizon-delegation` skill says: an orchestrator that reads no code, one
 builder at a time, a read-only reviewer beside the next builder, rulings on every finding. The agents are
-`.claude/agents/builder.md`, `reviewer.md` and `sweeper.md`; the ledger is `plans/`, starting at `plans/RESUME.md`.
+`.claude/agents/builder.md`, `reviewer.md` and `sweeper.md`; the ledger is `plans/`, starting at its `RESUME.md`.
 Where this repository differs from the skill:
 
 - The ledger is committed, since a cloud container lasts one session. The orchestrator commits `plans/` by pathspec
@@ -428,8 +428,8 @@ Where this repository differs from the skill:
   the working tree a builder is changing.
 - No test chunks and no memory-capped scope: the suite runs in minutes on the 4 cores. A builder runs the affected
   test classes while it works and `.claude/scripts/check.sh full` before it hands back.
-- No outer loop: at a phase boundary the orchestrator updates `plans/RESUME.md`, writes `plans/STATE`, commits and
-  pushes, then starts its successor on the same branch with `create_session` where `plans/RESUME.md` allows it, and
+- No outer loop: at a phase boundary the orchestrator updates the ledger's `RESUME.md`, writes its `STATE`, commits
+  and pushes, then starts its successor on the same branch with `create_session` where `RESUME.md` allows it, and
   otherwise asks the owner to.
 - Calls to a real provider happen only in a slice whose brief says so, to the host of the environment's credential and
   within the plan's budget. Nobody prints the key.
