@@ -6,56 +6,42 @@ description: How the pages of these docs are written and shaped, where their cod
 # Writing the docs
 
 These docs are for .NET developers who want to get something done, and are often written by coding agents. If you
-remember one thing: **lead with the answer, explain why, and talk to the reader.**
+remember one thing: **show the code, say what it doesn't show, and stop.**
 
 ## Voice
 
-Write like a colleague who sits next to the reader and walks them through the library: direct, friendly and precise.
-Talk about the reader's code, explain what each step is for, and say so when a choice is theirs. The
-[Marten](https://martendb.io) and [Wolverine](https://wolverinefx.net) docs are the model.
+Typeshift is a small library, and its docs should read like it. A reader skims a page in a minute or two and comes
+away knowing how to do the thing. The [FluentValidation](https://docs.fluentvalidation.net) docs, Refit's README and
+Microsoft.Extensions.AI's `IChatClient` page are the models.
 
-Two habits make a page sound generated. One is compression: sentences so short and clever that the reader has to
-decode them, such as "An agent is a constructor". The other is sameness: every sentence the same length, every
-section the same shape, and the same fact said three times. Read the page aloud. If it sounds like a spec or a
-slogan, rewrite it.
+Write like a senior developer explaining something to a colleague: short, common words, contractions where they read
+naturally, no ceremony. The usual sign of generated text is volume: every edge case spelled out, every step between
+two facts narrated, the same caveat on three pages. Cut it.
 
 | Do | Don't |
 |---|---|
-| "You create an agent in its constructor: a few chained calls pick the model, the instructions and the tools." | "An agent is a constructor." |
-| "You may group tools by feature, by domain or by permission level. How you group them is up to you." | A rule where the choice is the reader's: "Group tools by domain." |
-| "The analyzer rejects `ref` and `out` parameters with TSH004." | "`ref` and `out` parameters are TSH004." |
-| "A tool is named after its method in snake_case, without `Async`." | "The name is, by default, derived from the method in snake_case form." |
-| "Stored settings are keyed by the tool's name, so renaming the method orphans them." | "A tool's name keys its stored settings. Rename the method. The settings no longer apply." |
-| "Write the `ToolException`'s message as a hint, and the model can correct its call." | "It's worth noting that exception messages are seamlessly surfaced to the model." |
-| "A UI can forward the updates over SignalR, for example." | "A UI forwards them over SignalR, say." |
+| "A tool is a static method with XML docs." | "A tool is a static method whose XML docs Typeshift reads to build the description the model reads to decide when to call it." |
+| "Without `WithModel` the run takes the client's own default model." | A paragraph on every source a model may come from, on a page that isn't about models. |
+| "Throw a `ToolException` to tell the model what went wrong." | "It's worth noting that exception messages are seamlessly surfaced to the model." |
+| "A key with no client registered fails the run before anything is stored." | A table row for every exception a call can throw. |
 
-- **Present tense**, describing what the library does today. What is not built yet belongs in
-  [Status](./status.md), not in the guide.
-- **"You"** for instructions, **"your app"** for the application that uses Typeshift, **"Typeshift"** for what the
-  library does, **"we"** only for the project's own choices. "The host" is always `AgentHost<TAgent>`, never your app.
-- **Explain the step between two facts.** Spell out what a call does for the reader and what follows from it. If the
-  reader has to read a sentence twice, it is too short, however correct it is. A term gets a few words of
-  explanation or a link the first time a page uses it.
-- **Leave the reader their choices.** Where Typeshift leaves a decision to the reader, say so and name the common
-  options, as the toolset example above does.
-- **Vary the rhythm.** Join two short sentences that belong together with "so", "because" or "but", and split one
-  that needs a colon and a semicolon. Most sentences stay under 25 words.
-- **The subject first.** "`UpdateSettingsAsync` retries on a conflict", not "On a conflict, which another save causes,
-  retrying is what `UpdateSettingsAsync` does".
-- **Concrete over abstract.** Name the example in the prose: "closing a ticket", not "an operation with side
-  effects".
-- **Short paragraphs** of whole sentences that make sense on their own. Several facts about a snippet become a list,
-  not one long paragraph.
-- **Say why once.** A rule without a reason gets broken, and a reason given three times gets skipped.
-- **Examples say so.** "for example" or "such as", never a trailing "say".
-- **No filler.** No "basically", "simply", "note that", "it's worth noting", "seamlessly", "robust", no "just" as a
-  softener ("just call `RunAsync`"), no em dashes, no rhetorical questions, no sentence that only announces the next
-  one, and no closing summary. "Just" in the sense of "only" is fine: "with just a few lines of code".
-- **No staging.** No "not X but Y" contrast with something nobody claimed, no one-line paragraph that repeats the one
-  before, no list of three when the meaning has two, and no "serves as" or "acts as" where "is" works. The
-  [Humanizer](https://github.com/blader/humanizer) skill lists more of these tells.
-- **The words of the [glossary](../guide/glossary.md)**, used the same way everywhere: a *toolset* declares *tools*,
-  an *agent* offers them, a *host* runs it.
+- **Lead with one or two sentences** that say what the page is about. No "This page explains".
+- **One section per task**, named for what the reader wants: "Inject the host", "Retry a failed run". H3 only when a
+  section really has parts.
+- **A section is short:** a sentence or three, the snippet, then at most three or four bullets for what the code
+  doesn't show. Paragraphs stay at three sentences or fewer.
+- **Say why only when it isn't obvious**, once, in a clause.
+- **Leave out** internals (what the generator emits, caches, interceptors), rare edge cases, every exception a call
+  can throw, and anything a diagnostic's or exception's own message already explains: link the diagnostic.
+- **Lookups go in tables:** defaults, precedence, options, errors.
+- **"You"** for the reader, **"your app"** for the application. "The host" is always `AgentHost<TAgent>`.
+- **Present tense.** What isn't built yet belongs in [Status](./status.md).
+- **Examples say so** with "for example" or "such as", never a trailing "say".
+- **No filler:** no "basically", "simply", "note that", "it's worth noting", "seamlessly", "robust", no em dashes, no
+  rhetorical questions, no closing summary.
+
+A guide page has roughly 300 to 1,200 words of prose. One that grows past that usually explains a fact another page
+owns, or edge cases nobody asked about.
 
 ## The pitch
 
@@ -82,11 +68,10 @@ Every page has the same shape, so readers always know where to look:
 
 1. **Frontmatter** with a title and a description.
 2. **H1**, the same as the title.
-3. **Lead paragraph**, two or three sentences: what this is, why it exists, when you need it. It does the job a
-   summary box would, so pages have none.
+3. **Lead**, one or two sentences: what this is and when you need it. Pages have no summary box.
 4. **A diagram**, when a picture explains it faster than prose.
 5. **Sections** (`##`), one idea each: the code, then what you need to know about it.
-6. **Related**, a short list of links at the end.
+6. **Related**, two to four links at the end.
 
 A page that grows past a few screens usually explains a fact another page owns. Link to that page instead.
 
@@ -95,8 +80,8 @@ A page that grows past a few screens usually explains a fact another page owns. 
 | Kind | Answers | Lives in | Template |
 |---|---|---|---|
 | Tutorial | "Show me it working." Only [Getting started](../guide/getting-started.md). | `docs/guide/` | none |
-| Concept | "How does this fit together, and why?" | `docs/guide/`, in the Concepts group, or in the Introduction when every reader needs it first, such as what Typeshift is for | [concept](#concept) |
-| Guide | "How do I use this feature?" | `docs/guide/`, in the group of its feature, or in the Introduction when every app needs it, such as registration | [guide](#guide) |
+| Concept | "How does this fit together, and why?" Rare in a library this size: prefer a section of a guide page. | `docs/guide/`, in the Introduction, such as what Typeshift is for | [concept](#concept) |
+| Guide | "How do I use this feature?" | `docs/guide/`, in the group of its feature, or in Essentials when every app needs it, such as dependency injection | [guide](#guide) |
 | Reference | "What exactly does this call take and do?" | `docs/guide/`, the Reference group | [reference](#reference) |
 | Contributing | "How do I work on the repository?" | `docs/contributing/` | [concept](#concept) |
 
@@ -148,9 +133,9 @@ diagnostics. They also beat a list of bullets that each start with a bold call n
 ### Links
 
 - Link the first mention of another page's topic in a section, and not again in that section.
-- A link that names a whole page calls it by its title, `[Running an agent](../guide/running-agents.md)`, so the
-  reader finds the name in the sidebar. A term links a page in its own words: `[settings](./tool-settings.md)`.
-- Link pages relatively, with the extension: `[tool settings](./tool-settings.md)`, or `./page.md#section`.
+- A link that names a whole page calls it by its title, `[Running agents](../guide/running-agents.md)`, so the
+  reader finds the name in the sidebar. A term links a page in its own words: `[settings](./settings-and-stores.md)`.
+- Link pages relatively, with the extension: `[tool settings](./toolsets.md#tool-settings)`, or `./page.md#section`.
 - Link a diagnostic by its ID: `[TSH007](./diagnostics.md#tsh007)`.
 - Link repository files with their full GitHub URL, because VitePress fails on links that leave `docs/`.
 - Link upstream documentation, Microsoft.Extensions.AI's for example, for anything Typeshift did not invent.
@@ -311,5 +296,4 @@ fill it in, and delete the `<!-- hints -->`.
 ## Related
 
 - [Contributing](./index.md): building and testing the library.
-- [Glossary](../guide/glossary.md): the words the docs use.
 - [`AGENTS.md`](https://github.com/weboost-at/Typeshift/blob/main/AGENTS.md): the fact map and the change checklist.

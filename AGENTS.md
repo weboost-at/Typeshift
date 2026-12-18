@@ -10,7 +10,7 @@ the playbook. That is meant to be enough; if you had to dig for something, add i
 |---|---|---|
 | Add or change a diagnostic | `docs/guide/diagnostics.md` | `.claude/skills/add-diagnostic` |
 | Change what the generator reads or writes | `docs/contributing/architecture.md`, "The generator and the analyzer" | `.claude/skills/change-generated-code` |
-| Tool settings: configurable members, overrides | `docs/guide/tool-settings.md`; D18, D19 | `.claude/skills/extend-settings` |
+| Tool settings: configurable members, overrides | `docs/guide/toolsets.md#tool-settings`; D18, D19 | `.claude/skills/extend-settings` |
 | Runtime behavior or public API | `docs/contributing/architecture.md`; the subject's decisions | `.claude/skills/add-runtime-feature` |
 | Fix a bug | "Bug fix" in the change checklist under "Docs"; `docs/contributing/status.md#known-gaps` | the playbook of the code the fix touches |
 | Remove or change public API | "Removed or changed public API" in the change checklist under "Docs"; from the first beta only an `[Experimental]` member may change (D91): `docs/contributing/releasing.md#compatibility-from-the-first-beta` | `.claude/skills/add-runtime-feature` |
@@ -131,16 +131,18 @@ npm run docs:snippets:check
 The guide is for library users, `docs/contributing/` for this repository. `docs/contributing/writing.md` holds the
 style; the essentials:
 
-- Every page: `title` and `description` frontmatter, an H1 equal to the title, a lead of two or three sentences that
-  answers first, no summary box, one idea per section, `## Related` last.
+- The guide is lean on purpose: the owner had a bloated guide rewritten to about a quarter of its words. Show the
+  code, say in a few bullets what it doesn't show, and stop. No internals, no exhaustive edge cases, no list of every
+  exception; link the diagnostic or the error table instead. A guide page has roughly 300 to 1,200 words of prose.
+- Every page: `title` and `description` frontmatter, an H1 equal to the title, a lead of one or two sentences, one
+  task per section, `## Related` last with two to four links.
 - Present tense, "you" for the reader and "your app" for their application; "the host" is only `AgentHost<TAgent>`.
-  Explain rather than compress: spell out the step between two facts, in sentences of varied length that read like a
-  person wrote them. Say why, once. No filler, no em dashes, no trailing "say" for examples: "for example".
-- Keep it compact: a new topic is a section of an existing page before it is a page of its own. Short paragraphs;
-  facts about a snippet as a list.
-- Pitch lines (README, home page, leads) name what the reader does, such as "Create an agent", in plain words rather
-  than slogans. They never lead with what the generator emits and never say "plain C#". Getting started stays at
-  about four steps.
+  Short, common words; say why only when it isn't obvious. No filler, no em dashes, no trailing "say" for examples:
+  "for example".
+- A new topic is a section of an existing page before it is a page of its own. Lookups (defaults, precedence,
+  options, errors) go in tables.
+- Pitch lines (README, home page, leads) name what the reader does in plain words rather than slogans. They never
+  lead with what the generator emits and never say "plain C#". Getting started stays at about four steps.
 - C# only from `samples/Typeshift.Samples.Docs` through mdsnippets. The one exception is a diagnostic's failing
   example, which cannot compile there: it is a region of
   `tests/Typeshift.Generators.Tests/Diagnostics/Support/DiagnosticSources.cs`, named after its ID. Callouts carry
@@ -150,62 +152,42 @@ style; the essentials:
 
 | Fact | Canonical page | Also mentioned in |
 |---|---|---|
-| What Typeshift is for, what it builds on and leaves to you, how its pieces fit, that it is in beta and what the beta promises, and that the site describes `main` | `guide/what-is-typeshift.md` | `index.md`, `README.md` and `src/Typeshift/PACKAGE.md`, the package's README on nuget.org (the pitch) |
-| How Typeshift compares with Microsoft Agent Framework, and when to pick which | `guide/what-is-typeshift.md#typeshift-and-agent-framework` | `running-agents.md#use-an-agent-in-agent-framework` (an agent as its `AIAgent`) |
-| What an app must do itself before it ships | `guide/what-is-typeshift.md#before-you-ship` | each duty's own page, which the checklist links |
-| Package setup, requirements, ids | `guide/registration.md` | `getting-started.md` (the steps) |
-| The runtime: `TypeshiftRuntime.Create` without a container, the chain's `Services`, injecting it, its hosts as units of work | `guide/registration.md#the-runtime` | `getting-started.md` (step 4), `using-an-agent.md#run-from-a-console-app` (the snippet), `using-an-agent.md#run-from-a-background-job` (the job's host), `generated-members.md` (`DisposeAsync`) |
-| `AddTypeshift()` chain calls and lifetimes | `guide/registration.md#the-chain` | each feature page shows its own `With...` call |
-| The catalog: the runtime's lists of agents and toolsets, a host by an agent's kind or type, `IAgentHost` and the keyed host of a request | `guide/registration.md#the-catalog` | `toolsets.md#declaring-tools` (`WithDisplayName`), `using-an-agent.md#inject-the-host-in-a-web-app` (the keyed host), `generated-members.md#the-agent-host` (`IAgentHost`) |
-| Builder calls of toolsets and agents | `guide/builders.md` | `toolsets.md`, `tool-settings.md`, `defining-agents.md` |
-| Declaring an agent: its constructor, the toolsets and tools it offers, a tool of its own, what it makes configurable, its generated `Settings` | `guide/defining-agents.md` | `getting-started.md` (step 3), `builders.md` (the calls), `toolsets.md#design-your-toolsets` (picking tools) |
-| Why declarations are read at compile time: what the generator reads, the rules and limits that follow | `guide/how-typeshift-reads-your-code.md` | `builders.md#rules-for-every-chain` (the rules), `what-is-typeshift.md#why-agents-in-code` (agents in code) |
-| Parameters the call fills, tool results | `guide/toolsets.md` | `builders.md` (link) |
-| Tool calls that run at the same time, and the scoped services they share, such as a `DbContext` | `guide/defining-agents.md#tool-calls-at-the-same-time` | `toolsets.md#parameters` (the run's services), `builders.md` (`WithConcurrentToolCalls`), `multi-agent.md` (sub-agents) |
-| Storable types of configurable members | `guide/tool-settings.md#storable-types` | `builders.md` (link) |
-| Chat options and run options, their defaults | `guide/builders.md` | `defining-agents.md`, `conversations.md#compaction` |
-| Providers and models: how a run resolves its provider, client and model (the call site, the settings layers, the agent's code, the default provider and the default per run, a provider nothing serves, a run without a model), registered clients, provider documents (`ChatProvider`, the connector, the client cache and its idle disposal), client libraries and clients from configuration, wrapping clients, retries and a provider's own options, each agent's provider id type (from its `WithProvider`), the summary model, provider failures, the model policy and the kinds of failure | `guide/models.md` | `running-agents.md#run-an-agent`, `registration.md#ids`, `registration.md#the-runtime` and `getting-started.md` (the default client), `registration.md#the-chain` (the connector, the default provider and the resolver), `builders.md` (`WithModel`, `WithProvider`, `WithModelPolicy`), `defining-agents.md` (link), `generated-members.md#per-agent` (`Provider`) and `#withprovider-and-withmodel` (the host's copies), `settings-and-stores.md#settings-layering` (the call site over the layers), `multi-agent.md` (what a run hands its sub-agents), `chat-endpoint.md` (`WithProvider(document)` in an endpoint), `what-is-typeshift.md#before-you-ship` (where a document comes from), `how-a-run-works.md` (step 2, the policy below compaction), `diagnostics.md#tsh029`, `conversations.md#compaction`, `observability.md` (`typeshift.provider`), `glossary.md` |
-| Decisions (what a run asks your app, answering by id, when a decision closes), approval rules, standing approvals, modes and a conversation's mode | `guide/tool-approval.md` | `builders.md` (link), `chat-endpoint.md` (the endpoints), `conversations.md#what-is-stored` (where decisions are kept), `generated-members.md#answerasync-and-answerstreamingasync` and `#decisions-of-the-conversation` (signatures), `settings-and-stores.md#the-mode-of-a-conversation` (the mode among the layers) |
-| Questions the model asks the user (`UseQuestions()`, `ask_user`, answering, where the tool is offered) | `guide/tool-approval.md#asking-the-user` | `builders.md` (the row), `defining-agents.md` (the row), `chat-endpoint.md#answer-a-decision` (the JSON), `multi-agent.md#sub-agents` (a sub-agent cannot ask), `diagnostics.md#tsh034` |
-| Settings layers and precedence | `guide/settings-and-stores.md#settings-layering` | `tool-settings.md`, `defining-agents.md`, `running-agents.md` |
-| Getting an agent's host: injecting it, resolving it from a scope, or taking it from the runtime in a console app or a job | `guide/using-an-agent.md` | `getting-started.md` (step 4), `registration.md` (the lifetime), `running-agents.md` (lead) |
-| Running an agent through its host: stored and run settings, structured output, streaming, the raw path through its chat client, and the agent as an Agent Framework `AIAgent` | `guide/running-agents.md` | `getting-started.md` (step 4), `generated-members.md` (signatures), `chat-endpoint.md` (streaming to a UI), `how-a-run-works.md` (where the raw path's steps differ) |
-| Testing an agent: a scripted chat client, running it without a container, what a test reads | `guide/running-agents.md#testing-an-agent` | `models.md#a-real-client` (link), `getting-started.md` (link), `what-is-typeshift.md#why-agents-in-code` (link) |
-| The order of a run's steps, where your code runs (whether a run comes back to your app's synchronization context), and what a run costs beside the model: the tokens Typeshift adds, its own time | `guide/how-a-run-works.md` | `contributing/architecture.md#a-run` (the code's side), `guide/performance.md` (the table of numbers) |
-| The measured comparison of a run through Typeshift with the same work written with plain Microsoft.Extensions.AI: time, allocations, request bytes, tokens and EUR per model, the machine, version, model and date, and how to reproduce it | `guide/performance.md` | `how-a-run-works.md#what-a-run-costs` (the facts, a link for the numbers), `contributing/status.md#measurements` (a link) |
-| Run and tool middleware, context providers and the tools they add | `guide/middleware.md` | `how-a-run-works.md` (steps 4 and 5), `toolsets.md#when-a-tool-fails` (a tool middleware sees the exception first), `tool-approval.md` (what a rule never sees), `conversations.md#compaction` (what compaction keeps) |
-| Sub-agents, their typed answers and background runs, and handoffs | `guide/multi-agent.md` | `builders.md` (`UseAgent`, `UseHandoff`), `tool-approval.md` (approvals across agents, plan mode), `observability.md` (spans and events), `how-a-run-works.md` (a handed-off conversation) |
-| MCP servers: tools of a server your app connects or the model's provider connects, how an agent offers them | `guide/mcp.md` | `builders.md` (`UseMcpServer`), `tool-approval.md` (approving a server's tools), `what-is-typeshift.md#before-you-ship` (servers you do not control) |
-| Registering a store, the memory without one, which store serves a call; the store's lifetime and contract, kinds, schema versions, versions, conversation entries and summaries, the decisions document, checking a store | `guide/implementing-a-store.md` | `settings-and-stores.md` (links), `registration.md#the-chain` (the `WithStore` rows), `conversations.md#what-is-stored` |
-| The `Settings` JSON, an agent's own settings and those under a settings id | `guide/settings-and-stores.md` | `generated-members.md#settings` |
-| Keeping every conversation (`WithOptions`, `PersistAllConversations`, `NewConversationIds`) | `guide/conversations.md#keeping-every-conversation` | `registration.md#the-chain`, `generated-members.md#runasync`, `multi-agent.md#handoff`, `tool-approval.md#when-a-call-needs-approval` (what a run without a conversation id cannot do) |
-| Ids in code (`WithSettingsId`, `WithConversationId`), stores of several id types | `guide/settings-and-stores.md#ids-of-your-own-types` | `registration.md#ids`, `generated-members.md` (signatures), `diagnostics.md#tsh028`, `running-agents.md#the-raw-path` (a `string` id in `ChatOptions.ConversationId`) |
-| Conversations: storage, resume, steering, live updates and the tracker of each id type, several instances of an app, compaction | `guide/conversations.md` | `native-aot.md#trackers-of-value-type-ids` |
-| A chat UI's endpoints: posting, streaming as server-sent events, loading the chat and its decisions, answering a decision by its id, serving an AG-UI client, a whole response as JSON (`AddTypeshiftContentTypes`) | `guide/chat-endpoint.md` | `conversations.md#what-a-chat-page-shows` (which entries a page shows), `native-aot.md#everything-else` (the contract under Native AOT) |
-| Generated members, `AgentHost` members and signatures | `guide/generated-members.md` | `running-agents.md` |
-| Spans, metrics, message content, and the logs: their category, every event with its id, where they go; a run seen in a local dashboard; each run's steps in the console (`WithConsoleTrace`) | `guide/observability.md` | `models.md#wrapping-a-client` (a second `UseOpenTelemetry()`), `registration.md#the-runtime` (logging for a runtime from `Create`), `registration.md#the-chain` (the row), `toolsets.md#when-a-tool-fails` (the tool loop's category) |
-| Native AOT and trimmed apps: the project, JSON metadata for tool and run types, trackers of value-type ids | `guide/native-aot.md` | `diagnostics.md#tsh027`, `toolsets.md#results` (link), `conversations.md#live-runs` (the tracker tip) |
-| Docs for coding assistants: `llms.txt`, `llms-full.txt`, a page as Markdown | `guide/getting-started.md#docs-for-coding-assistants` | |
-| Diagnostics | `guide/diagnostics.md` | every page, linked by ID |
-| Errors at run time: each exception a user can meet, the words its message always holds, its cause and fix, as an index of the sections that explain them | `guide/diagnostics.md#errors-at-run-time` | the feature page each row links |
-| Terms | `guide/glossary.md` | |
+| What Typeshift is for, what it builds on and leaves to you, Agent Framework, that it is in beta | `guide/what-is-typeshift.md` | `index.md`, `README.md` and `src/Typeshift/PACKAGE.md` (the pitch) |
+| What an app must do itself before it ships | `guide/what-is-typeshift.md#before-you-ship` | the feature pages the checklist links |
+| The first agent, step by step, and docs for coding assistants (`llms.txt`) | `guide/getting-started.md` | `README.md` (the quick start) |
+| Declaring an agent: its calls, instructions per run, selecting and switching tools, its own tools, options and what is configurable, its `Settings`, the rules of the constructor | `guide/defining-agents.md` | `reference.md#agent` (every call) |
+| Tools: toolsets, names, parameters the call fills, results, failures, tool settings and storable types, MCP servers | `guide/toolsets.md` | `reference.md#toolbuilder` (every call) |
+| Providers and models: registering clients, the default provider, naming them in an agent, the call site, the resolution order, what fails when they don't match, provider documents and the connector, the resolver, the model policy, the summary model, client setup and wrappers | `guide/models.md` | `running-agents.md#per-run-choices`, `defining-agents.md`, `diagnostics.md#errors-at-run-time` |
+| `AddTypeshift()`, injecting the host, scopes, background jobs, `TypeshiftRuntime.Create`, tools and scoped services, tool calls at the same time, the catalog, project setup | `guide/dependency-injection.md` | `getting-started.md`, `reference.md#the-chain` (every call) |
+| Running an agent: per-run choices, structured output, streaming, images, the steps of a run, testing, the raw path, Agent Framework | `guide/running-agents.md` | `reference.md#the-agent-host` (signatures) |
+| Settings: the layers and precedence, settings ids, an agent's own settings, forms and conflicts, the stored JSON | `guide/settings-and-stores.md` | `defining-agents.md`, `toolsets.md#tool-settings` |
+| Conversations: ids, what is stored, resume, retry, live runs and updates, steering, several instances, compaction | `guide/conversations.md` | `chat-endpoint.md` |
+| Approval, decisions, approval rules, modes, questions to the user | `guide/tool-approval.md` | `chat-endpoint.md` (the endpoints) |
+| Sub-agents, typed answers, background runs, handoffs | `guide/multi-agent.md` | `defining-agents.md` (the calls) |
+| Run and tool middleware, context providers | `guide/middleware.md` | `running-agents.md` (the steps of a run) |
+| A chat UI's endpoints, server-sent events, AG-UI, `AddTypeshiftContentTypes` | `guide/chat-endpoint.md` | |
+| Registering and implementing a store, its contract, `VerifyAsync` | `guide/implementing-a-store.md` | `settings-and-stores.md`, `conversations.md` |
+| Spans, metrics, message content, every log event with its id, the console trace | `guide/observability.md` | |
+| Native AOT and trimmed apps | `guide/native-aot.md` | `diagnostics.md#tsh027` |
+| Every builder call, `AddTypeshift()` chain call, runtime and host member, and generated member, in tables | `guide/reference.md` | the guide page that teaches each |
+| Diagnostics, and every exception a user can meet at run time with its fix | `guide/diagnostics.md` | every page, linked by ID |
 | Why the code is shaped this way | `contributing/decisions.md` | |
-| What is built, what is open | `contributing/status.md` | |
+| What is built, what is open, measurements | `contributing/status.md` | |
 
 | Change | Touch |
 |---|---|
-| New public API a user calls | Its feature's guide page (a sample region, then mdsnippets), its reference page, the glossary if it adds a term, and the guide link in the summary of a new entry point. When it changes the first run: the quick start of `src/Typeshift/PACKAGE.md` and, as a proposal to the owner, of `README.md` |
+| New public API a user calls | Its feature's guide page (a sample region, then mdsnippets), its row in `reference.md`, and the guide link in the summary of a new entry point. When it changes the first run: the quick start of `src/Typeshift/PACKAGE.md` and, as a proposal to the owner, of `README.md` |
 | Removed or changed public API | Its line under Changed or Removed in `CHANGELOG.md`, with the call before and after; the reviewed `PublicApi.verified.txt`; from the first beta only an `[Experimental]` member changes, and `GeneratedContract.verified.txt` and `KnownTypes.StampVersion` stay (D91, D7); the demos built; every page, sample and XML doc that names the old call: grep for it |
-| New builder or `AddTypeshift()` chain call | `builders.md` or `registration.md#the-chain`, the guide page that teaches it, a sample region that shows it. A builder call of a toolset or an agent only returns the next builder or records a value at runtime (D4): the parser, its model and the emitter carry what it declares, and the analyzer checks its arguments (the `change-generated-code` playbook) |
+| New builder or `AddTypeshift()` chain call | Its row in `reference.md`, the guide page that teaches it, a sample region that shows it. A builder call of a toolset or an agent only returns the next builder or records a value at runtime (D4): the parser, its model and the emitter carry what it declares, and the analyzer checks its arguments (the `change-generated-code` playbook) |
 | New or changed diagnostic | `diagnostics.md` row and section with its failing example, a region of `DiagnosticSources.cs` (guard tests check both), the guide page that states the rule |
 | New exception a user can meet, or a changed message | Its row in `docs/guide/diagnostics.md#errors-at-run-time`, quoting the words the message always holds (`RunTimeErrorTests` checks them), the `<exception>` tag of each public member that throws it, the guide page that explains it |
-| New or changed generated member | `generated-members.md` for a member your app calls or reads, `contributing/architecture.md#the-generator-and-the-analyzer` for what an emitter writes, the generator snapshots, a line in `CHANGELOG.md`, the demos built |
+| New or changed generated member | `reference.md#generated-members` for a member your app calls or reads, `contributing/architecture.md#the-generator-and-the-analyzer` for what an emitter writes, the generator snapshots, a line in `CHANGELOG.md`, the demos built |
 | Bug fix | A regression test named for the rule the bug broke, in the class of its subject; a line under Fixed in `CHANGELOG.md`, what happens now and what went wrong; in `contributing/status.md`, its entry under "Known gaps" removed when it has one, and its test class in its area row, when it is new |
 | Change of what a store must do, or of a document it keeps | The rules `VerifyAsync` checks (`Storage/StoreExtensions.cs`, D58); both built-in stores, `InMemoryTypeshiftStore` and `FileAgentSettingsStore`; the docs' store in `samples/Typeshift.Samples.Docs/Stores/EfCore` and the demos' in `demos/Typeshift.Demos.Shared/Hosting/JsonFileStore.cs`; `implementing-a-store.md`; the `SchemaVersion` of a document whose JSON changes, such as `ConversationEntry` or `DecisionDocument` (D40); a line under Changed in `CHANGELOG.md` |
 | Dependency bump | `Directory.Packages.props`, never Roslyn (D8); the consumer sample's own `Directory.Packages.props` in `samples/Typeshift.Samples.PackageConsumer`, which repeats the version of Microsoft.Extensions.DependencyInjection. A new Microsoft.Extensions.AI can change the schema of a tool (`ToolSchemaTests`) and the public API snapshot. The demos built; a line under Changed in `CHANGELOG.md` when a dependency of the package moves |
 | Changed default or limit | The reference table, then every page and XML doc that states it: grep `docs/` and `src/` for the old value |
 | New duty for the app: a default that is open, a check the app must make | A line of `what-is-typeshift.md#before-you-ship` that links the section, and a callout on the feature's page |
-| Change in the run pipeline | `how-a-run-works.md` and its diagram, `contributing/architecture.md#a-run`, D29; `measure` of `tools/Typeshift.Tools.Performance`, compared with `guide/performance.md` (D93) |
+| Change in the run pipeline | `running-agents.md#what-a-run-does`, `contributing/architecture.md#a-run`, D29; `measure` of `tools/Typeshift.Tools.Performance`, compared with `contributing/status.md#measurements` (D93) |
 | New page | First a section of an existing page; otherwise a template from `docs/contributing/templates/`, the sidebar, the neighbours' `## Related`, a row of the fact map above |
 
 Docs passes that went back for another round taught these:
@@ -213,9 +195,10 @@ Docs passes that went back for another round taught these:
 - **Generic docs skills** such as `/makeDoc` are a drift-and-voice pass over the existing pages, following
   `writing.md`. They add none of their own pages (`architecture.md`, `installation.md`, ...) and don't reshape the
   README into their template; `lint.mjs` fails on any page the sidebar leaves out.
-- **The README is mostly written by the owner.** Propose changes, and edit it only when asked.
-- **Ask before you merge, remove or rewrite whole pages.** The owner reviews page by page; a rewrite of every guide
-  page was reverted once (243db68).
+- **The README is mostly written by the owner.** Propose changes, and edit it only when asked; "the docs" in the
+  owner's words includes it.
+- **Ask before you merge, remove or rewrite whole pages**, unless the owner asked for it. The owner reviews page by
+  page; a rewrite of every guide page was reverted once (243db68), and a later lean rewrite was asked for.
 - **Reread every lead and pitch line before you hand back.** The owner reads them first, and a pitch about the
   generator's mechanism was sent back.
 - **A pass over many pages** splits by sidebar group, one agent per group, each reading `writing.md` and the fact

@@ -17,7 +17,8 @@ public sealed class ChatOptionsBuilder
     /// does. The call site's <c>host.WithProvider(...)</c> names another, and so do the settings' <c>Provider</c>
     /// once <c>Configurable(o => o.ModelId)</c> makes them configurable.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-provider-id-type">The provider id type</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#pick-a-provider-and-model-in-an-agent">Pick a
+    /// provider and model</see>.
     /// </summary>
     /// <typeparam name="TProviderId">
     /// The agent's provider id type, such as <see cref="string"/> or an enum of yours. When its <c>Settings</c> store

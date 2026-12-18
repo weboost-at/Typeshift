@@ -305,5 +305,5 @@ and a standing approval about the tool carry (D35, D81).
 ## Related
 
 - [Decisions](./decisions.md): why each part is shaped the way it is, by D-number.
-- [How a run works](../guide/how-a-run-works.md): the run's steps as a user sees them.
-- [AgentHost and generated members](../guide/generated-members.md): what the emitters write, member by member.
+- [Running agents](../guide/running-agents.md#what-a-run-does): the run's steps as a user sees them.
+- [API reference](../guide/reference.md#generated-members): what the emitters write, member by member.

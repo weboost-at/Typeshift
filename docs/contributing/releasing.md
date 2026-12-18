@@ -85,7 +85,7 @@ nuget.org keeps later packages under the name.
    ```
 
    `measure` runs every scenario against a loopback provider on this machine, with nothing else running. Compare its
-   table with [Performance](../guide/performance.md#on-a-loopback-provider), whose notes say how to read a row, and
+   table with [the loopback measurements](./status.md#on-a-loopback-provider), and
    update it when a number moved for a reason the changelog names. When the environment holds a key for a real
    provider, run `smoke --spend` as well, after `dry-run smoke` showed the plan within the caps. Its exit code 0 only
    says no check failed: an `inconclusive` or `blocked` row still exits 0. A release that lifts an `[Experimental]`

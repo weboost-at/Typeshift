@@ -23,7 +23,7 @@ Tests: `ToolOverridesTests` and `Persistence/` (runtime), the snapshots of `Tool
 `AgentGenerationTests` (generator). A change of what the generator reads or writes follows the `change-generated-code`
 playbook as well: its rules, the catalogs of shapes, the snapshots and the stamp version.
 
-Docs: the storable types are listed in `docs/guide/tool-settings.md#storable-types`, the `Settings` JSON in
+Docs: the storable types are listed in `docs/guide/toolsets.md#storable-types`, the `Settings` JSON in
 `docs/guide/settings-and-stores.md`.
 
 ## Finish

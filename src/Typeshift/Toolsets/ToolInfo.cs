@@ -2,7 +2,7 @@ namespace Typeshift;
 
 /// <summary>
 /// A tool of a toolset as the runtime lists it, with what a tool picker shows of it.
-/// More in the guide: <see href="https://weboost-at.github.io/Typeshift/guide/registration#the-catalog">The
+/// More in the guide: <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#the-catalog">The
 /// catalog</see>.
 /// </summary>
 public sealed record ToolInfo

@@ -3,7 +3,7 @@ namespace Typeshift;
 /// <summary>
 /// An agent of your app as the runtime lists it, for a page that lists your agents or an endpoint that runs any of
 /// them by its kind.
-/// More in the guide: <see href="https://weboost-at.github.io/Typeshift/guide/registration#the-catalog">The
+/// More in the guide: <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#the-catalog">The
 /// catalog</see>.
 /// </summary>
 public sealed record AgentInfo

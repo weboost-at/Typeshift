@@ -7,8 +7,7 @@ namespace Typeshift;
 /// with <c>WithMcpToolProvider&lt;T&gt;()</c>, resolved from the run's services, so it may connect each customer with
 /// their own credentials.
 /// More in the guide:
-/// <see href="https://weboost-at.github.io/Typeshift/guide/mcp#registering-the-provider">Registering the
-/// provider</see>.
+/// <see href="https://weboost-at.github.io/Typeshift/guide/toolsets#mcp-servers">MCP servers</see>.
 /// </summary>
 public interface IMcpToolProvider
 {

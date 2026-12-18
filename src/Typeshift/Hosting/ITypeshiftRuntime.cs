@@ -10,7 +10,7 @@ namespace Typeshift;
 /// services of its own. Disposing a runtime <c>Create</c> returned disposes the container it built, and with it the
 /// services the container created; disposing the one of your app's container does nothing.
 /// More in the guide:
-/// <see href="https://weboost-at.github.io/Typeshift/guide/registration#the-runtime">The runtime</see>.
+/// <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#background-jobs">Background jobs</see>.
 /// </summary>
 public interface ITypeshiftRuntime : IAsyncDisposable, IDisposable
 {
@@ -24,7 +24,7 @@ public interface ITypeshiftRuntime : IAsyncDisposable, IDisposable
     /// The agents of this project and of the projects it references, each with its type, name, kind and
     /// description, for a page that lists them, or an endpoint that takes the kind of the agent it runs.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/registration#the-catalog">The catalog</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#the-catalog">The catalog</see>.
     /// </summary>
     IReadOnlyList<AgentInfo> Agents { get; }
 
@@ -32,7 +32,7 @@ public interface ITypeshiftRuntime : IAsyncDisposable, IDisposable
     /// The toolsets of this project and of the projects it references, each with its display name and its tools,
     /// for a tool picker.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/registration#the-catalog">The catalog</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#the-catalog">The catalog</see>.
     /// </summary>
     IReadOnlyList<ToolsetInfo> Toolsets { get; }
 
@@ -41,8 +41,8 @@ public interface ITypeshiftRuntime : IAsyncDisposable, IDisposable
     /// scoped service resolve there, apart from other hosts'. Dispose the host, or a copy of it from one of its
     /// <c>With...</c> calls, once its runs and streams are done, which disposes the scope.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/using-an-agent#run-from-a-background-job">Run from a
-    /// background job</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#background-jobs">Background
+    /// jobs</see>.
     /// </summary>
     /// <typeparam name="TAgent">The agent.</typeparam>
     /// <returns>The host, with the agent's typed members.</returns>
@@ -56,7 +56,7 @@ public interface ITypeshiftRuntime : IAsyncDisposable, IDisposable
     /// Creates the host of the agent of a kind, as <see cref="CreateHost{TAgent}"/> creates one, for code that reads
     /// the agent from a request or from configuration. Dispose it once its runs and streams are done.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/registration#the-catalog">The catalog</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#the-catalog">The catalog</see>.
     /// </summary>
     /// <param name="kind">
     /// The kind of one of <see cref="Agents"/>: its <c>WithStorageKind</c>, or its class name.
@@ -70,7 +70,7 @@ public interface ITypeshiftRuntime : IAsyncDisposable, IDisposable
     /// Creates the host of the agent of a type, as <see cref="CreateHost{TAgent}"/> creates one, for code that holds
     /// the agent's <see cref="Type"/> rather than naming it. Dispose it once its runs and streams are done.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/registration#the-catalog">The catalog</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#the-catalog">The catalog</see>.
     /// </summary>
     /// <param name="agent">The type of one of <see cref="Agents"/>.</param>
     /// <returns>The host, without the members that take the agent's own <c>Settings</c>.</returns>

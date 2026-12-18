@@ -5,8 +5,7 @@ namespace Typeshift;
 /// a tool middleware or a UI names them here, as it names your own tools through each toolset's generated
 /// <c>ToolNames</c>.
 /// More in the guide:
-/// <see href="https://weboost-at.github.io/Typeshift/guide/toolsets#names-and-descriptions">Names and
-/// descriptions</see>.
+/// <see href="https://weboost-at.github.io/Typeshift/guide/toolsets#write-a-toolset">Write a toolset</see>.
 /// </summary>
 public static class BuiltInTools
 {
