@@ -37,6 +37,14 @@ the model policy among them, may still change, each with a line under Changed.
   hands off to and its summary take the same document where they name no provider, and null leaves the run to the
   default provider.
 
+### Fixed
+
+- A save of the file store on Windows waits, on the app's clock, while another store's load or a program holds the
+  agent's settings file open, and goes through once it is let go; after 30 seconds it throws the
+  `TimeoutException` a held lock file throws, naming the settings file. It failed at once with an
+  `UnauthorizedAccessException` ("Access to the path is denied"), since Windows refuses to replace a file that is
+  open, so two stores over one folder lost saves when one loaded as the other saved.
+
 ## [0.1.0-alpha.8] - 2026-11-21
 
 The last alpha: from here on every release only adds, as

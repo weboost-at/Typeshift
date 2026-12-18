@@ -33,6 +33,10 @@ internal sealed class FileAgentSettingsStore : IAgentSettingsStore
 
     private int _announced;
 
+    // How a save puts its file in the place of the old one; a test makes it fail as Windows does
+    internal Action<string, string> Move { private get; init; } =
+        (written, path) => File.Move(written, path, overwrite: true);
+
     // The folder is absolute, and the first save creates it when it is missing
     public FileAgentSettingsStore(string directory, TimeProvider? time = null, ILogger? logger = null)
     {
@@ -88,7 +92,7 @@ internal sealed class FileAgentSettingsStore : IAgentSettingsStore
     }
 
     // A file of its own, flushed to the disk before it takes the place of the old one, and gone if the save fails
-    private static async Task ReplaceAsync(string path, byte[] content, CancellationToken ct)
+    private async Task ReplaceAsync(string path, byte[] content, CancellationToken ct)
     {
         var written = $"{path}.{Guid.NewGuid():N}.saving";
 
@@ -102,7 +106,7 @@ internal sealed class FileAgentSettingsStore : IAgentSettingsStore
                 file.Flush(flushToDisk: true);
             }
 
-            File.Move(written, path, overwrite: true);
+            await MoveAsync(written, path, ct).ConfigureAwait(false);
         }
         catch
         {
@@ -110,6 +114,40 @@ internal sealed class FileAgentSettingsStore : IAgentSettingsStore
             throw;
         }
     }
+
+    // D67: Windows refuses to replace a file that is open, also to a load that shares deletion, so the move waits for
+    // the load of another store, or a program that reads the file, to let go, as long as a save waits for the lock
+    private async Task MoveAsync(string written, string path, CancellationToken ct)
+    {
+        var started = _time.GetTimestamp();
+
+        while (true)
+        {
+            try
+            {
+                Move(written, path);
+                return;
+            }
+            catch (Exception exception) when (IsHeld(exception))
+            {
+                if (_time.GetElapsedTime(started) >= LockWait) throw Held(path, exception);
+
+                await Task.Delay(TimeSpan.FromMilliseconds(5), _time, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    // Access denied is what a replace of an open file meets, a sharing or lock violation what a reader that does not
+    // share deletion causes
+    private static bool IsHeld(Exception exception) =>
+        exception is UnauthorizedAccessException
+        || exception is IOException { HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021) };
+
+    private static TimeoutException Held(string path, Exception exception) =>
+        new(
+            $"{path} has been held by another save or program for {LockWait.TotalSeconds:0} seconds, so the settings "
+            + "were not saved.",
+            exception);
 
     // A save writes its file under the kind's lock and removes it before it lets go, so a file found under the lock is
     // one of a save that died
@@ -137,13 +175,7 @@ internal sealed class FileAgentSettingsStore : IAgentSettingsStore
             }
             catch (IOException exception) when (File.Exists(path))
             {
-                if (_time.GetElapsedTime(started) >= LockWait)
-                {
-                    throw new TimeoutException(
-                        $"{path} has been held by another save or program for {LockWait.TotalSeconds:0} seconds, so "
-                        + "the settings were not saved.",
-                        exception);
-                }
+                if (_time.GetElapsedTime(started) >= LockWait) throw Held(path, exception);
 
                 if (!waiting) LogEvents.FileStoreWaiting(_logger, path);
                 waiting = true;
@@ -153,8 +185,8 @@ internal sealed class FileAgentSettingsStore : IAgentSettingsStore
         }
     }
 
-    // A load may read while a save moves the new file over this one, which Windows allows only to a reader that shares
-    // deletion; a missing file or folder means nothing is stored, any other failure is the caller's to see
+    // A load may read while a save moves the new file over this one, which on Windows waits until the load lets go; a
+    // missing file or folder means nothing is stored, any other failure is the caller's to see
     private static async Task<string?> TryReadAsync(string path, CancellationToken ct)
     {
         try

@@ -105,16 +105,15 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-17, phase 8 session, R1 running)
+## Latest state (2026-12-17, phase 8 session, R1 done)
 
-- The build's branch: `claude/exciting-edison-ez1nds`. Phases 1-7 done. R1's fixes landed (`95e06a63..c2d2add7`,
-  rulings 90 and 92, FULL GREEN); the changelog was already dated 2026-12-17.
-- **PR #104** (`claude/exciting-edison-ez1nds` to `main`, 196 commits ahead, 0 behind) is open and this session is
-  subscribed to it. Next: CI green on #104 (fix failures with a sonnet builder), then `STATE` `owner` and ask the
-  owner once (owner call 23): merge without squash, then push `v1.0.0-beta.1`. R2 (row 26) follows the go.
+- The build's branch: `claude/exciting-edison-ez1nds`. Phases 1-7 done; R1 done: PR #104 merged into `main` by the
+  owner as merge commit `73167dfc` (no squash). Commits pushed to the branch after it are not in `main`.
+- `main`'s `ci`, `docs` and `demos` runs on `73167dfc` were in progress at the end of this session.
+- **Next: R2 (row 26), the owner's**: CI and `demos` green on `main`, then the owner pushes `v1.0.0-beta.1`
+  (`release-checklist.md` §5) and approves the `release` environment. Then the baseline bump to `1.0.0-beta.1`
+  (extras decision 2) on a new branch. No agent tags.
 - Owner call 24 (CX's partial answer) is open with its default.
 - Commit messages `20809090` (body 73-74) and `7004b6c2` (subject 76) exceed the limits; not rewritten.
-- Prices for live runs are not in the environment: briefs give them as command variables
-  (`live-provider/decisions.md` "Endpoint", perf-compare ruling 2).
-- The local branch of a fresh clone can be stale, HEAD detached (RESUME step 4): `git branch --show-current` prints
-  nothing then. Fix it before any commit or push.
+- This session reached the session-lineage limit: it cannot start a successor or set reminders. The owner starts R2's
+  session by hand with the prompt above.

@@ -1506,7 +1506,9 @@ The table lists every entry by its ID, with the section that holds it and whethe
   `{"kind": ..., "version": n, "settings": {...}}`, so the file reads and edits by hand. A save holds the kind's lock
   file, opened with `FileShare.None`, so other stores and processes wait; it checks the version, writes a file of its
   own beside the old one, flushes it to the disk and moves it over, so a load reads the old file or the new one whole.
-  Loads share deletion with that move, which Windows needs. A kind's file name keeps ASCII letters, digits, `_` and
+  Loads share deletion with that move, yet Windows refuses to replace a file that a load or another program holds
+  open, so the move tries again on the app's clock as long as a save waits for the lock, and then throws the same
+  `TimeoutException`, naming the settings file. A kind's file name keeps ASCII letters, digits, `_` and
   `-` and escapes every other byte as `%XX`, so any kind maps to a file of the folder, one to one; a name Windows
   reserves is escaped too. The file names its kind, so a file system that ignores case and gives two kinds one file
   fails the load instead of handing one agent the other's settings. A file of another shape throws an
