@@ -105,15 +105,15 @@ The successor's prompt:
 > "On resume, first", then run the next phase of `plans/master-sequence.md`, keep the ledger and end your session as
 > RESUME.md says.
 
-## Latest state (2026-12-17, phase 8 session, R1 done)
+## Latest state (2026-12-18, phase 8 session, R1 and R1b done)
 
-- The build's branch: `claude/exciting-edison-ez1nds`. Phases 1-7 done; R1 done: PR #104 merged into `main` by the
-  owner as merge commit `73167dfc` (no squash). Commits pushed to the branch after it are not in `main`.
-- `main`'s `ci`, `docs` and `demos` runs on `73167dfc` were in progress at the end of this session.
-- **Next: R2 (row 26), the owner's**: CI and `demos` green on `main`, then the owner pushes `v1.0.0-beta.1`
-  (`release-checklist.md` §5) and approves the `release` environment. Then the baseline bump to `1.0.0-beta.1`
-  (extras decision 2) on a new branch. No agent tags.
+- The build's branch: `claude/exciting-edison-ez1nds`. Phases 1-7 done; R1 (PR #104, `73167dfc`) and R1b (PR #105,
+  `07769318`: the Windows file-store race, the macOS leg on `macos-15`) merged into `main` by the owner.
+- `main` at `07769318` is green: `ci` (build, Windows, macOS 15), `docs`, `demos`.
+- **Next: R2 (row 26), the owner's**: the changelog heading says 2026-12-17; if the tag comes later, the owner
+  re-dates it on `main` first (`release-checklist.md` §4). Then `v1.0.0-beta.1`, the `release` environment, nuget.org,
+  and the baseline bump to `1.0.0-beta.1` (extras decision 2) on a new branch. No agent tags.
 - Owner call 24 (CX's partial answer) is open with its default.
 - Commit messages `20809090` (body 73-74) and `7004b6c2` (subject 76) exceed the limits; not rewritten.
 - This session reached the session-lineage limit: it cannot start a successor or set reminders. The owner starts R2's
-  session by hand with the prompt above.
+  follow-up session by hand with the prompt above.
