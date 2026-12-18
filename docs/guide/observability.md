@@ -10,7 +10,36 @@ Every run records OpenTelemetry spans and metrics, following the
 nothing to switch on: you listen to the `Typeshift` source and meter, and each run, model call and tool call shows up
 as a span.
 
-## Listening
+## Trace runs in the console {#runs-in-the-console}
+
+While you develop, `WithConsoleTrace()` writes each run's steps to the console, without any OpenTelemetry setup:
+
+<!-- snippet: console-trace -->
+<a id='snippet-console-trace'></a>
+```cs
+await using var runtime = TypeshiftRuntime.Create(client, typeshift => typeshift.WithConsoleTrace());
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Observability.cs#L58-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-console-trace' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+```text
+[typeshift 3fa2c1] support_agent: run started, gpt-4o-mini on openai, conversation 42
+[typeshift 3fa2c1] support_agent: chat gpt-4o-mini, 1.24 s, 812 in / 64 out tokens
+[typeshift 3fa2c1]   billing_agent: run started, gpt-4o-mini
+[typeshift 3fa2c1]   billing_agent: chat gpt-4o-mini, 0.61 s, 402 in / 30 out tokens
+[typeshift 3fa2c1]   billing_agent: run ended, 0.70 s, 402 in / 30 out tokens
+[typeshift 3fa2c1] support_agent: tool billing_agent, 0.71 s
+[typeshift 3fa2c1] support_agent: chat gpt-4o-mini, 0.90 s, 1310 in / 41 out tokens
+[typeshift 3fa2c1] support_agent: asks approval of close_ticket, decision 0196f2a1c3d84e5f9a0b
+[typeshift 3fa2c1] support_agent: run ended waiting for 1 decision, 2.95 s, 2122 in / 105 out tokens
+```
+
+- Each line starts with its run's tag, so concurrent runs stay apart. Sub-agents share their caller's tag, indented.
+- Tool arguments and results appear only with [message content](#message-content) on.
+- `WithConsoleTrace(Console.Error)` keeps standard output free. Any `TextWriter` works.
+- The wording may change in any release, so don't parse it. Leave the trace out of production builds.
+
+## Send traces and metrics to OpenTelemetry {#listening}
 
 <!-- snippet: open-telemetry -->
 <a id='snippet-open-telemetry'></a>
@@ -22,7 +51,39 @@ services.AddOpenTelemetry()
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Registration.cs#L89-L93' title='Snippet source file'>snippet source</a> | <a href='#snippet-open-telemetry' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-## Spans
+### See a run locally
+
+The standalone [Aspire dashboard](https://aspire.dev/dashboard/standalone/) shows spans, metrics and logs in the
+browser, including each model call as a conversation. Start it with Docker and read its log for the sign-in link:
+
+```bash
+docker run --rm -d -p 18888:18888 -p 4317:18889 --name aspire-dashboard mcr.microsoft.com/aspire/dashboard:latest
+docker logs aspire-dashboard
+```
+
+Add the `OpenTelemetry.Exporter.OpenTelemetryProtocol` package and export to it:
+
+<!-- snippet: otlp-export -->
+<a id='snippet-otlp-export'></a>
+```cs
+services.AddOpenTelemetry()
+    .WithTracing(tracing => tracing.AddSource("Typeshift"))
+    .WithMetrics(metrics => metrics.AddMeter("Typeshift"))
+    .WithLogging()
+    .UseOtlpExporter();
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Observability.cs#L81-L87' title='Snippet source file'>snippet source</a> | <a href='#snippet-otlp-export' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`UseOtlpExporter()` sends to `http://localhost:4317` unless `OTEL_EXPORTER_OTLP_ENDPOINT` says otherwise. Set
+`OTEL_SERVICE_NAME` to name your app in the dashboard, and turn on [message content](#message-content) to see what the
+model was sent. The dashboard keeps everything in memory, so it's for your machine only.
+
+## What each run records
+
+Every run, model call and tool call is a span, and retries, fallbacks and decisions are events on the run's span.
+
+### Spans
 
 | Span | One per | Key attributes |
 |---|---|---|
@@ -39,7 +100,7 @@ services.AddOpenTelemetry()
 - A tool that throws marks its `execute_tool` span as an error, with the message as status. A failed save or a
   failed summary is recorded on the run's span.
 
-## Retries and fallbacks
+### Retries and fallbacks
 
 When the [model policy](./models.md#the-model-policy) handles a failed model call, the run doesn't fail. Each retry
 or fallback becomes an event on the run's span instead:
@@ -51,7 +112,7 @@ or fallback becomes an event on the run's span instead:
 
 The runs still answer, so alert on fallbacks if a provider that's down should page someone.
 
-## Decisions
+### Decisions
 
 A run that ends waiting for your app isn't an error. What it asks, and how each call ends up, are events on the run's
 span ([Approval and modes](./tool-approval.md)):
@@ -64,6 +125,21 @@ span ([Approval and modes](./tool-approval.md)):
 The outcome is `approved`, `rejected`, `answered`, `declined`, `run` (needed no decision, ran with the answers),
 `expired` (new input passed it by), `cancelled` or `unknown`. Alert on `unknown`: a run stopped while carrying out the
 call, so nobody knows whether it took effect.
+
+## Metrics
+
+The meter records one measurement per model call, not per run:
+
+| Instrument | Unit | Recorded for |
+|---|---|---|
+| `gen_ai.client.operation.duration` | `s` | Every model call |
+| `gen_ai.client.token.usage` | `{token}` | Every call that reports usage, tagged `gen_ai.token.type` `input` or `output` |
+| `gen_ai.client.operation.time_to_first_chunk` | `s` | Every streamed call |
+| `gen_ai.client.operation.time_per_output_chunk` | `s` | Every streamed call |
+
+Each measurement carries `gen_ai.operation.name`, `gen_ai.request.model`, `gen_ai.response.model` and the backend's
+`gen_ai.provider.name`, `server.address` and `server.port`. The names come from Microsoft.Extensions.AI and follow
+conventions that are still in development, so a later version may rename them.
 
 ## Logs
 
@@ -109,22 +185,7 @@ The `Debug` events explain why a run picked a model or ran a tool without asking
 A tool's exception is logged by Microsoft.Extensions.AI's tool loop, under
 `Microsoft.Extensions.AI.FunctionInvokingChatClient` ([When a tool fails](./toolsets.md#when-a-tool-fails)).
 
-## Metrics
-
-The meter records one measurement per model call, not per run:
-
-| Instrument | Unit | Recorded for |
-|---|---|---|
-| `gen_ai.client.operation.duration` | `s` | Every model call |
-| `gen_ai.client.token.usage` | `{token}` | Every call that reports usage, tagged `gen_ai.token.type` `input` or `output` |
-| `gen_ai.client.operation.time_to_first_chunk` | `s` | Every streamed call |
-| `gen_ai.client.operation.time_per_output_chunk` | `s` | Every streamed call |
-
-Each measurement carries `gen_ai.operation.name`, `gen_ai.request.model`, `gen_ai.response.model` and the backend's
-`gen_ai.provider.name`, `server.address` and `server.port`. The names come from Microsoft.Extensions.AI and follow
-conventions that are still in development, so a later version may rename them.
-
-## Message content
+## Capture message content {#message-content}
 
 Spans leave out messages, tool arguments and tool results unless you set this before your app starts:
 
@@ -140,63 +201,6 @@ place, such as a rejection's reason. Exception messages go into span statuses ei
 With content on, your traces hold what customers wrote and what your tools read for them. Turn it on only where
 your tracing backend may keep that data.
 :::
-
-## Runs in the console
-
-While you develop, `WithConsoleTrace()` writes each run's steps to the console, without any OpenTelemetry setup:
-
-<!-- snippet: console-trace -->
-<a id='snippet-console-trace'></a>
-```cs
-await using var runtime = TypeshiftRuntime.Create(client, typeshift => typeshift.WithConsoleTrace());
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Observability.cs#L58-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-console-trace' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-```text
-[typeshift 3fa2c1] support_agent: run started, gpt-4o-mini on openai, conversation 42
-[typeshift 3fa2c1] support_agent: chat gpt-4o-mini, 1.24 s, 812 in / 64 out tokens
-[typeshift 3fa2c1]   billing_agent: run started, gpt-4o-mini
-[typeshift 3fa2c1]   billing_agent: chat gpt-4o-mini, 0.61 s, 402 in / 30 out tokens
-[typeshift 3fa2c1]   billing_agent: run ended, 0.70 s, 402 in / 30 out tokens
-[typeshift 3fa2c1] support_agent: tool billing_agent, 0.71 s
-[typeshift 3fa2c1] support_agent: chat gpt-4o-mini, 0.90 s, 1310 in / 41 out tokens
-[typeshift 3fa2c1] support_agent: asks approval of close_ticket, decision 0196f2a1c3d84e5f9a0b
-[typeshift 3fa2c1] support_agent: run ended waiting for 1 decision, 2.95 s, 2122 in / 105 out tokens
-```
-
-- Each line starts with its run's tag, so concurrent runs stay apart. Sub-agents share their caller's tag, indented.
-- Tool arguments and results appear only with [message content](#message-content) on.
-- `WithConsoleTrace(Console.Error)` keeps standard output free. Any `TextWriter` works.
-- The wording may change in any release, so don't parse it. Leave the trace out of production builds.
-
-## See a run locally
-
-The standalone [Aspire dashboard](https://aspire.dev/dashboard/standalone/) shows spans, metrics and logs in the
-browser, including each model call as a conversation. Start it with Docker and read its log for the sign-in link:
-
-```bash
-docker run --rm -d -p 18888:18888 -p 4317:18889 --name aspire-dashboard mcr.microsoft.com/aspire/dashboard:latest
-docker logs aspire-dashboard
-```
-
-Add the `OpenTelemetry.Exporter.OpenTelemetryProtocol` package and export to it:
-
-<!-- snippet: otlp-export -->
-<a id='snippet-otlp-export'></a>
-```cs
-services.AddOpenTelemetry()
-    .WithTracing(tracing => tracing.AddSource("Typeshift"))
-    .WithMetrics(metrics => metrics.AddMeter("Typeshift"))
-    .WithLogging()
-    .UseOtlpExporter();
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Observability.cs#L81-L87' title='Snippet source file'>snippet source</a> | <a href='#snippet-otlp-export' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-`UseOtlpExporter()` sends to `http://localhost:4317` unless `OTEL_EXPORTER_OTLP_ENDPOINT` says otherwise. Set
-`OTEL_SERVICE_NAME` to name your app in the dashboard, and turn on [message content](#message-content) to see what the
-model was sent. The dashboard keeps everything in memory, so it's for your machine only.
 
 ## Related
 

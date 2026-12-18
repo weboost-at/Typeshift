@@ -32,7 +32,8 @@ public abstract class Agent
     /// site that hands a run another policy can start from it, as in
     /// <c>support.Agent.ModelPolicy.Timeout(patience)</c>.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-model-policy">The model policy</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-model-policy">Retry or fall back on
+    /// failure</see>.
     /// </summary>
     [Experimental(ExperimentalIds.ModelPolicy, UrlFormat = ExperimentalIds.ModelPolicyUrl)]
     public ModelPolicy ModelPolicy => RunOptions.ModelPolicy;

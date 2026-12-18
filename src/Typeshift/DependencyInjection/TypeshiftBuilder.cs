@@ -431,7 +431,7 @@ public sealed class TypeshiftBuilder
     /// OpenTelemetry records stays as it is. The lines are for people and may change in any release.
     /// A later call replaces the writer.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/observability#runs-in-the-console">Runs in the
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/observability#runs-in-the-console">Trace runs in the
     /// console</see>.
     /// </summary>
     /// <param name="writer">

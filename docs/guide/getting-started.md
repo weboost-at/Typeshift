@@ -59,8 +59,8 @@ internal sealed record Company(string Name, string City, bool Active);
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Quickstart/CompanyToolset.cs#L3-L37' title='Snippet source file'>snippet source</a> | <a href='#snippet-quickstart-toolset' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The model never sees the `settings` parameter. Typeshift fills it from this record, and `Configurable(s => s.Limit)`
-lets stored settings and single runs change the limit:
+The `settings` parameter is yours, not the model's: Typeshift fills it from this record and from what your code sets
+before a run. `Configurable(s => s.Limit)` lets stored settings and single runs change the limit:
 
 <!-- snippet: quickstart-settings-record -->
 <a id='snippet-quickstart-settings-record'></a>
@@ -163,7 +163,7 @@ app.MapGet("/research/{city}", async (string city, AgentHost<ResearchAgent> rese
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/MinimalApi.cs#L21-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-minimal-api' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-## Settings per customer
+## Store settings per customer
 
 Store settings under any id, such as a customer's. They layer over the agent's code:
 
@@ -204,7 +204,7 @@ continues it. Typeshift keeps both in memory until you register a [store](./impl
 - [Dependency injection](./dependency-injection.md): hosts in requests and background jobs
 - [Running agents](./running-agents.md): typed answers, streaming and testing
 
-## Docs for coding assistants
+### Docs for coding assistants
 
 Point your coding assistant at [`llms.txt`](https://weboost-at.github.io/Typeshift/llms.txt) (an index of pages) or
 [`llms-full.txt`](https://weboost-at.github.io/Typeshift/llms-full.txt) (the whole guide in one file). Every guide

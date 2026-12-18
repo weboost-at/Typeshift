@@ -77,7 +77,8 @@ public sealed class TypeshiftOptions
     /// a cancellation your app asked for or the policy's timeout, and <see cref="ModelFailure.None"/> lets the
     /// exception reach your app as the client threw it. Runs call it at the same time, so make it thread-safe.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-model-policy">The model policy</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-model-policy">Retry or fall back on
+    /// failure</see>.
     /// </summary>
     [Experimental(ExperimentalIds.ModelPolicy, UrlFormat = ExperimentalIds.ModelPolicyUrl)]
     public Func<Exception, ModelFailure?>? ClassifyModelFailure { get; set; }

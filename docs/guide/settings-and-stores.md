@@ -8,16 +8,16 @@ description: Change what an agent marks configurable, for the whole app, per cus
 Settings change an agent without a new build: its model, its instructions, a tool's limit. You store them for the
 whole app or under an id such as a customer's, or pass them to a single run.
 
-## What is configurable
+## What you can configure
 
 Settings change only what the agent's code marks `Configurable`. Each agent gets a generated `Settings` record, such as
 `SupportAgent.Settings`, with exactly those members: chat and run options, each tool's configurable settings and the
 tool switches. Every member is nullable, and `null` means "keep what the layer below says".
 
-[Agents](./defining-agents.md#options-and-what-is-configurable) shows how an agent marks them, and
+[Agents](./defining-agents.md#decide-what-settings-can-change) shows how an agent marks them, and
 [Tools](./toolsets.md#tool-settings) how a tool declares its settings.
 
-## Settings layering
+## Which value wins {#settings-layering}
 
 A run's settings come from four layers, and the highest layer that sets a value wins. Here's the `find_companies`
 limit from [Getting started](./getting-started.md):
@@ -38,7 +38,7 @@ limit from [Getting started](./getting-started.md):
 - Sub-agents and handoffs apply the stored settings of their own kind under the caller's settings id. Run settings
   apply only to the agent the run started on.
 
-## Agent settings
+## Store settings {#agent-settings}
 
 Three members of the agent's host load and save stored settings. On a host without a settings id they work on the
 agent's own settings, and on a host from `WithSettingsId(id)` on the settings under that id.
@@ -118,6 +118,8 @@ back to the settings in their code without an error. Set `Folder` to a place you
 volume.
 :::
 
+## Let users change settings
+
 ### A settings form: load, save and conflicts
 
 A form loads the settings with their version and saves them back with it. When someone saved in between, the save
@@ -147,7 +149,7 @@ catch (StoreConflictException)
   `MaxToolIterations = 0` or a blank `Model`. The message names the member, so the form can show it by the field.
 - Whether a model exists isn't checked: only its provider knows.
 
-## Settings from a request
+### Settings from a request
 
 `Configurable(...)` is the allow-list of what settings may change. Within it, Typeshift checks that a run can work
 with a value, not who chose it.
@@ -183,7 +185,7 @@ app.MapPut("/settings", async (
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Web/SettingsEndpoints.cs#L20-L36' title='Snippet source file'>snippet source</a> | <a href='#snippet-settings-endpoint' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-## Ids of your own types
+## Use any type as an id {#ids-of-your-own-types}
 
 Settings ids and conversation ids can be of any type with value equality: a number, a string, a `Guid`, an enum or a
 record. The id's type picks the store of that type, so one app can keep settings under `int` ids and conversations
@@ -197,7 +199,7 @@ under `Guid` ids.
 - Pick one type for each kind of id and stick to it: 5 as an `int` and 5 as a `long` are different ids.
 - A nullable id without a value throws an `ArgumentNullException`.
 
-## The stored JSON
+## How settings are stored {#the-stored-json}
 
 A store keeps the `Settings` record as camelCase JSON, with the tools nested under `"tools"` and nulls left out:
 

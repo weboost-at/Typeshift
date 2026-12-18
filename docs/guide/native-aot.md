@@ -9,7 +9,7 @@ Typeshift works in apps published with Native AOT or trimmed. Tool bindings and 
 so nothing reflects over your types at run time. You add JSON metadata for the types your tools take and return, and
 the analyzer tells you which ones are missing.
 
-## The project
+## Set up the project
 
 <!-- snippet: aot-project -->
 <a id='snippet-aot-project'></a>
@@ -26,7 +26,7 @@ the analyzer tells you which ones are missing.
 A trimmed app sets `PublishTrimmed` instead. Both turn off System.Text.Json's reflection, so the rest of this page
 applies to both. Keep XML docs on, as the package does, so your tool types keep their descriptions.
 
-## Tool parameter and result types
+## Add JSON metadata for tool types {#tool-parameter-and-result-types}
 
 List every type your tools take or return in a `JsonSerializerContext` in the toolset's assembly:
 
@@ -56,7 +56,7 @@ The analyzer reports [TSH027](./diagnostics.md#tsh027) for each tool type no con
 publishes with Native AOT or trimmed. In a toolset library, set `IsAotCompatible` or `IsTrimmable` so it checks there
 too. Without the metadata the app builds and publishes fine, and the tool fails when the model calls it.
 
-## Trackers of value-type ids
+## Register trackers for value-type ids {#trackers-of-value-type-ids}
 
 Under Native AOT the container can't close the open-generic `ConversationTracker<TId>` over a value type such as
 `Guid` or `int`, and resolving it throws. Register each one you inject in the chain:
@@ -76,7 +76,7 @@ services.AddTypeshift()
 - Inject `ConversationTracker<Guid>` itself, never `IEnumerable<ConversationTracker<Guid>>`, which throws under AOT.
 - Outside Native AOT the call does no harm, so keep it in an app that runs both ways.
 
-## Everything else
+## Other things to know {#everything-else}
 
 - `Settings`, `{Tool}Overrides`, conversations and stored decisions need no context from you.
 - `RunAsync<T>`, `RunStreamingAsync<T>` and a sub-agent's `WithResult<T>()` need `T` in a context too. No diagnostic

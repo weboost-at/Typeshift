@@ -61,7 +61,7 @@ internal sealed record ChatReply(string Text, IReadOnlyList<Decision> Decisions)
 - A decision writes its own JSON: its `kind` (`approval`, `plan` or `question`), the `id` the UI sends back, and what
   to show, such as the `tool` and its `arguments`.
 
-## Check the chat's owner
+### Check the chat's owner
 
 Typeshift resumes whichever conversation it's given, so a filter on the group checks that the chat belongs to the
 caller. Map every endpoint that takes a chat id on this group:
@@ -205,7 +205,7 @@ internal sealed record ChatLine(string Role, string Text)
 `ChatLine.From` keeps what a user reads: their messages and the agents' answers, without summaries, tool calls and
 background answers.
 
-## Load the decisions
+### Load the decisions
 
 After a reload the page has lost what the last answer asked. `GetDecisionsAsync` reads it again, without a run:
 
@@ -266,7 +266,7 @@ chat.MapPost("/decisions", async Task<IResult> (
 - A decision that closed already, answered in another tab for example, answers 409. Clear the UI's prompts when the
   user sends a new message instead, because that expires them.
 
-## A chat that is answering
+## Handle a busy chat {#a-chat-that-is-answering}
 
 A conversation has one run at a time, so a second message while an answer streams, or a double click on send, throws
 `ConversationBusyException`. This filter answers it with 409 instead of 500:

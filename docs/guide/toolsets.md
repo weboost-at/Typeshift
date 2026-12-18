@@ -1,6 +1,6 @@
 ---
 title: Tools
-description: Write tools as static methods in a toolset, give them settings the model never sees, and offer MCP servers' tools.
+description: Write tools as static methods in a toolset, control their behavior with settings your code sets, and offer MCP servers' tools.
 ---
 
 # Tools
@@ -78,7 +78,7 @@ breaks the build instead of a string match.
 Stored settings are keyed by tool name. Pin the old name with `WithName(...)` before you rename a method.
 :::
 
-## Parameters
+## Parameters and services
 
 Most parameters are arguments the model fills in. Four types are filled by Typeshift instead and never appear in the
 schema:
@@ -97,7 +97,7 @@ above does. [Dependency injection](./dependency-injection.md) explains which sco
 When the model sends arguments that don't fit, such as a missing required value or a string for an `int`, the call
 fails before your method runs and the model reads what was wrong, so it can correct itself.
 
-## Results
+## Return a result
 
 Return a value, `void`, a `Task` or `ValueTask` of either, or an `IAsyncEnumerable<T>`. The model gets the result as
 JSON. Return an `AIContent`, such as a `DataContent` with an image, to hand it to the model as is:
@@ -168,8 +168,9 @@ logs and the call's span. After three failing rounds of tool calls in a row, the
 
 ## Tool settings
 
-Some values aren't the model's to choose, such as how many tickets a search returns. Put them in a settings record
-and declare it on the tool:
+Tool settings are values you control as the developer, such as how many tickets a search returns. You set them in
+code, per customer or for a single run, before the agent runs. The agent can't see or change them, so the tool does
+exactly what you configured. Put them in a record and declare it on the tool:
 
 <!-- snippet: settings-record -->
 <a id='snippet-settings-record'></a>
@@ -198,7 +199,7 @@ AddTool(SearchTickets)
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Tickets/TicketToolset.cs#L12-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-settings-picks' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-- The tool takes the record as a parameter, and the model never sees it.
+- The tool takes the record as a parameter. It isn't part of the tool's schema, so the model can't fill it.
 - `Configurable(...)` names the members that stored settings and single runs may change. The others stay as your
   code sets them. `WithConfigurableSettings<T>()` opens every member instead, except those you mark
   `NotConfigurable(...)`.

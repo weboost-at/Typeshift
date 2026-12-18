@@ -9,7 +9,9 @@ Some tools shouldn't run unasked, such as one that closes a ticket. Mark them, a
 decision your app approves or rejects. Rules, standing approvals and the run's mode decide which calls need asking at
 all.
 
-## Requiring approval
+## Approve tool calls
+
+### Requiring approval
 
 `RequiresApproval()` makes every call of a tool wait for your app:
 
@@ -37,7 +39,7 @@ UseToolset<TicketEscalationToolset>()
 `UseMcpServer(...).RequiresApproval()` does the same for an [MCP server's](./toolsets.md#mcp-servers) tools. A
 [context tool](./middleware.md#context-tools) needs approval when you wrap it in `ApprovalRequiredAIFunction`.
 
-## When a call needs approval
+### When a call needs approval
 
 The run ends without making the call, and the response's `Decisions` lists what waits for your app:
 
@@ -66,7 +68,7 @@ the run is in auto mode. Give the host an id, or
 - A streaming run carries its decisions in its last update, `update.Decisions`.
 - `GetDecisionsAsync()` loads the open decisions without a run, for a page that was reloaded.
 
-## Approving or rejecting
+### Approving or rejecting
 
 Each decision builds its answer with `Approve()` or `Reject(reason)`. Pass the answers to `AnswerAsync`, on a host with
 the same conversation id:
@@ -90,22 +92,11 @@ streams the rest instead.
 - `RecordAnswersAsync(answers)` records answers without a run, from a webhook for example, and
   [`ResumeAsync()`](./conversations.md#resuming) carries them out later.
 
-## When a decision closes
+## Decide calls without asking
 
-A decision closes when your app answers it, when the conversation goes on with a new message or steering input, or
-when your app calls `CancelDecisionsAsync()`. The calls of an expired or cancelled decision never run.
+Two things answer a call before your app is asked: an approval that stands for the conversation, and a rule.
 
-Answering a closed decision throws `DecisionClosedException` and records nothing. Its `Decisions` says why each one
-closed:
-
-| `DecisionClosedReason` | Means |
-|---|---|
-| `Answered` | Another answer stands, or the answers ran already: a second tab, or a retried post. |
-| `Expired` | The user sent a new message or steering input first. |
-| `Cancelled` | Your app called `CancelDecisionsAsync()`. |
-| `Unknown` | The conversation holds no such decision. |
-
-## Approving for the conversation
+### Approving for the conversation
 
 `ApproveForConversation()` approves the call and every later call of the same tool in the conversation, across runs
 and restarts:
@@ -133,7 +124,7 @@ Approving `run_command` for the conversation approves every later command, whate
 whose every call you'd approve, and show your user what stands, with a way to revoke it.
 :::
 
-## Approval rules
+### Approval rules
 
 A rule decides a call before your app is asked. Register it on the chain, and it's resolved from the run's services:
 
@@ -146,7 +137,7 @@ services.AddTypeshift()
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Registration.cs#L81-L84' title='Snippet source file'>snippet source</a> | <a href='#snippet-approval-rule-registration' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-This one only lets a few whole commands run in auto mode, and leaves everything else to your app:
+This one only lets a few whole commands run in [auto mode](#auto-mode), and leaves everything else to your app:
 
 <!-- snippet: approval-rule -->
 <a id='snippet-approval-rule'></a>
@@ -187,7 +178,9 @@ internal sealed class ShellGuard : IToolApprovalRule
 - Compare whole commands with the ones you allow. A list of forbidden words is no guard: `rm -r -f /` passes a check
   for `rm -rf`.
 
-## The three modes
+## Switch to plan or auto mode
+
+### The three modes
 
 Every run is in one of three modes:
 
@@ -197,7 +190,7 @@ Every run is in one of three modes:
 | `Plan` | Tools marked `ReadOnly()`, sub-agents and `exit_plan_mode`. No handoffs. | Ask, as in `Default`, if they're also `ReadOnly()`. |
 | `Auto` | Every tool. | Run without asking, unless a rule rejects the call. |
 
-## Setting the mode
+### Setting the mode
 
 `WithMode(mode)` in the agent's `WithRunOptions()` sets the mode its runs start in, `Default` unless set. With
 `Configurable(r => r.Mode)`, a run's settings can pick another:
@@ -233,7 +226,7 @@ approval run unasked ([TSH037](./diagnostics.md#tsh037)). Pass a mode only in se
 `SetModeAsync`.
 :::
 
-## Plan mode
+### Plan mode
 
 In plan mode the model researches with read-only tools and proposes a plan, and nothing changes until your app approves
 it. The model calls `exit_plan_mode(plan)`, which ends the run with a `PlanDecision`:
@@ -275,12 +268,12 @@ WithChatOptions()
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Agents/TroubleshootingAgent.cs#L12-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-read-only-tools' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-## Auto mode
+### Auto mode
 
 In auto mode, tools that require approval run without asking, and only a rule that rejects stops them. Guard auto mode
 with rules that name what may run, as `ShellGuard` above does.
 
-## Asking the user
+## Let the model ask the user {#asking-the-user}
 
 `UseQuestions()` gives the agent the built-in `ask_user` tool, so the model can ask instead of guessing:
 
@@ -328,6 +321,21 @@ var resumed = await chat.AnswerAsync([asked.Answer("It leaks", "Since the last s
 - Rules and standing approvals never answer a question, and auto mode still asks.
 - Sub-agents aren't offered `ask_user` ([TSH034](./diagnostics.md#tsh034)). Plan mode offers it, so the model can
   clear up the task before it plans.
+
+## When a decision closes
+
+A decision closes when your app answers it, when the conversation goes on with a new message or steering input, or
+when your app calls `CancelDecisionsAsync()`. The calls of an expired or cancelled decision never run.
+
+Answering a closed decision throws `DecisionClosedException` and records nothing. Its `Decisions` says why each one
+closed:
+
+| `DecisionClosedReason` | Means |
+|---|---|
+| `Answered` | Another answer stands, or the answers ran already: a second tab, or a retried post. |
+| `Expired` | The user sent a new message or steering input first. |
+| `Cancelled` | Your app called `CancelDecisionsAsync()`. |
+| `Unknown` | The conversation holds no such decision. |
 
 ## Related
 

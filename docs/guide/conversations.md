@@ -8,7 +8,9 @@ description: Store a run's conversation under an id, resume or retry it, watch a
 Give the host a conversation id, and Typeshift stores every step of its runs under it. The next run picks up where
 the last one ended, even after a crash.
 
-## Conversation ids
+## Store and load a conversation
+
+### Conversation ids
 
 `WithConversationId` returns a copy of the host whose runs all go into one conversation:
 
@@ -27,7 +29,7 @@ await chat.RunAsync("When will it arrive?");
 The second run continues conversation 7, so the model sees the whole chat.
 
 - Pick the id when a chat starts, usually the key of your own record of the chat, or a new `Guid.CreateVersion7()`.
-  Its type picks the store ([Ids of your own types](./settings-and-stores.md#ids-of-your-own-types)).
+  Its type picks the store ([Use any type as an id](./settings-and-stores.md#ids-of-your-own-types)).
 - A conversation doesn't remember a settings id. A run that should use stored settings needs both:
   `support.WithSettingsId(42).WithConversationId(7)`.
 - Without a conversation id, a run stores nothing and offers no handoffs. If its agent has tools that need your
@@ -38,7 +40,37 @@ Typeshift resumes whatever conversation it's given. Check the caller against you
 would for any id from a request.
 :::
 
-## What is stored
+### Keeping every conversation
+
+To store runs without a conversation id too, turn on `PersistAllConversations`. Each such run then starts a
+conversation under a new `Guid`:
+
+<!-- snippet: persist-all-conversations -->
+<a id='snippet-persist-all-conversations'></a>
+```cs
+services.AddTypeshift()
+    .WithOptions(options => options.PersistAllConversations = true);
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/KeepEveryConversation.cs#L16-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-persist-all-conversations' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Here `assistant` is a host without a conversation id. `GetConversationId<Guid>()` reads the new id from the response:
+
+<!-- snippet: persist-all-conversations-run -->
+<a id='snippet-persist-all-conversations-run'></a>
+```cs
+var first = await assistant.RunAsync("Where is my refund?");
+var chat = assistant.WithConversationId(first.GetConversationId<Guid>());
+
+var next = await chat.RunAsync("When will it arrive?");
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/KeepEveryConversation.cs#L27-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-persist-all-conversations-run' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+For a store of another id type, hand out new ids with `options.NewConversationIds(() => ...)`. Runs call it at the
+same time, so make it thread-safe and return a fresh id every time.
+
+### What is stored
 
 A conversation is a list of entries, appended as they happen: the run's input, each model response with its model and
 token usage, the tool results, and an entry that ends the run. Load them for a chat page that reloads, or a job that
@@ -61,16 +93,13 @@ Console.WriteLine($"{entries.Count} entries, {entries.Sum(entry => entry.Usage?.
 - A chat page shows the user's and the agents' text, without entries that have `IsSummary` set and without messages
   where `IsBackgroundAnswer` is true ([Chat endpoints](./chat-endpoint.md)).
 
-## When the store fails
+## Resume or retry a run
 
-When the store can't save a step, the run goes on to its end and then throws a `ConversationStoreException`, whose
-`Response` holds the answer. With `WithOptions(o => o.StoreFailure = StoreFailure.ContinueRun)`, the run returns the
-answer instead, with `ConversationIncomplete` set.
+Each step is stored as it happens, so a crash loses at most the calls in flight.
 
-## Resuming
+### Resuming
 
-Each step is stored as it happens, so a crash loses at most the calls in flight. `ResumeAsync` continues an
-interrupted run from its last stored step:
+`ResumeAsync` continues an interrupted run from its last stored step:
 
 <!-- snippet: resume -->
 <a id='snippet-resume'></a>
@@ -84,14 +113,14 @@ var resumed = await support.WithSettingsId(settingsId).WithConversationId(interr
   ([Approving or rejecting](./tool-approval.md#approving-or-rejecting)).
 - When there's nothing to continue, they throw a `NothingToResumeException`.
 - After a restart, a conversation whose last entry has `EndsRun` false was cut off. With several instances, another
-  one may still be running it ([Running on several instances](#running-on-several-instances)).
+  one may still be running it ([Run on several instances](#running-on-several-instances)).
 
 ::: warning A tool can be called twice
 A tool call cut off by the crash is left out on resume, and the model may make it again. Make tools with side effects
 safe to repeat.
 :::
 
-## Retrying a failed run
+### Retrying a failed run
 
 A run that fails at the model call, on a provider error or a timeout, has already stored the user's message. Running
 it again would send that message twice, so `RetryAsync` continues from the stored steps instead:
@@ -118,14 +147,9 @@ catch (HttpRequestException)
   `refunds.WithModel("gpt-5-nano").RetryAsync()`. A [model policy](./models.md#the-model-policy) does the same before
   the error reaches your app.
 
-## One run at a time
+## Watch and steer a run
 
-A conversation has one run at a time. Starting a second while the first is going throws a
-`ConversationBusyException` before anything is stored, so [steer](#steering) the running one or wait for it to end.
-Across instances of your app, your store keeps the same rule
-([Refuse a second run](./implementing-a-store.md#refuse-a-second-run)).
-
-## Live runs
+### Live runs
 
 `ConversationTracker<TId>` knows which conversations have a run going on in this instance of your app, and hands out
 their updates. Inject the one of your conversation id type, since the container has one for every type:
@@ -150,9 +174,9 @@ foreach (var run in tracker.Runs)
 
 The tracker lists every customer's runs, so filter them before an endpoint returns them. Native AOT needs
 `WithConversationTracker<Guid>()` for the tracker of a value-type id
-([Trackers of value-type ids](./native-aot.md#trackers-of-value-type-ids)).
+([Register trackers for value-type ids](./native-aot.md#trackers-of-value-type-ids)).
 
-## Live updates
+### Live updates
 
 `WatchAsync` follows a conversation's runs as they happen, for a second tab or a support dashboard. Each run ends
 with an update whose `EndsRun` is true:
@@ -177,7 +201,14 @@ await foreach (var update in tracker.WatchAsync(conversationId, ct))
 - Text is merged and sent at most every 100 ms, and a watcher more than 256 updates behind loses the oldest. Change
   both in `TypeshiftOptions.LiveUpdates`, through `WithOptions`.
 
-## Steering
+### One run at a time
+
+A conversation has one run at a time. Starting a second while the first is going throws a
+`ConversationBusyException` before anything is stored, so [steer](#steering) the running one or wait for it to end.
+Across instances of your app, your store keeps the same rule
+([Refuse a second run](./implementing-a-store.md#refuse-a-second-run)).
+
+### Steering
 
 `TrySteer` hands new input to a run while it works, for example when the user adds a request halfway through. The
 model gets it before its next call. When no run takes it, start one:
@@ -212,52 +243,7 @@ while (!tracker.TrySteer(conversationId, input))
   was waiting for expire.
 - To stop a run, cancel its token. It's stored up to where it stopped.
 
-## Keeping every conversation
-
-To store runs without a conversation id too, turn on `PersistAllConversations`. Each such run then starts a
-conversation under a new `Guid`:
-
-<!-- snippet: persist-all-conversations -->
-<a id='snippet-persist-all-conversations'></a>
-```cs
-services.AddTypeshift()
-    .WithOptions(options => options.PersistAllConversations = true);
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/KeepEveryConversation.cs#L16-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-persist-all-conversations' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-Here `assistant` is a host without a conversation id. `GetConversationId<Guid>()` reads the new id from the response:
-
-<!-- snippet: persist-all-conversations-run -->
-<a id='snippet-persist-all-conversations-run'></a>
-```cs
-var first = await assistant.RunAsync("Where is my refund?");
-var chat = assistant.WithConversationId(first.GetConversationId<Guid>());
-
-var next = await chat.RunAsync("When will it arrive?");
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/KeepEveryConversation.cs#L27-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-persist-all-conversations-run' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-For a store of another id type, hand out new ids with `options.NewConversationIds(() => ...)`. Runs call it at the
-same time, so make it thread-safe and return a fresh id every time.
-
-## Running on several instances
-
-Behind a load balancer, or during a rolling deploy, two instances of your app can serve the same chat. Only what your
-store keeps reaches both:
-
-| Holds across instances, through your store | Stays in the instance that runs the conversation |
-|---|---|
-| One run at a time, though the run that loses may have called the model already | The `ConversationBusyException` before a second run starts |
-| Each decision is answered once, and an approved call starts once | Steering, the tracker and live updates |
-| The conversation's mode and the tools approved for it | Knowing whether a run is going on at all |
-
-So route each conversation to one instance, for example with sticky sessions keyed by the conversation id. Resume a
-conversation only when no other instance can be running it, for example once its last entry's `At` is older than a
-limit you choose.
-
-## Compaction
+## Compact a long history {#compaction}
 
 A long run, such as a coding agent's hundreds of model calls, outgrows the model's context. Compaction shrinks the
 history each call sees. It's off until `WithMaxInputTokens` sets a limit:
@@ -293,6 +279,27 @@ history to the target:
 The stored conversation keeps everything. Compaction appends an entry with `IsSummary` set, and later runs start
 from it. The instructions, the latest `write_todos` call and what [context providers](./middleware.md#context-providers)
 added are never cleared or summarized.
+
+## Run on several instances {#running-on-several-instances}
+
+Behind a load balancer, or during a rolling deploy, two instances of your app can serve the same chat. Only what your
+store keeps reaches both:
+
+| Holds across instances, through your store | Stays in the instance that runs the conversation |
+|---|---|
+| One run at a time, though the run that loses may have called the model already | The `ConversationBusyException` before a second run starts |
+| Each decision is answered once, and an approved call starts once | Steering, the tracker and live updates |
+| The conversation's mode and the tools approved for it | Knowing whether a run is going on at all |
+
+So route each conversation to one instance, for example with sticky sessions keyed by the conversation id. Resume a
+conversation only when no other instance can be running it, for example once its last entry's `At` is older than a
+limit you choose.
+
+## When the store fails
+
+When the store can't save a step, the run goes on to its end and then throws a `ConversationStoreException`, whose
+`Response` holds the answer. With `WithOptions(o => o.StoreFailure = StoreFailure.ContinueRun)`, the run returns the
+answer instead, with `ConversationIncomplete` set.
 
 ## Related
 

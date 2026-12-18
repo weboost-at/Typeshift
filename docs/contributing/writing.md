@@ -26,8 +26,14 @@ two facts narrated, the same caveat on three pages. Cut it.
 | "A key with no client registered fails the run before anything is stored." | A table row for every exception a call can throw. |
 
 - **Lead with one or two sentences** that say what the page is about. No "This page explains".
-- **One section per task**, named for what the reader wants: "Inject the host", "Retry a failed run". H3 only when a
-  section really has parts.
+- **Basic to advanced.** Start with what every user needs first and build on it, the way numbers come before
+  multiplication: each section relies only on what came before. A table that maps the options goes right after the
+  first example, so the reader gets the map before the details. Edge cases, several instances and rare options go
+  last.
+- **Four to seven H2 sections a page.** The "On this page" outline shows H2s only, so each title says what the reader
+  gets, in words a newcomer scans for: "Resume or retry a run", "Use several providers", not "Live runs" or "The
+  chain". Group sub-topics as H3s under them. A renamed heading that XML docs or other pages link to keeps its old
+  anchor: an H3 with the old title, or `{#old-anchor}` at the end of the new heading.
 - **A section is short:** a sentence or three, the snippet, then at most three or four bullets for what the code
   doesn't show. Paragraphs stay at three sentences or fewer.
 - **Say why only when it isn't obvious**, once, in a clause.

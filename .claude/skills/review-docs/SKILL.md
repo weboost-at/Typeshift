@@ -42,6 +42,7 @@ Read each section in sidebar order against `docs/contributing/writing.md`:
 - no prose a snippet already shows, no internals, no exhaustive edge cases or exception lists, and no page longer
   than its topic needs (roughly 300 to 1,200 words of prose, see the Voice section of `writing.md`);
 - no fact a page explains that another page owns;
+- four to seven H2s per page, titled for what the reader gets and ordered from basic to advanced;
 - callouts for what they mean: security cautions as `danger`, silent surprises as `warning`;
 - `## Related` with two to four links.
 

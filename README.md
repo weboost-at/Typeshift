@@ -33,8 +33,9 @@ Tools are static methods, agents are small classes, and the build fails when the
 dotnet add package Typeshift --prerelease
 ```
 
-A tool is a static method. Its XML docs tell the model what it does, and the `settings` parameter is filled by
-Typeshift, never by the model:
+A tool is a static method, and its XML docs tell the model what it does. Its `settings` are yours: you set them in
+code, per customer or per run before the agent runs, and the agent can't change them, so the tool behaves the way
+you decided:
 
 <!-- snippet: quickstart-toolset -->
 <a id='snippet-quickstart-toolset'></a>
@@ -143,8 +144,9 @@ app.MapGet("/research/{city}", async (string city, AgentHost<ResearchAgent> rese
   reports the rest as you type.
 - **Providers and models are easy to switch.** Name them per agent, per customer or per run, with retries and
   fallbacks, and get a clear error when a provider isn't registered.
-- **Settings are typed.** Each agent gets a `Settings` record of exactly what you mark configurable, stored per
-  customer under your own ids.
+- **You stay in control of the settings.** Limits, filters and options that tools and runs use are set by your code,
+  per customer or per run, before the agent runs, never by the model. Each agent gets a typed `Settings` record of
+  exactly what you allow to change.
 - **It's still Microsoft.Extensions.AI.** Tools are `AIFunction`s and a run returns a `ChatResponse`.
 - **It publishes with Native AOT.** Generated code never reflects over your types.
 
@@ -153,7 +155,7 @@ app.MapGet("/research/{city}", async (string city, AgentHost<ResearchAgent> rese
 | Feature | |
 |---|---|
 | [Providers and models](https://weboost-at.github.io/Typeshift/guide/models) | Several providers, per-run choice, model policies |
-| [Tools](https://weboost-at.github.io/Typeshift/guide/toolsets) | Static methods, settings the model never sees, MCP servers |
+| [Tools](https://weboost-at.github.io/Typeshift/guide/toolsets) | Static methods, settings only your code controls, MCP servers |
 | [Dependency injection](https://weboost-at.github.io/Typeshift/guide/dependency-injection) | Tools use the current request's services |
 | [Settings](https://weboost-at.github.io/Typeshift/guide/settings-and-stores) | Per customer and per run, in memory or your database |
 | [Conversations](https://weboost-at.github.io/Typeshift/guide/conversations) | Resume after a crash, steer a run, watch it live, compaction |

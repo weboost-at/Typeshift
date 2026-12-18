@@ -82,7 +82,8 @@ public static class TypeshiftExtensions
         /// so the stored conversation holds it among the user's: its <see cref="ChatMessage.AuthorName"/> names the
         /// sub-agent, and its first line tells the model it is no message from the user. Show it as the sub-agent's.
         /// More in the guide:
-        /// <see href="https://weboost-at.github.io/Typeshift/guide/multi-agent#in-the-background">Background</see>.
+        /// <see href="https://weboost-at.github.io/Typeshift/guide/multi-agent#in-the-background">In the
+        /// background</see>.
         /// </summary>
         public bool IsBackgroundAnswer =>
             message.AdditionalProperties?.ContainsKey(ConversationRun.BackgroundCall) is true;

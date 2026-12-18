@@ -1,5 +1,6 @@
 ---
 title: Diagnostics
+outline: false
 description: Every TSH error and warning the analyzer reports, and the exceptions your app can meet at run time, each with its fix.
 ---
 
@@ -304,7 +305,7 @@ Add the parameter: `Echo(string text, EchoSettings settings)`.
 **XML docs are not generated.** A tool takes a type whose XML docs describe it, but your project sets
 `GenerateDocumentationFile` to `false`, so those docs never reach the tool's schema.
 
-Remove that setting. The package turns it on for you ([Project setup](./dependency-injection.md#project-setup)).
+Remove that setting. The package turns it on for you ([Set up your projects](./dependency-injection.md#set-up-your-projects)).
 
 ## TSH012
 
@@ -430,7 +431,7 @@ internal partial class EchoAgent : Agent
 <!-- endSnippet -->
 
 Drop the constructor's parameters. A model that varies is a
-[configurable option](./defining-agents.md#options-and-what-is-configurable), and tools get services per run.
+[configurable option](./defining-agents.md#decide-what-settings-can-change), and tools get services per run.
 
 ## TSH017
 
@@ -991,7 +992,7 @@ for the words in your log. A word in braces, such as `{agent}`, stands for a val
 | `InvalidOperationException` | `AddTypeshift() was not intercepted by the Typeshift generator`, `TypeshiftRuntime.Create() was not intercepted by the Typeshift generator` | The project lacks the package, or the call has another form | Reference the package there ([TSH040](#tsh040)) |
 | `InvalidOperationException` | `The agent '{agent}' is not registered.` | Only a library you reference calls `AddTypeshift()` | Call `AddTypeshift()` in your app |
 | `InvalidOperationException` | `was not compiled with the Typeshift generator` | The agent got no generated code | Fix what the analyzer reports ([TSH001](#tsh001), [TSH017](#tsh017)) |
-| `ArgumentException` | `No agent of the kind '{kind}' is registered.`, `The agent '{agent}' is not registered. The agents are those of the runtime's Agents.` | `runtime.CreateHost` got an unknown kind or type | Take one of `runtime.Agents` ([The catalog](./dependency-injection.md#the-catalog)) |
+| `ArgumentException` | `No agent of the kind '{kind}' is registered.`, `The agent '{agent}' is not registered. The agents are those of the runtime's Agents.` | `runtime.CreateHost` got an unknown kind or type | Take one of `runtime.Agents` ([Pick an agent by name](./dependency-injection.md#pick-an-agent-by-name)) |
 | `InvalidOperationException` | `AgentHost<{agent}> was resolved from the root provider` | The host came from `app.Services` or went into a singleton | Resolve it in a scope, or call `CreateHost<TAgent>()` on `ITypeshiftRuntime` |
 
 ### Providers and models
@@ -1008,7 +1009,7 @@ for the words in your log. A word in braces, such as `{agent}`, stands for a val
 | `InvalidOperationException` | `names a second default provider`, `names a second provider connector` | Two calls of the chain name different ones | Keep one |
 | `ArgumentException` | `An agent names its provider by its key`, `The default provider is the key of a registered client` | A `ChatProvider` document where a key belongs | Name a key, and pass documents with `host.WithProvider(document)` |
 | `InvalidOperationException` | `runs a tool loop of its own` | The client is wrapped in `UseFunctionInvocation()` | Register the client without it |
-| `TimeoutException` | `sent no answer within` | A model call timed out, and no rule of the model policy handles it | Add a rule for `ModelFailure.Timeout`, or raise the timeout ([The model policy](./models.md#the-model-policy)) |
+| `TimeoutException` | `sent no answer within` | A model call timed out, and no rule of the model policy handles it | Add a rule for `ModelFailure.Timeout`, or raise the timeout ([Retry or fall back on failure](./models.md#the-model-policy)) |
 
 ### Stores
 
@@ -1076,8 +1077,8 @@ once tool calls failed `MaxConsecutiveToolErrors` rounds in a row
 |---|---|---|---|
 | `ToolException` | `requires the argument`, `does not fit its schema`, `did not answer in the JSON schema it was given` | The model sent bad arguments, or a typed sub-agent skipped its JSON, and reads the message | Nothing, unless it keeps failing |
 | `JsonException` | `fits no single case of` | A union's argument fits several cases | Give the union a classifier with `[JsonUnion]` |
-| `NotSupportedException` | `of the tool '{tool}' has no schema`, `The model's schema cannot hold` | A tool parameter or a typed run's `T` has a member System.Text.Json can't handle | Mark the member `[JsonIgnore]` ([Structured output](./running-agents.md#structured-output)) |
-| `JsonException` | `The answer is no JSON object holding a data property`, `The answer holds no data property` | A typed run's answer lacks its `data` property | Run again, or ask for a record ([Structured output](./running-agents.md#structured-output)) |
+| `NotSupportedException` | `of the tool '{tool}' has no schema`, `The model's schema cannot hold` | A tool parameter or a typed run's `T` has a member System.Text.Json can't handle | Mark the member `[JsonIgnore]` ([Get a typed answer](./running-agents.md#structured-output)) |
+| `JsonException` | `The answer is no JSON object holding a data property`, `The answer holds no data property` | A typed run's answer lacks its `data` property | Run again, or ask for a record ([Get a typed answer](./running-agents.md#structured-output)) |
 | `InvalidOperationException` | `uses MCP servers, and no IMcpToolProvider is registered` | No MCP provider is registered | Call `WithMcpToolProvider<T>()` ([MCP servers](./toolsets.md#mcp-servers)) |
 | `InvalidOperationException` | `which the agent '{agent}' already offers`, `and the name is reserved for`, `offers the tool '{tool}' twice, through` | A tool of an MCP server, a context provider or `WithTools` clashes with another or a reserved name | Rename one of them ([TSH035](#tsh035)) |
 | `InvalidOperationException` | `A run middleware returned without calling next or setting the run's response`, `The run's response was set after next was called, or outside run middleware` | A run middleware neither called `next` nor answered, or set `run.Response` after the model answered | Call `next`, or set `run.Response` in its place ([Wrap every run](./middleware.md#wrap-every-run)) |
@@ -1090,7 +1091,7 @@ once tool calls failed `MaxConsecutiveToolErrors` rounds in a row
 | Exception | Message | Cause | Fix |
 |---|---|---|---|
 | `InvalidOperationException` | `A streaming run streams its updates once; start a new run instead.`, `A streaming run has its response once its updates are read to the end.` | A second loop over a stream, or `Response` read before its end | Start a new run, or read the updates to the end |
-| `InvalidOperationException` | `A client taken out of the one CreateChatClientAsync created was called on its own`, `This chat client serves {model}, and the call's options were resolved for` | An inner client was called, or options resolved for another model | Call the client `CreateChatClientAsync` returned, with its own options ([The raw path](./running-agents.md#the-raw-path)) |
+| `InvalidOperationException` | `A client taken out of the one CreateChatClientAsync created was called on its own`, `This chat client serves {model}, and the call's options were resolved for` | An inner client was called, or options resolved for another model | Call the client `CreateChatClientAsync` returned, with its own options ([Use the agent as an IChatClient](./running-agents.md#the-raw-path)) |
 | `ArgumentException` | `The options were not resolved for the agent '{agent}'`, `This chat client continues the conversation '{id}' of the host it was created on` | Options your code made, or options naming another conversation | Use the options `ResolveOptionsAsync` returns |
 
 ## Related
