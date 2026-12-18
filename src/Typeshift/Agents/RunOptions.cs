@@ -100,7 +100,8 @@ public sealed class RunOptionsBuilder
     /// <see cref="ModelPolicy.None"/>, one attempt for each call, unless set. The call site's
     /// <c>host.WithModelPolicy(policy)</c> hands a run another, and settings cannot store one.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-model-policy">The model policy</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-model-policy">Retry or fall back on
+    /// failure</see>.
     /// </summary>
     /// <param name="policy">The policy.</param>
     /// <returns>The same chain.</returns>

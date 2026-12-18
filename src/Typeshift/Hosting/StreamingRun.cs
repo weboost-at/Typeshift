@@ -8,7 +8,7 @@ namespace Typeshift;
 /// A run that streams its updates and, once they are read to the end, holds its response. The model is called when
 /// you read the updates, and the updates can be read once.
 /// More in the guide:
-/// <see href="https://weboost-at.github.io/Typeshift/guide/running-agents#streaming">Streaming</see>.
+/// <see href="https://weboost-at.github.io/Typeshift/guide/running-agents#streaming">Stream the answer</see>.
 /// </summary>
 public class StreamingRun : IAsyncEnumerable<ChatResponseUpdate>
 {

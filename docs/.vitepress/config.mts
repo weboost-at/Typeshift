@@ -190,7 +190,7 @@ export default withMermaid(
           }
         }
       },
-      outline: { level: [2, 3], label: 'On this page' },
+      outline: { level: 2, label: 'On this page' },
       // Nov 13, 2026 reads the same everywhere, 11/13/26 does not
       lastUpdated: { formatOptions: { dateStyle: 'medium' } },
       footer: {

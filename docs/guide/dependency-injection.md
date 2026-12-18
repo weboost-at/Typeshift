@@ -29,7 +29,7 @@ services.AddKeyedChatClient("anthropic", reasoning);
 - The chat clients are plain Microsoft.Extensions.AI registrations ([Providers and models](./models.md)).
 - Without a store, settings and conversations live in memory ([Stores](./implementing-a-store.md)).
 
-## Inject the host
+## Inject an agent
 
 `AddTypeshift()` registers an `AgentHost<TAgent>` for each agent, so you inject it like any other service. In a
 minimal API:
@@ -65,16 +65,68 @@ internal sealed class RefundDesk(AgentHost<SupportAgent> support, ICurrentCustom
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/RefundDesk.cs#L5-L14' title='Snippet source file'>snippet source</a> | <a href='#snippet-inject-host' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The host runs with the services of the scope it came from. In a web request, that's the request's scope, so a tool
-that resolves `ICurrentCustomer` gets this request's customer.
-
 ::: warning A host from the root provider throws
 Resolving `AgentHost<TAgent>` from `app.Services`, or injecting it into a singleton, throws. Its runs would share
-one instance of every scoped service, so one customer's data could reach another customer's run. Use a scope or the
-runtime, below.
+one instance of every scoped service, so one customer's data could reach another customer's run. Use a request's
+scope, or the runtime as in [background jobs](#use-agents-in-background-jobs).
 :::
 
-## Background jobs
+## Give tools your services
+
+A tool gets the services of the scope its host came from, through an `IServiceProvider` parameter. In a web request
+that's the request's scope, so a tool that resolves `ICurrentCustomer` gets this request's customer:
+
+<!-- snippet: read-settings -->
+<a id='snippet-read-settings'></a>
+```cs
+/// <summary>
+/// Searches the customer's support tickets, newest first.
+/// </summary>
+/// <param name="query">Words the ticket's title contains.</param>
+public static IReadOnlyList<Ticket> SearchTickets(
+    string query,
+    SearchTicketsSettings settings,
+    IServiceProvider services) =>
+    services.GetRequiredService<ITicketClient>().Search(query, settings.IncludeClosed, settings.Limit);
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Tickets/TicketToolset.cs#L30-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-read-settings' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The agent and toolset classes themselves are singletons created with `new`, so their constructors take no services.
+
+### Tool calls at the same time
+
+With `WithConcurrentToolCalls(true)`, the tool calls of one model response run in parallel and share the run's
+scope. EF Core allows one operation at a time on a `DbContext`, so a tool that may run in parallel creates its own
+context from the factory:
+
+<!-- snippet: db-context-factory -->
+<a id='snippet-db-context-factory'></a>
+```cs
+internal partial class OrderToolset : Toolset
+{
+    public OrderToolset() => AddTool(GetOrderAsync);
+
+    /// <summary>
+    /// Reads one of the customer's orders by its number.
+    /// </summary>
+    /// <param name="number">The order's number.</param>
+    public static async Task<Order?> GetOrderAsync(int number, IServiceProvider services, CancellationToken ct)
+    {
+        var contexts = services.GetRequiredService<IDbContextFactory<ShopDb>>();
+        await using var db = await contexts.CreateDbContextAsync(ct);
+
+        return await db.Orders.FindAsync([number], ct);
+    }
+}
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Orders/OrderToolset.cs#L6-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-db-context-factory' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Register it with `AddDbContextFactory<T>()`. For another service that isn't thread-safe, create a scope inside the
+tool with `IServiceScopeFactory`.
+
+## Use agents in background jobs
 
 A `BackgroundService` is a singleton, so inject `ITypeshiftRuntime` instead and create a host per job. Each host gets
 a scope of its own, as a request would:
@@ -130,7 +182,7 @@ internal sealed class TenantDigest(ITypeshiftRuntime runtime)
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/TenantDigest.cs#L6-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-job-scoped-state' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-## Without a container
+## Use agents without a container
 
 A console app or a script creates the runtime directly, with the client that serves every agent:
 
@@ -163,61 +215,7 @@ await using var runtime = TypeshiftRuntime.Create(client, typeshift =>
 
 Without `AddLogging`, the runtime logs nothing, including tool exceptions.
 
-## Tools and scoped services
-
-A tool gets the run's services through an `IServiceProvider` parameter:
-
-<!-- snippet: read-settings -->
-<a id='snippet-read-settings'></a>
-```cs
-/// <summary>
-/// Searches the customer's support tickets, newest first.
-/// </summary>
-/// <param name="query">Words the ticket's title contains.</param>
-public static IReadOnlyList<Ticket> SearchTickets(
-    string query,
-    SearchTicketsSettings settings,
-    IServiceProvider services) =>
-    services.GetRequiredService<ITicketClient>().Search(query, settings.IncludeClosed, settings.Limit);
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Tickets/TicketToolset.cs#L30-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-read-settings' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-The agent and toolset classes themselves are singletons created with `new`, so their constructors take no services.
-
-## Tool calls at the same time
-
-With `WithConcurrentToolCalls(true)`, the tool calls of one model response run in parallel and share the run's
-scope. EF Core allows one operation at a time on a `DbContext`, so a tool that may run in parallel creates its own
-context from the factory:
-
-<!-- snippet: db-context-factory -->
-<a id='snippet-db-context-factory'></a>
-```cs
-internal partial class OrderToolset : Toolset
-{
-    public OrderToolset() => AddTool(GetOrderAsync);
-
-    /// <summary>
-    /// Reads one of the customer's orders by its number.
-    /// </summary>
-    /// <param name="number">The order's number.</param>
-    public static async Task<Order?> GetOrderAsync(int number, IServiceProvider services, CancellationToken ct)
-    {
-        var contexts = services.GetRequiredService<IDbContextFactory<ShopDb>>();
-        await using var db = await contexts.CreateDbContextAsync(ct);
-
-        return await db.Orders.FindAsync([number], ct);
-    }
-}
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Orders/OrderToolset.cs#L6-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-db-context-factory' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-Register it with `AddDbContextFactory<T>()`. For another service that isn't thread-safe, create a scope inside the
-tool with `IServiceScopeFactory`.
-
-## The catalog
+## Pick an agent by name
 
 To serve several agents from one endpoint, or to list them on a page, use the runtime's catalog:
 
@@ -251,7 +249,7 @@ var answer = await host.RunAsync(question);
 Inside a request, resolve it as a keyed service instead, with `GetRequiredKeyedService<IAgentHost>(kind)` or
 `[FromKeyedServices("SupportAgent")]`, so it uses the request's scope.
 
-## Project setup
+## Set up your projects
 
 - Typeshift needs .NET 11 (C# 14).
 - Reference the package in every project that declares toolsets or agents, or calls `AddTypeshift()`. It carries the

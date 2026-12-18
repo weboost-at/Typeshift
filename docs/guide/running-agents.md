@@ -5,8 +5,8 @@ description: Run an agent through its host, change provider, model or settings f
 
 # Running agents
 
-You run an agent through its host, `AgentHost<TAgent>`. A run takes the user's message and returns Microsoft.Extensions.AI's
-`ChatResponse`, with the tool calls the model made on the way.
+You run an agent through its host, `AgentHost<TAgent>`. A run takes the user's message and returns
+Microsoft.Extensions.AI's `ChatResponse`, with the tool calls the model made on the way.
 
 ## Run an agent
 
@@ -26,7 +26,28 @@ Console.WriteLine($"{answer.Messages[^1].AuthorName}: {answer.Text}");
 Pass your request's or job's `CancellationToken` as the second argument. It reaches the model calls and the tools.
 [Dependency injection](./dependency-injection.md) shows where the host comes from.
 
-## Per-run choices
+### Images and files
+
+`RunAsync` also takes a `ChatMessage`, so the message can carry images or files:
+
+<!-- snippet: run-message -->
+<a id='snippet-run-message'></a>
+```cs
+var question = new ChatMessage(
+    ChatRole.User,
+    [
+        new TextContent("Is this the charge on my statement?"),
+        new DataContent(statement, "image/png")
+    ]);
+
+var charge = await support.RunAsync(question, ct);
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/RunningAgents.cs#L36-L45' title='Snippet source file'>snippet source</a> | <a href='#snippet-run-message' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Whether the model reads them depends on the provider and model.
+
+## Change settings, provider or model for one run {#per-run-choices}
 
 Each `With...` call returns a copy of the host for that choice and leaves the original unchanged. Chain as many as you
 need:
@@ -71,7 +92,7 @@ var thorough = await support.WithSettingsId(settingsId).RunAsync("Where is my re
 
 [Settings](./settings-and-stores.md#settings-layering) explains which layer wins.
 
-## Structured output
+## Get a typed answer {#structured-output}
 
 `RunAsync<T>` asks the model for JSON in `T`'s schema and returns it typed in `Result`:
 
@@ -119,7 +140,7 @@ else
 <sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/RunningAgents.cs#L123-L132' title='Snippet source file'>snippet source</a> | <a href='#snippet-typed-run-try' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-## Streaming
+## Stream the answer {#streaming}
 
 `RunStreamingAsync` yields the model's updates as they arrive, with tool calls running between them:
 
@@ -136,40 +157,7 @@ await foreach (var update in support.WithSettingsId(settingsId).RunStreamingAsyn
 - After the last update, `Response` holds the whole `ChatResponse`. `RunStreamingAsync<T>` streams a typed answer the
   same way, with the typed result in `Response.Result`.
 
-## Images and files
-
-`RunAsync` also takes a `ChatMessage`, so the message can carry images or files:
-
-<!-- snippet: run-message -->
-<a id='snippet-run-message'></a>
-```cs
-var question = new ChatMessage(
-    ChatRole.User,
-    [
-        new TextContent("Is this the charge on my statement?"),
-        new DataContent(statement, "image/png")
-    ]);
-
-var charge = await support.RunAsync(question, ct);
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/RunningAgents.cs#L36-L45' title='Snippet source file'>snippet source</a> | <a href='#snippet-run-message' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-Whether the model reads them depends on the provider and model.
-
-## What a run does
-
-1. Loads the conversation, if the run has an id.
-2. Resolves the options: the agent's code, then stored settings, then run settings. It picks the chat client here,
-   so a provider without a client fails now, before anything is stored.
-3. Runs your [run middleware](./middleware.md#wrap-every-run) and [context providers](./middleware.md#context-providers).
-4. Loops: stores new steps, compacts if needed, calls the model, then runs the requested tools through approval and
-   tool middleware. It stops at a final answer, or when a call waits for your app.
-
-Your tools, middleware and store run on the thread pool, not on a UI thread's synchronization context. A tool that
-changes the UI posts to it, for example with `Dispatcher.InvokeAsync`.
-
-## Testing an agent
+## Test an agent {#testing-an-agent}
 
 Run the agent on a fake `IChatClient` that answers from a script. No provider gets called, and each test gets the
 same answers. The sample's `ScriptedChatClient` returns its messages in order and records what each call was sent:
@@ -243,7 +231,9 @@ var result = model.Calls[1].Messages
 - The runtime keeps settings and conversations in memory, so tests need no database.
 - A tool is a static method, so you can also test it on its own by calling it with its settings.
 
-## The raw path
+## Use the agent from other libraries
+
+### Use the agent as an IChatClient {#the-raw-path}
 
 When a library wants an `IChatClient`, create one from the agent. It's the run's whole pipeline: instructions, tools,
 settings, middleware and the tool loop:
@@ -261,9 +251,9 @@ var response = await client.GetResponseAsync("Where is my refund?");
 A call with options of its own may change the conversation id, the response format and add tools. Everything else
 comes from the settings you create the client with.
 
-## Use an agent in Agent Framework
+### Use an agent in Agent Framework
 
-Wrap the raw client in Microsoft Agent Framework's `AIAgent` to use your agent in its workflows:
+Wrap that client in Microsoft Agent Framework's `AIAgent` to use your agent in its workflows:
 
 <!-- snippet: agent-framework -->
 <a id='snippet-agent-framework'></a>
@@ -284,6 +274,18 @@ var answer = await agent.RunAsync("Where is my refund?");
 
 `UseProvidedChatClientAsIs = true` keeps Agent Framework from adding a second tool loop. Create the client on a host
 with a conversation id, and Typeshift stores the conversation.
+
+## What happens in a run {#what-a-run-does}
+
+1. Loads the conversation, if the run has an id.
+2. Resolves the options: the agent's code, then stored settings, then run settings. It picks the chat client here,
+   so a provider without a client fails now, before anything is stored.
+3. Runs your [run middleware](./middleware.md#wrap-every-run) and [context providers](./middleware.md#context-providers).
+4. Loops: stores new steps, compacts if needed, calls the model, then runs the requested tools through approval and
+   tool middleware. It stops at a final answer, or when a call waits for your app.
+
+Your tools, middleware and store run on the thread pool, not on a UI thread's synchronization context. A tool that
+changes the UI posts to it, for example with `Dispatcher.InvokeAsync`.
 
 ## Related
 

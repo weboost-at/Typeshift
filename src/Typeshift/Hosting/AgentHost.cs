@@ -84,8 +84,8 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
     /// <see cref="ITypeshiftRuntime.CreateHost{TAgent}"/> created for it. A job sets scoped state through them before
     /// it runs, such as the current tenant its tools read.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#background-jobs">Background
-    /// jobs</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/dependency-injection#use-agents-in-background-jobs">Use
+    /// agents in background jobs</see>.
     /// </summary>
     public IServiceProvider Services => _services;
 
@@ -246,7 +246,8 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
     /// <c>support.WithModelPolicy(support.Agent.ModelPolicy.Timeout(patience))</c>. It serves the whole run, as a
     /// provider the call site names does: its sub-agents, the agents it hands off to and its summary.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-model-policy">The model policy</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/models#the-model-policy">Retry or fall back on
+    /// failure</see>.
     /// </summary>
     /// <param name="policy">The policy.</param>
     /// <returns>
@@ -931,7 +932,8 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
     /// <see cref="CreateChatClientAsync(ChatOptions, CancellationToken)"/>, then the client. The options carry the
     /// host's conversation. The agent's generated <c>ResolveOptionsAsync</c> also takes the run's <c>Settings</c>.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/running-agents#the-raw-path">The raw path</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/running-agents#the-raw-path">Use the agent as an
+    /// IChatClient</see>.
     /// </summary>
     /// <param name="cancellationToken">Cancels the resolution.</param>
     /// <returns>The options, with the agent's tools.</returns>
@@ -1101,7 +1103,8 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
     /// <see cref="CreateChatClientAsync(ChatOptions, CancellationToken)"/> says. The agent's generated
     /// <c>CreateChatClientAsync</c> also takes the run's <c>Settings</c>.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/running-agents#the-raw-path">The raw path</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/running-agents#the-raw-path">Use the agent as an
+    /// IChatClient</see>.
     /// </summary>
     /// <param name="cancellationToken">Cancels the creation.</param>
     /// <returns>The client; disposing it leaves the provider's client alone.</returns>
@@ -1127,7 +1130,8 @@ public sealed partial class AgentHost<TAgent> : IAgentHost, IAsyncDisposable, ID
     /// library passes them, changes only the conversation id, the response format and the tools it adds. A call with
     /// options resolved for another provider or model throws.
     /// More in the guide:
-    /// <see href="https://weboost-at.github.io/Typeshift/guide/running-agents#the-raw-path">The raw path</see>.
+    /// <see href="https://weboost-at.github.io/Typeshift/guide/running-agents#the-raw-path">Use the agent as an
+    /// IChatClient</see>.
     /// </summary>
     /// <param name="options">The options <c>ResolveOptionsAsync</c> resolved.</param>
     /// <param name="cancellationToken">Cancels the creation.</param>

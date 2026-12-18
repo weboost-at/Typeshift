@@ -134,8 +134,9 @@ style; the essentials:
 - The guide is lean on purpose: the owner had a bloated guide rewritten to about a quarter of its words. Show the
   code, say in a few bullets what it doesn't show, and stop. No internals, no exhaustive edge cases, no list of every
   exception; link the diagnostic or the error table instead. A guide page has roughly 300 to 1,200 words of prose.
-- Every page: `title` and `description` frontmatter, an H1 equal to the title, a lead of one or two sentences, one
-  task per section, `## Related` last with two to four links.
+- Every page: `title` and `description` frontmatter, an H1 equal to the title, a lead of one or two sentences, four
+  to seven H2 sections whose titles say what the reader gets (the site's outline shows H2s only; sub-topics are
+  H3s), ordered from what every user needs first to what few need, `## Related` last with two to four links.
 - Present tense, "you" for the reader and "your app" for their application; "the host" is only `AgentHost<TAgent>`.
   Short, common words; say why only when it isn't obvious. No filler, no em dashes, no trailing "say" for examples:
   "for example".

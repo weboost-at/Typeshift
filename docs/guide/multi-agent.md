@@ -8,14 +8,14 @@ description: Let an agent call another agent as a tool, or hand the conversation
 When one agent would need too many tools or too long instructions, split the job. An agent can call another as a
 sub-agent, or hand the conversation over to it.
 
-## Sub-agent or handoff
+## Choose a sub-agent or a handoff
 
 | | Declared with | Use it when |
 |---|---|---|
 | Sub-agent | `UseAgent<T>()` | The caller needs an answer to go on, such as research or a lookup. The sub-agent works in a fresh context, and only its answer reaches the caller. |
 | Handoff | `UseHandoff<T>()` | Another agent should take over the conversation, such as billing after triage. It answers the user, with the whole conversation. |
 
-## Sub-agents
+## Call another agent as a tool {#sub-agents}
 
 `UseAgent<T>()` offers another agent as a tool, named after the agent and taking one `input`:
 
@@ -67,7 +67,7 @@ covers them ([TSH024](./diagnostics.md#tsh024)), and it isn't offered `ask_user`
 Add an [approval rule](./tool-approval.md#approval-rules), or hand off instead.
 :::
 
-## Typed answers
+### Typed answers
 
 `WithResult<T>()` asks the sub-agent for JSON of `T` instead of text, as
 [structured output](./running-agents.md#structured-output) does, and the caller's model reads that JSON:
@@ -99,7 +99,7 @@ internal sealed record CityCompanies(string City, IReadOnlyList<string> Companie
 If the sub-agent answers without that JSON, the call fails and the caller's model reads why. Under Native AOT, `T`
 needs [JSON metadata](./native-aot.md#tool-parameter-and-result-types).
 
-## In the background
+### In the background
 
 `InBackground()` starts the sub-agent and returns at once, so the caller keeps working:
 
@@ -124,7 +124,7 @@ apart from what the user wrote, so a chat view can show it as the sub-agent's.
 The [Coder demo](https://github.com/weboost-at/Typeshift/tree/main/demos/Typeshift.Demos.Coder) has a complete
 explorer that works in the background.
 
-## Handoff
+## Hand the conversation over {#handoff}
 
 `UseHandoff<T>()` gives the model a `handoff_to_{name}` tool. When the model calls it, the other agent takes over in
 the same run, with the whole conversation and its own instructions, tools and stored settings:
@@ -184,7 +184,7 @@ Console.WriteLine($"{second.Messages[^1].AuthorName}: {second.Text}");
 - The agent handed to needs a description and a lower_snake_case name too. Unlike sub-agents, handoffs may form
   circles.
 
-## What other agents run with
+## Which provider and settings apply
 
 - **Provider.** Each agent runs on the provider it names, and one that names none takes the run's default. A provider
   your code picks at the call site serves every agent of the run, each with its own model

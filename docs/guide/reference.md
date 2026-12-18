@@ -8,7 +8,7 @@ description: Every builder call, registration call, host member and generated me
 Every call and member in one place, one line each. The rules every declaration follows, such as constants only and
 one chain per statement, are in [Rules for the constructor](./defining-agents.md#rules-for-the-constructor).
 
-## Toolset
+## Toolset calls {#toolset}
 
 Calls in a toolset's constructor ([Tools](./toolsets.md)).
 
@@ -17,7 +17,7 @@ Calls in a toolset's constructor ([Tools](./toolsets.md)).
 | `WithDisplayName(string)` | Names the toolset for people, such as in a tool picker. `DisplayName` reads it back. |
 | `AddTool(Delegate)` | Declares a tool backed by a static method, such as `AddTool(SearchTickets)`, and returns its [`ToolBuilder`](#toolbuilder). A lambda or an instance method is [TSH003](./diagnostics.md#tsh003). |
 
-## ToolBuilder
+## Tool calls {#toolbuilder}
 
 The calls after `AddTool(...)`, in a toolset or an agent. They come in any order.
 
@@ -37,7 +37,7 @@ The calls after `AddTool(...)`, in a toolset or an agent. They come in any order
 - A configurable member needs a public `set` or `init` ([TSH013](./diagnostics.md#tsh013)) and a type settings can
   store ([Storable types](./toolsets.md#storable-types)).
 
-## Agent
+## Agent calls {#agent}
 
 Calls in an agent's constructor ([Agents](./defining-agents.md)). Rows that start with a dot continue the call above.
 
@@ -68,7 +68,7 @@ Calls in an agent's constructor ([Agents](./defining-agents.md)). Rows that star
 A toolset used twice or a tool picked twice is [TSH025](./diagnostics.md#tsh025). Picking a tool the use doesn't offer
 is [TSH043](./diagnostics.md#tsh043).
 
-## ChatOptionsBuilder
+## Chat options {#chatoptionsbuilder}
 
 `WithChatOptions()` sets the `ChatOptions` every run starts from. Typeshift has no defaults of its own: an option
 nothing sets stays null, and the provider's default applies. `Configurable(o => o.X)` adds an option to the agent's
@@ -99,7 +99,7 @@ nothing sets stays null, and the provider's default applies. `Configurable(o => 
 - A run sets `ConversationId`, `ContinuationToken` and `AllowBackgroundResponses` itself. Set
   `RawRepresentationFactory` on the client or in a run middleware.
 
-## RunOptionsBuilder
+## Run options {#runoptionsbuilder}
 
 `WithRunOptions()` sets the tool loop's limits, the starting mode and compaction. Every option but the model policy
 may be `Configurable(r => r.X)`.
@@ -114,14 +114,14 @@ may be `Configurable(r => r.X)`.
 | `WithTargetInputTokens(int)` | half the maximum | above 0, below the maximum | How far compaction shrinks the history. |
 | `WithSummaryModel(string)` | the run's model | not blank | The model that writes compaction summaries. Configurable, it adds `SummaryProvider` too ([The summary model](./models.md#the-summary-model)). |
 | `WithSummaryInstructions(string)` | Typeshift's, in English | not blank | The summary model's instructions. |
-| `WithModelPolicy(ModelPolicy)` | `ModelPolicy.None` | | Retries, fallbacks and timeouts of model calls ([The model policy](./models.md#the-model-policy)). Experimental, never configurable. |
+| `WithModelPolicy(ModelPolicy)` | `ModelPolicy.None` | | Retries, fallbacks and timeouts of model calls ([Retry or fall back on failure](./models.md#the-model-policy)). Experimental, never configurable. |
 
 - The values resolve into a `RunOptions` record, each property named like its call without `With`. Run middleware
   reads it as `run.RunOptions`.
 - A value out of range throws where it enters: `ArgumentOutOfRangeException` from the agent's constructor,
   `ArgumentException` from a settings save, `InvalidOperationException` from a run before it calls the model.
 
-## The chain
+## AddTypeshift() calls {#the-chain}
 
 `AddTypeshift()` returns a `TypeshiftBuilder`, and `TypeshiftRuntime.Create(client, typeshift => ...)` takes the same
 calls ([Dependency injection](./dependency-injection.md)).
@@ -133,7 +133,7 @@ calls ([Dependency injection](./dependency-injection.md)).
 | `WithStore(provider => ..., replace: false)` | A store your factory builds | Singleton |
 | `WithFileStore(configure, replace: false)` | The file store, as `IAgentSettingsStore`. `Folder` defaults to `typeshift` under `AppContext.BaseDirectory` | Singleton |
 | `WithProviderConnector<T>()` | The `IChatProviderConnector` that builds clients from provider documents ([The connector](./models.md#the-connector)) | Scoped |
-| `WithDefaultProvider(key)` | The provider of runs that name none ([Registering clients](./models.md#registering-clients)) | |
+| `WithDefaultProvider(key)` | The provider of runs that name none ([Use several providers](./models.md#use-several-providers)) | |
 | `WithDefaultProviderResolver<T>()` | The `IDefaultProviderResolver` that picks a provider document per run ([A default provider per run](./models.md#a-default-provider-per-run)) | Scoped |
 | `WithOptions(options => ...)` | `TypeshiftOptions`, below | Singleton |
 | `WithConversationTracker<TId>()` | The tracker of one id type, needed for value types under [Native AOT](./native-aot.md#trackers-of-value-type-ids) | Singleton |
@@ -179,7 +179,7 @@ Without a store, settings, conversations and decisions live in memory, and the f
 |---|---|
 | `TypeshiftRuntime.Create(client, configure = null)` | Creates a runtime without a container. `client` serves runs that name no provider, and `configure` takes [the chain](#the-chain). |
 | `CreateHost<TAgent>()` | Creates a host with a scope of its own. Dispose it. |
-| `CreateHost(Type)`, `CreateHost(string kind)` | The same, as an `IAgentHost` ([The catalog](./dependency-injection.md#the-catalog)). Throws `ArgumentException` for an unknown agent. |
+| `CreateHost(Type)`, `CreateHost(string kind)` | The same, as an `IAgentHost` ([Pick an agent by name](./dependency-injection.md#pick-an-agent-by-name)). Throws `ArgumentException` for an unknown agent. |
 | `Agents` | Each agent as an `AgentInfo`: `Type`, `Name`, `Kind`, `Description`, `SwitchableTools`. |
 | `Toolsets` | Each toolset as a `ToolsetInfo`: `Type`, `DisplayName`, `Tools`, each with `Name`, `Description`, `IsReadOnly`, `RequiresApproval`. |
 | `Services` | The root services, for singletons such as a `ConversationTracker<TId>`. |
@@ -200,14 +200,14 @@ Every member here but `CreateChatClientAsync(ChatOptions)` also has a generated 
 | Member | Returns | Does |
 |---|---|---|
 | `RunAsync(input)` | `Task<ChatResponse>` | Runs on a `string` or a `ChatMessage`. |
-| `RunAsync<TResult>(input)` | `Task<ChatResponse<TResult>>` | Asks for JSON of `TResult`, typed in `Result` ([Structured output](./running-agents.md#structured-output)). |
+| `RunAsync<TResult>(input)` | `Task<ChatResponse<TResult>>` | Asks for JSON of `TResult`, typed in `Result` ([Get a typed answer](./running-agents.md#structured-output)). |
 | `RunStreamingAsync(input)` | `StreamingRun` | Streams the updates. It runs as you read it, once ([Streaming](./running-agents.md#streaming)). |
 | `RunStreamingAsync<TResult>(input)` | `StreamingRun<TResult>` | Streams, then gives the typed result. |
 | `ResumeAsync()`, `ResumeStreamingAsync()` | `Task<ChatResponse>`, `StreamingRun` | Continues an interrupted run or answered decisions ([Resuming](./conversations.md#resuming)). |
 | `RetryAsync()`, `RetryStreamingAsync()` | `Task<ChatResponse>`, `StreamingRun` | Also continues a run that failed or was cancelled ([Retrying a failed run](./conversations.md#retrying-a-failed-run)). |
 | `AnswerAsync(answers)`, `AnswerStreamingAsync(answers)` | `Task<ChatResponse>`, `StreamingRun` | Records answers to decisions, then continues once none is open ([Approving or rejecting](./tool-approval.md#approving-or-rejecting)). |
 | `ResolveOptionsAsync()` | `Task<ChatOptions>` | The run's layered options and tools, without running. |
-| `CreateChatClientAsync()`, `CreateChatClientAsync(ChatOptions)` | `Task<IChatClient>` | The client of the [raw path](./running-agents.md#the-raw-path). `IAgentHost` has only the second. |
+| `CreateChatClientAsync()`, `CreateChatClientAsync(ChatOptions)` | `Task<IChatClient>` | The agent as an [IChatClient](./running-agents.md#the-raw-path). `IAgentHost` has only the second. |
 
 Resume, retry and answer have `<TResult>` forms as well, which return `ChatResponse<TResult>` or
 `StreamingRun<TResult>`.

@@ -60,7 +60,8 @@ can be ahead of the newest package, whose version is next to the logo.
 - **Tools without schemas.** Static methods with XML docs become `AIFunction`s ([Tools](./toolsets.md)).
 - **Providers and models per agent or per run**, with clear errors when a provider isn't registered
   ([Providers and models](./models.md)).
-- **Typed settings per customer.** Each agent gets a `Settings` record of exactly what you mark configurable
+- **Settings your code controls.** Limits, models and instructions are set per customer or per run before the agent
+  runs, and the agent can't change them. A typed `Settings` record holds exactly what you allow to change
   ([Settings](./settings-and-stores.md)).
 - **Dependency injection** that gives tools the current request's services
   ([Dependency injection](./dependency-injection.md)).
@@ -76,7 +77,7 @@ Typeshift ships no provider SDK, no endpoints and no database. You register your
 endpoints your app needs ([Chat endpoints](./chat-endpoint.md) shows a chat UI's), and implement a
 [store](./implementing-a-store.md) when settings and conversations must survive a restart.
 
-## Typeshift and Agent Framework
+## Typeshift or Agent Framework?
 
 Microsoft Agent Framework also builds on Microsoft.Extensions.AI. It creates agents at run time and adds workflows,
 orchestrations and protocol hosting. Typeshift defines agents in code, checked at build time, and keeps typed

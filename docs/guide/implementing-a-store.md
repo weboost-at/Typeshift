@@ -8,7 +8,7 @@ description: Keep settings, conversations and decisions in your own database by 
 Typeshift keeps settings, conversations and decisions in memory until you register a store, and loses them when the
 app stops. A store is a class over your database that implements a few small interfaces.
 
-## The interfaces
+## Write a store
 
 Implement the interfaces your app needs, in one class or several. `TId` is the type of your ids.
 
@@ -27,51 +27,7 @@ Implement the interfaces your app needs, in one class or several. `TId` is the t
   the id hands one customer's settings to everyone.
 - Keep a conversation's decisions where its entries live.
 
-## Register your store
-
-Add your store to the `AddTypeshift()` chain with `WithStore<T>()`. It's registered as every store interface it
-implements, as a singleton:
-
-<!-- snippet: ef-core-registration -->
-<a id='snippet-ef-core-registration'></a>
-```cs
-services.AddTypeshift()
-    .WithStore<EfTypeshiftStore>();
-
-services.AddDbContextFactory<TypeshiftDb>(options => options.UseSqlite("Data Source=typeshift.db"));
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Registration.cs#L51-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-ef-core-registration' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-- A store that needs what the container can't give it, such as a folder, registers with a factory,
-  `WithStore(provider => new MyStore(folder))`, or as an instance, `WithStore(store)`.
-- Each interface has one store, and a second one throws at registration. A store that's meant to take over says
-  `replace: true`, as a test host does that swaps your database for `InMemoryTypeshiftStore<int>`.
-- Typeshift creates no tables. Create them as you create your others, for example with EF Core migrations.
-
-::: warning A singleton store can't hold a DbContext
-One store serves every run, often several at once, so it can't take scoped services. Take `IDbContextFactory<T>`, as
-above, and create a context in each method.
-:::
-
-## Which store serves a call
-
-Without any store, everything lives in memory, under ids of every type, and the first save logs a warning. Once you
-register a store, only the stores you registered serve:
-
-| You register | Agents' own settings | Settings under an id | Conversations and decisions |
-|---|---|---|---|
-| Nothing | Memory | Memory | Memory |
-| Your store | Your store, if it's an `IAgentSettingsStore` | Your store, for ids of its `TId` | Your store, for ids of its `TId` |
-| `WithFileStore()` | [Files](./settings-and-stores.md#keep-them-in-a-file) | Another store | Another store |
-| `InMemoryTypeshiftStore<TId>` | Memory, unless another store keeps them | Memory, for ids of `TId` | Memory, for ids of `TId` |
-
-A call that needs a store you didn't register throws an `InvalidOperationException` that names the missing
-interface, for example a settings id of `long` beside an `ISettingsStore<int>`. Without an `IDecisionStore<TId>`, a
-conversation has no decisions, and the first one it has to keep throws ([TSH036](./diagnostics.md#tsh036) warns you
-at build time).
-
-## A minimal store
+### A minimal store
 
 This store keeps everything in dictionaries, so each method shows only what its interface asks for. A real store puts
 a table where each dictionary is:
@@ -182,10 +138,58 @@ internal sealed class MinimalStore : ITypeshiftStore<int>, IAgentSettingsStore
 It passes [`VerifyAsync`](#check-your-store). The sections below go through its rules, with code from the docs'
 [EF Core store](https://github.com/weboost-at/Typeshift/tree/main/samples/Typeshift.Samples.Docs/Stores/EfCore).
 
-## Save with a version
+## Register your store
 
-Settings and decisions are saved with optimistic concurrency. A load returns the document with its version, and the
-save gets it back as `loadedVersion`. Save only while the stored version still matches:
+Add your store to the `AddTypeshift()` chain with `WithStore<T>()`. It's registered as every store interface it
+implements, as a singleton:
+
+<!-- snippet: ef-core-registration -->
+<a id='snippet-ef-core-registration'></a>
+```cs
+services.AddTypeshift()
+    .WithStore<EfTypeshiftStore>();
+
+services.AddDbContextFactory<TypeshiftDb>(options => options.UseSqlite("Data Source=typeshift.db"));
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/Registration.cs#L51-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-ef-core-registration' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+- A store that needs what the container can't give it, such as a folder, registers with a factory,
+  `WithStore(provider => new MyStore(folder))`, or as an instance, `WithStore(store)`.
+- Each interface has one store, and a second one throws at registration. A store that's meant to take over says
+  `replace: true`, as a test host does that swaps your database for `InMemoryTypeshiftStore<int>`.
+- Typeshift creates no tables. Create them as you create your others, for example with EF Core migrations.
+
+::: warning A singleton store can't hold a DbContext
+One store serves every run, often several at once, so it can't take scoped services. Take `IDbContextFactory<T>`, as
+above, and create a context in each method.
+:::
+
+### Which store serves a call
+
+Without any store, everything lives in memory, under ids of every type, and the first save logs a warning. Once you
+register a store, only the stores you registered serve:
+
+| You register | Agents' own settings | Settings under an id | Conversations and decisions |
+|---|---|---|---|
+| Nothing | Memory | Memory | Memory |
+| Your store | Your store, if it's an `IAgentSettingsStore` | Your store, for ids of its `TId` | Your store, for ids of its `TId` |
+| `WithFileStore()` | [Files](./settings-and-stores.md#keep-them-in-a-file) | Another store | Another store |
+| `InMemoryTypeshiftStore<TId>` | Memory, unless another store keeps them | Memory, for ids of `TId` | Memory, for ids of `TId` |
+
+A call that needs a store you didn't register throws an `InvalidOperationException` that names the missing
+interface, for example a settings id of `long` beside an `ISettingsStore<int>`. Without an `IDecisionStore<TId>`, a
+conversation has no decisions, and the first one it has to keep throws ([TSH036](./diagnostics.md#tsh036) warns you
+at build time).
+
+## Save settings and decisions
+
+Settings and decisions are saved with optimistic concurrency.
+
+### Save with a version
+
+A load returns the document with its version, and the save gets it back as `loadedVersion`. Save only while the
+stored version still matches:
 
 | Stored | `loadedVersion` | Your store |
 |---|---|---|
@@ -251,7 +255,18 @@ private static Task<int> UpdateAsync(
   caller as it is.
 - A new version can be any number that isn't 0 and wasn't this document's before. Counting up is the easy choice.
 
-## Append to a conversation
+### Keep decisions
+
+A conversation's decisions are one small JSON document: what the conversation waits for, the tools approved for it,
+and its mode. Keep it like a settings document, [with a version](#save-with-a-version), under the conversation's id.
+
+The version matters most here. Two requests may answer the same question at once, and exactly one save must win, so
+that an approved call starts once. Keep decisions in a table of their own, or conversation 7's decisions end up among
+customer 7's settings.
+
+## Store conversations
+
+### Append to a conversation
 
 A conversation only grows: runs append each step as it happens, and your store never changes or removes an entry.
 
@@ -261,14 +276,14 @@ A conversation only grows: runs append each step as it happens, and your store n
   since timestamps can tie.
 - Keep the append cheap, because runs wait for it. A row per entry suits it.
 
-## Start from the last summary
+### Start from the last summary
 
 Every run starts with `LoadConversationSinceCompactionAsync`. It returns the latest entry with `IsSummary` set and
 everything after it, or the whole conversation when there's no summary. `SinceLastSummary()` does that on a loaded
 list, as the minimal store shows. For long conversations, copy `entry.IsSummary` into a column when you append, and
 start the query at the last row that has it.
 
-## Refuse a second run
+### Refuse a second run
 
 Two instances of your app can run one conversation at once, and your store is where they meet. Each entry carries a
 `Sequence` number, and two runs that loaded the same history give their next entries the same one. A unique key on
@@ -310,30 +325,7 @@ public async Task AppendConversationAsync(
   without an exception when it's the same.
 
 The refused run stops with a `ConversationBusyException` before its next model or tool call
-([Running on several instances](./conversations.md#running-on-several-instances)).
-
-## Keep decisions
-
-A conversation's decisions are one small JSON document: what the conversation waits for, the tools approved for it,
-and its mode. Keep it like a settings document, [with a version](#save-with-a-version), under the conversation's id.
-
-The version matters most here. Two requests may answer the same question at once, and exactly one save must win, so
-that an approved call starts once. Keep decisions in a table of their own, or conversation 7's decisions end up among
-customer 7's settings.
-
-## Migrate older settings
-
-An agent raises its schema version with `WithSchemaVersion(n)` when a configurable member is renamed or removed, and
-its stored JSON then starts with `"$schemaVersion": n`. JSON without one is version 1. Migrating older documents is
-up to you:
-
-- In `LoadAsync`, where the kind tells you the agent: read `"$schemaVersion"`, rewrite older JSON and return it with
-  the version the row holds. The next save writes the current schema version.
-- Or with a script over your database.
-
-Typeshift refuses a schema version newer than the code's, so an app rolled back to older code fails loudly. A stored
-`provider` that your provider enum no longer has needs the same migration
-([The stored JSON](./settings-and-stores.md#the-stored-json)).
+([Run on several instances](./conversations.md#running-on-several-instances)).
 
 ## Check your store
 
@@ -355,6 +347,20 @@ await store.VerifyAsync(9001, 9002);
 - A broken rule throws an `InvalidOperationException` that names the rule and what to change.
 - It writes documents and leaves them, so run it against a test database, with fresh ids such as new `Guid`s.
 - It makes one call at a time, so it can't catch two saves that race. Save in one statement all the same.
+
+## Migrate older settings
+
+An agent raises its schema version with `WithSchemaVersion(n)` when a configurable member is renamed or removed, and
+its stored JSON then starts with `"$schemaVersion": n`. JSON without one is version 1. Migrating older documents is
+up to you:
+
+- In `LoadAsync`, where the kind tells you the agent: read `"$schemaVersion"`, rewrite older JSON and return it with
+  the version the row holds. The next save writes the current schema version.
+- Or with a script over your database.
+
+Typeshift refuses a schema version newer than the code's, so an app rolled back to older code fails loudly. A stored
+`provider` that your provider enum no longer has needs the same migration
+([How settings are stored](./settings-and-stores.md#the-stored-json)).
 
 ## Related
 

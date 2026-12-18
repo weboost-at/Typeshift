@@ -58,79 +58,7 @@ internal sealed class BlockedTopics : IRunMiddleware
 - Return without calling `next` or setting `run.Response`, and the run throws.
 - Streaming runs go through the same `InvokeAsync`. An answer set in place of the model reaches the caller in one
   piece.
-
-## Steering input
-
-Input [steered](./conversations.md) into a running run joins it inside the tool loop, after `InvokeAsync` saw the
-messages. `OnSteeringAsync` sees it first: return it to let it pass, return another message to take its place, or
-return `null` to drop it. `BlockedTopics` above drops the same password questions there.
-
-Input that arrives after the answer starts another pass of the run, so middleware can see one run more than once.
-
-::: warning A guardrail has to check steered input too
-Without `OnSteeringAsync`, steered input passes unchecked. A guardrail that only reads `run.Messages` misses
-everything a user sends while an answer streams.
-:::
-
-## Guarding the answer
-
-Run middleware can't change what the model said. By the time `next` returns, the answer is stored and streamed, and
-setting `run.Response` then throws. To check or rewrite a model's answer, wrap the provider's client in a
-`DelegatingChatClient`:
-
-<!-- snippet: output-guardrail -->
-<a id='snippet-output-guardrail'></a>
-```cs
-internal sealed partial class RedactedCardNumbers(IChatClient inner) : DelegatingChatClient(inner)
-{
-    public override async Task<ChatResponse> GetResponseAsync(
-        IEnumerable<ChatMessage> messages,
-        ChatOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        var response = await base.GetResponseAsync(messages, options, cancellationToken);
-
-        foreach (var text in response.Messages.SelectMany(message => message.Contents).OfType<TextContent>())
-        {
-            text.Text = CardNumber().Replace(text.Text, "[card number]");
-        }
-
-        return response;
-    }
-
-    public override async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
-        IEnumerable<ChatMessage> messages,
-        ChatOptions? options = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        // A number can arrive split over two updates, so the answer is checked whole and handed on after that
-        var response = await GetResponseAsync(messages, options, cancellationToken);
-
-        foreach (var update in response.ToChatResponseUpdates())
-        {
-            yield return update;
-        }
-    }
-
-    [GeneratedRegex(@"\b\d(?:[ -]?\d){12,18}\b")]
-    private static partial Regex CardNumber();
-}
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/RedactedCardNumbers.cs#L7-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-output-guardrail' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-<!-- snippet: output-guardrail-registration -->
-<a id='snippet-output-guardrail-registration'></a>
-```cs
-services.AddKeyedChatClient("openai", openAi)
-    .Use(inner => new RedactedCardNumbers(inner));
-```
-<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/OutputGuardrail.cs#L17-L20' title='Snippet source file'>snippet source</a> | <a href='#snippet-output-guardrail-registration' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-Everything downstream gets the text your wrapper returns: the caller, the stream, the stored conversation and the next
-model call. It sees every model call of a run, including the ones between tool calls
-([Wrapping a client](./models.md#wrapping-a-client)).
+- `OnSteeringAsync` checks input sent while the run works ([below](#steering-input)).
 
 ## Wrap every tool call
 
@@ -190,7 +118,7 @@ services.AddKeyedChatClient("anthropic", reasoning);
 Both kinds are scoped, so they can take the run's services, such as the current customer. The one you register first
 sees the run or call first and finishes last.
 
-## Context providers
+## Add context to an agent {#context-providers}
 
 A context provider adds to the runs of the agents that use it, here the current customer's profile:
 
@@ -232,7 +160,7 @@ can take scoped services.
 - A provider Typeshift creates lives for one pass of a run. To keep a cache or a connection across passes, register it
   as scoped yourself.
 
-## Context tools
+### Context tools
 
 The tools a provider returns are offered like the agent's own.
 
@@ -241,6 +169,84 @@ The tools a provider returns are offered like the agent's own.
 - Wrap one in `ApprovalRequiredAIFunction`, and its calls wait for [approval](./tool-approval.md#requiring-approval).
 - Plan mode hides context tools, since they carry no `ReadOnly()` mark. To offer one there, declare it in a toolset
   and mark it `ReadOnly()`.
+
+## Guard steered input and answers
+
+`InvokeAsync` checks the messages a run starts with. Input steered in while it works, and the model's answer, need
+checks of their own.
+
+### Steering input
+
+Input [steered](./conversations.md) into a running run joins it inside the tool loop, after `InvokeAsync` saw the
+messages. `OnSteeringAsync` sees it first: return it to let it pass, return another message to take its place, or
+return `null` to drop it. `BlockedTopics` above drops the same password questions there.
+
+Input that arrives after the answer starts another pass of the run, so middleware can see one run more than once.
+
+::: warning A guardrail has to check steered input too
+Without `OnSteeringAsync`, steered input passes unchecked. A guardrail that only reads `run.Messages` misses
+everything a user sends while an answer streams.
+:::
+
+### Guarding the answer
+
+Run middleware can't change what the model said. By the time `next` returns, the answer is stored and streamed, and
+setting `run.Response` then throws. To check or rewrite a model's answer, wrap the provider's client in a
+`DelegatingChatClient`:
+
+<!-- snippet: output-guardrail -->
+<a id='snippet-output-guardrail'></a>
+```cs
+internal sealed partial class RedactedCardNumbers(IChatClient inner) : DelegatingChatClient(inner)
+{
+    public override async Task<ChatResponse> GetResponseAsync(
+        IEnumerable<ChatMessage> messages,
+        ChatOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await base.GetResponseAsync(messages, options, cancellationToken);
+
+        foreach (var text in response.Messages.SelectMany(message => message.Contents).OfType<TextContent>())
+        {
+            text.Text = CardNumber().Replace(text.Text, "[card number]");
+        }
+
+        return response;
+    }
+
+    public override async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+        IEnumerable<ChatMessage> messages,
+        ChatOptions? options = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        // A number can arrive split over two updates, so the answer is checked whole and handed on after that
+        var response = await GetResponseAsync(messages, options, cancellationToken);
+
+        foreach (var update in response.ToChatResponseUpdates())
+        {
+            yield return update;
+        }
+    }
+
+    [GeneratedRegex(@"\b\d(?:[ -]?\d){12,18}\b")]
+    private static partial Regex CardNumber();
+}
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Hosting/RedactedCardNumbers.cs#L7-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-output-guardrail' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: output-guardrail-registration -->
+<a id='snippet-output-guardrail-registration'></a>
+```cs
+services.AddKeyedChatClient("openai", openAi)
+    .Use(inner => new RedactedCardNumbers(inner));
+```
+<sup><a href='https://github.com/weboost-at/Typeshift/blob/main/samples/Typeshift.Samples.Docs/Scenarios/OutputGuardrail.cs#L17-L20' title='Snippet source file'>snippet source</a> | <a href='#snippet-output-guardrail-registration' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Everything downstream gets the text your wrapper returns: the caller, the stream, the stored conversation and the next
+model call. It sees every model call of a run, including the ones between tool calls
+([Wrapping a client](./models.md#wrapping-a-client)).
 
 ## Related
 
